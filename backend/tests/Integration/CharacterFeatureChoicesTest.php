@@ -934,6 +934,36 @@ final class CharacterFeatureChoicesTest extends TestCase
         self::assertArrayNotHasKey('b',$this->resolver->resolve($this->character));
         self::assertCount(2,$this->service->preview($this->character)['issues']);
     }
+    public function testSpellFactsFollowGrowingKnownFeaturesAndAreFreshAfterMutation(): void
+    {
+        $spell = new \App\Entity\SpellDefinition('fixture-spell','Fixture',0,\App\Enum\SpellSchool::cases()[0],'1 action','36 m','Instant','Fixture');
+        $this->em->persist($spell); $this->em->flush();
+        $this->db->insert('feature_spell_grant',['feature_id'=>$this->features['a']->getId(),'spell_id'=>$spell->getId(),'mode'=>'fixed','casting_ability'=>'CHA']);
+        $grantId = $this->db->fetchOne('SELECT id FROM feature_spell_grant WHERE feature_id=?',[$this->features['a']->getId()]);
+        $this->db->insert('character_feature_spell',['character_id'=>$this->character->getId(),'grant_id'=>$grantId,'spell_id'=>$spell->getId()]);
+        $this->db->update('feature_choice_grant',['choice_count'=>2],['key'=>'first']);
+        $this->db->update('feature_choice_option',['prerequisites'=>'{"anyOf":[{"spellsKnown":["fixture-spell"]},{"features":["missing"]}]}'],['key'=>'b']);
+        // B is considered before A; its cached spell sources must be rechecked against the growing fixed point.
+        $this->save([$this->selection('b','first',1),$this->selection('a','first',2)]);
+        $reader = new FeatureChoiceReader($this->em);
+        $base = $this->resolver->applicableRules($this->character,[],false);
+        $full = $reader->evaluate($this->character,$base);
+        self::assertCount(2,$full['valid']);
+        self::assertSame(['already_selected'],$full['grants']['first']['options']['b']['reasons']);
+        self::assertSame(array_column(array_values($full['valid']),'featureKey'),array_map(static fn ($r) => $r->getFeatureDefinition()->getSlug(),array_slice($reader->selectedRules($this->character,$base),count($base))));
+        $this->db->executeStatement('UPDATE feature_spell_grant SET enabled=false WHERE id=?',[$grantId]);
+        $fresh = $reader->evaluate($this->character,$base);
+        self::assertCount(1,$fresh['valid']);
+        self::assertSame(['anyOf'],$fresh['grants']['first']['options']['b']['reasons']);
+        self::assertCount(count($base)+1,$reader->selectedRules($this->character,$base));
+        $this->db->executeStatement('UPDATE feature_spell_grant SET enabled=true WHERE id=?',[$grantId]);
+        self::assertCount(2,$reader->evaluate($this->character,$base)['valid']);
+        $other = new Character($this->character->getCampaign(),'other','Other',Character::TYPE_PLAYER);
+        self::assertSame(['spellsKnown:fixture-spell'],$reader->reasons($other,['spellsKnown'=>['fixture-spell']],['a'=>true]));
+        self::assertSame([],$reader->reasons($this->character,['spellsKnown'=>['fixture-spell']],['a'=>true]));
+        self::assertSame(['spellsKnown:fixture-spell'],$reader->reasons($this->character,['spellsKnown'=>['fixture-spell']],[]));
+    }
+
     public function testSourceRetirementPreservesManualProvenanceAndHistory(): void
     {
         $this->save([$this->selection()]);

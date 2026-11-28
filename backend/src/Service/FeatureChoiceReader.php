@@ -54,6 +54,11 @@ final readonly class FeatureChoiceReader
 
     public function evaluate(Character $character, array $baseRules, ?array $selections = null): array
     {
+        return $this->evaluateChoices($character, $baseRules, $selections, false);
+    }
+
+    private function evaluateChoices(Character $character, array $baseRules, ?array $selections, bool $selectedOnly): array
+    {
         $owner = $character->getCampaign()->getOwner();
         $rules = [];
         $known = [];
@@ -63,6 +68,9 @@ final readonly class FeatureChoiceReader
         }
         $db = $this->em->getConnection();
         $grants = [];
+        // Local to this evaluation: never survives a mutation or crosses characters.
+        $groupOptions = [];
+        $spellFacts = [];
         foreach ($db->fetchAllAssociative('SELECT a.*, g.name, g.uniqueness, g.replacement, g.replacement_windows, g.replacement_event_key FROM feature_choice_grant a JOIN feature_choice_group g ON g.key=a.group_key WHERE a.enabled AND g.enabled AND (g.owner_id IS NULL OR g.owner_id=?) ORDER BY a.key', [$owner->getId()]) as $grant) {
             if (!isset($rules[$grant['rule_id']])) continue;
             $rule = $rules[$grant['rule_id']];
@@ -73,7 +81,8 @@ final readonly class FeatureChoiceReader
             $grant['sourceFeature'] = $rule->getFeatureDefinition()->getSlug();
             $grant['knownFeatures'] = $known;
             $grant['options'] = [];
-            foreach ($db->fetchAllAssociative('SELECT * FROM feature_choice_option WHERE group_key=? AND enabled ORDER BY key', [$grant['group_key']]) as $option) {
+            $groupOptions[$grant['group_key']] ??= $db->fetchAllAssociative('SELECT * FROM feature_choice_option WHERE group_key=? AND enabled ORDER BY key', [$grant['group_key']]);
+            foreach ($groupOptions[$grant['group_key']] as $option) {
                 $feature = $this->em->find(CharacterFeatureDefinition::class, $option['feature_id']);
                 if ($feature === null || !ReferenceVisibility::allows($feature, $owner)) continue;
                 $option['prerequisites'] = json_decode($option['prerequisites'], true, 512, JSON_THROW_ON_ERROR);
@@ -95,12 +104,14 @@ final readonly class FeatureChoiceReader
                 $grant = $grants[$choice['grant_key']] ?? null;
                 $option = $grant['options'][$choice['option_key']] ?? null;
                 if ($grant === null || $option === null || $choice['slot'] < 1 || $choice['slot'] > $grant['choice_count']) continue;
-                if ($this->reasons($character, $option['prerequisites'], $known) !== []) continue;
+                if ($this->reasonsWithSpellFacts($character, $option['prerequisites'], $known, $spellFacts) !== []) continue;
                 $valid[$index] = $option;
                 $known[$option['featureKey']] = true;
                 $changed = true;
             }
         } while ($changed);
+        // Rule resolution needs the same fixed point, but no catalogue presentation.
+        if ($selectedOnly) return ['valid'=>$valid, 'selections'=>$selections];
         foreach ($grants as &$grant) {
             $grant['selected'] = [];
             foreach ($selections as $index => $choice) {
@@ -111,7 +122,7 @@ final readonly class FeatureChoiceReader
             }
             $grant['remaining'] = max(0, (int)$grant['choice_count'] - count($grant['selected']));
             foreach ($grant['options'] as &$option) {
-                $option['reasons'] = $this->reasons($character, $option['prerequisites'], $known);
+                $option['reasons'] = $this->reasonsWithSpellFacts($character, $option['prerequisites'], $known, $spellFacts);
                 foreach ($valid as $index => $selected) {
                     $otherGrant = $grants[$selections[$index]['grant_key']];
                     if ($selected['featureKey'] === $option['featureKey'] && ($grant['uniqueness'] === 'character' || $otherGrant['uniqueness'] === 'character'
@@ -128,7 +139,7 @@ final readonly class FeatureChoiceReader
 
     public function selectedRules(Character $character, array $baseRules): array
     {
-        $result = $this->evaluate($character, $baseRules);
+        $result = $this->evaluateChoices($character, $baseRules, null, true);
         foreach ($result['valid'] as $index => $option) {
             $feature = $this->em->find(CharacterFeatureDefinition::class, $option['feature_id']);
             $rule = CharacterFeatureRule::forCharacter($feature, $character);
@@ -141,6 +152,12 @@ final readonly class FeatureChoiceReader
     /** Small explicit prerequisite vocabulary; unsupported data fails closed. */
     public function reasons(Character $character, array $requirements, array $known): array
     {
+        $spellFacts = [];
+        return $this->reasonsWithSpellFacts($character, $requirements, $known, $spellFacts);
+    }
+
+    private function reasonsWithSpellFacts(Character $character, array $requirements, array $known, array &$spellFacts): array
+    {
         if (array_diff(array_keys($requirements), ['classLevels','subclasses','features','feats','anyOf','spellsKnown'])) return ['unsupported_prerequisite'];
         $reasons = [];
         foreach ($requirements as $kind => $values) {
@@ -150,7 +167,7 @@ final readonly class FeatureChoiceReader
                 $ok = false;
                 foreach ($values as $alternative) {
                     if (!is_array($alternative) || $alternative === []) return ['invalid_prerequisite'];
-                    if ($this->reasons($character, $alternative, $known) === []) $ok = true;
+                    if ($this->reasonsWithSpellFacts($character, $alternative, $known, $spellFacts) === []) $ok = true;
                 }
                 if (!$ok) $reasons[] = 'anyOf';
                 continue;
@@ -159,11 +176,14 @@ final readonly class FeatureChoiceReader
                 if (!array_is_list($values)) return ['invalid_prerequisite'];
                 foreach ($values as $slug) {
                     if (!is_string($slug)) return ['invalid_prerequisite'];
-                    $has = $character->getId() !== null && $this->em->getConnection()->fetchOne('SELECT 1 FROM character_spell_acquisition a JOIN spell_definition s ON s.id=a.spell_id WHERE a.character_id=? AND s.slug=? AND a.known AND a.retirement_id IS NULL AND NOT EXISTS (SELECT 1 FROM character_spell_acquisition newer WHERE newer.replaces_id=a.id)', [$character->getId(), $slug]);
-                    if (!$has && $character->getId() !== null) {
-                        $sources = $this->em->getConnection()->fetchFirstColumn('SELECT f.slug FROM character_feature_spell a JOIN feature_spell_grant g ON g.id=a.grant_id JOIN character_feature_definition f ON f.id=g.feature_id JOIN spell_definition s ON s.id=a.spell_id WHERE a.character_id=? AND s.slug=? AND a.active AND g.enabled', [$character->getId(), $slug]);
-                        $has = count(array_intersect($sources, array_keys($known))) > 0;
+                    if (!isset($spellFacts[$slug])) {
+                        $acquired = $character->getId() !== null && $this->em->getConnection()->fetchOne('SELECT 1 FROM character_spell_acquisition a JOIN spell_definition s ON s.id=a.spell_id WHERE a.character_id=? AND s.slug=? AND a.known AND a.retirement_id IS NULL AND NOT EXISTS (SELECT 1 FROM character_spell_acquisition newer WHERE newer.replaces_id=a.id)', [$character->getId(), $slug]);
+                        $sources = !$acquired && $character->getId() !== null
+                            ? $this->em->getConnection()->fetchFirstColumn('SELECT f.slug FROM character_feature_spell a JOIN feature_spell_grant g ON g.id=a.grant_id JOIN character_feature_definition f ON f.id=g.feature_id JOIN spell_definition s ON s.id=a.spell_id WHERE a.character_id=? AND s.slug=? AND a.active AND g.enabled', [$character->getId(), $slug]) : [];
+                        $spellFacts[$slug] = ['acquired'=>$acquired, 'sources'=>$sources];
                     }
+                    // Known features grow during the fixed point: cache facts, never eligibility.
+                    $has = $spellFacts[$slug]['acquired'] || count(array_intersect($spellFacts[$slug]['sources'], array_keys($known))) > 0;
                     if (!$has) $reasons[] = 'spellsKnown:'.$slug;
                 }
                 continue;
