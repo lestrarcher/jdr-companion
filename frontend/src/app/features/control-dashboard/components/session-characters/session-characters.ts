@@ -23,7 +23,7 @@ import {
 } from '@core/services/character-api.service';
 
 import {
-  CharacterSessionStateApiResponse,
+  DashboardCharacterSessionState,
   CharacterSessionStateApiService,
 } from '@core/services/character-session-state-api.service';
 
@@ -100,7 +100,7 @@ export class SessionCharacters implements OnInit {
 
   protected readonly campaignCharacters = signal<CharacterApiResponse[]>([]);
   protected readonly sessionStates =
-    signal<CharacterSessionStateApiResponse[]>([]);
+    signal<DashboardCharacterSessionState[]>([]);
 
   protected readonly loading = signal(false);
   protected readonly refreshingCharacters = signal(false);
@@ -473,7 +473,7 @@ export class SessionCharacters implements OnInit {
     if (!background) this.clearCharacterFeedback();
 
     this.characterSessionStateApi
-      .list(this.sessionId())
+      .listDashboard(this.sessionId())
       .pipe(
         takeUntilDestroyed(this.destroyRef),
         finalize(() =>
@@ -817,7 +817,7 @@ export class SessionCharacters implements OnInit {
       characters:
         this.characterApi.list(this.campaignId()),
       states:
-        this.characterSessionStateApi.list(
+        this.characterSessionStateApi.listDashboard(
           this.sessionId(),
         ),
     })
@@ -849,7 +849,7 @@ export class SessionCharacters implements OnInit {
   }
 
   private upsertState(
-    state: CharacterSessionStateApiResponse,
+    state: DashboardCharacterSessionState,
   ): void {
     this.sessionStates.update(states => {
       const index = states.findIndex(

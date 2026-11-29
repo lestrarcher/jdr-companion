@@ -44,6 +44,55 @@ final readonly class CharacterProfileSerializer
             fn (CharacterFeatureReadContext $context): array => $this->serializeInContext($character, $progressionValues, $context));
     }
 
+    /** Dedicated MJ projection: no spell directory, attacks, training or action catalogue. */
+    public function serializeForDashboard(Character $character, array $progressionValues = []): array
+    {
+        return CharacterFeatureReadContext::read($character, $progressionValues, $this->featureResolver,
+            fn (CharacterFeatureReadContext $context): array => [
+                'id' => $character->getId(),
+                'name' => $character->getName(),
+                'hitPoints' => $this->hitPointCalculator->calculate($character, $progressionValues, $context)->toArray(),
+                'resources' => $this->serializeResources($character, $progressionValues, $context),
+                'progressions' => $this->serializeProgressions($character),
+            ]);
+    }
+
+    private function serializeProgressions(Character $character): array
+    {
+        return array_map(
+            static function ($characterProgression): array {
+                $definition =
+                    $characterProgression->getProgressionDefinition();
+
+                return [
+                    'id' => $characterProgression->getId(),
+                    'definitionId' => $definition->getId(),
+                    'slug' => $definition->getSlug(),
+                    'name' => $definition->getName(),
+                    'description' =>$definition->getDescription(),
+                    'minimumValue' =>$definition->getMinimumValue(),
+                    'maximumValue' =>$definition->getMaximumValue(),
+                    'accentColor' =>$definition->getAccentColor(),
+                    'gainLabel' =>$definition->getGainLabel(),
+                    'spendLabel' =>$definition->getSpendLabel(),
+                    'bulkAdjustmentEnabled' => $definition->isBulkAdjustmentEnabled(),
+                    'stages' => array_map(
+                        static fn ($stage): array => [
+                            'id' => $stage->getId(),
+                            'label' => $stage->getLabel(),
+                            'minimumValue' => $stage->getMinimumValue(),
+                            'maximumValue' => $stage->getMaximumValue(),
+                            'iconUrl' => $stage->getIconUrl(),
+                            'displayOrder' => $stage->getDisplayOrder(),
+                        ],
+                        $definition->getStages()->toArray(),
+                    ),
+                ];
+            },
+            $character->getProgressions()->toArray(),
+        );
+    }
+
     private function serializeInContext(Character $character, array $progressionValues, CharacterFeatureReadContext $featureContext): array
     {
         $resources = $this->serializeResources($character, $progressionValues, $featureContext);
@@ -94,38 +143,7 @@ final readonly class CharacterProfileSerializer
                 $this->serializeFeat(...),
                 $character->getFeats()->toArray(),
             ),
-            'progressions' => array_map(
-                static function ($characterProgression): array {
-                    $definition =
-                        $characterProgression->getProgressionDefinition();
-
-                    return [
-                        'id' => $characterProgression->getId(),
-                        'definitionId' => $definition->getId(),
-                        'slug' => $definition->getSlug(),
-                        'name' => $definition->getName(),
-                        'description' =>$definition->getDescription(),
-                        'minimumValue' =>$definition->getMinimumValue(),
-                        'maximumValue' =>$definition->getMaximumValue(),
-                        'accentColor' =>$definition->getAccentColor(),
-                        'gainLabel' =>$definition->getGainLabel(),
-                        'spendLabel' =>$definition->getSpendLabel(),
-                        'bulkAdjustmentEnabled' => $definition->isBulkAdjustmentEnabled(),
-                        'stages' => array_map(
-                            static fn ($stage): array => [
-                                'id' => $stage->getId(),
-                                'label' => $stage->getLabel(),
-                                'minimumValue' => $stage->getMinimumValue(),
-                                'maximumValue' => $stage->getMaximumValue(),
-                                'iconUrl' => $stage->getIconUrl(),
-                                'displayOrder' => $stage->getDisplayOrder(),
-                            ],
-                            $definition->getStages()->toArray(),
-                        ),
-                    ];
-                },
-                $character->getProgressions()->toArray(),
-            ),
+            'progressions' => $this->serializeProgressions($character),
             'features' => array_values(array_map(
                 $this->serializeFeature(...),
                 $features,

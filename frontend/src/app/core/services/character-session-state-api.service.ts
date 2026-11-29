@@ -123,6 +123,11 @@ interface CharacterSessionStateListResponse {
   states: CharacterSessionStateApiResponse[];
 }
 
+/** MJ cards and details; full mutation responses remain structurally compatible. */
+export type DashboardCharacterSessionState = Omit<CharacterSessionStateApiResponse, 'character' | 'spells'> & {
+  character: Pick<CharacterProfile, 'id' | 'name' | 'hitPoints' | 'resources' | 'progressions'>;
+};
+
 @Injectable({
   providedIn: 'root',
 })
@@ -140,6 +145,14 @@ export class CharacterSessionStateApiService {
     return this.http
       .get<CharacterSessionStateListResponse>(
         `${this.apiUrl}/sessions/${sessionId}/characters`,
+      )
+      .pipe(map(response => response.states));
+  }
+
+  listDashboard(sessionId: number): Observable<DashboardCharacterSessionState[]> {
+    return this.http
+      .get<{ states: DashboardCharacterSessionState[] }>(
+        `${this.apiUrl}/sessions/${sessionId}/characters/dashboard`,
       )
       .pipe(map(response => response.states));
   }

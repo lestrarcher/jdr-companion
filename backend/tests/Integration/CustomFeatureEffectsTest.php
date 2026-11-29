@@ -379,6 +379,88 @@ final class CustomFeatureEffectsTest extends TestCase
         self::assertSame($initial['progressions'], $session->getState()['progressions']);
     }
 
+    public function testDashboardProjectionPreservesStateAndRefreshesAfterMutation(): void
+    {
+        $resource = new \App\Entity\TrackableResourceDefinition('pool', 'Pool', \App\Enum\ResourceRechargeType::LongRest, baseMaximum: 2);
+        $this->custom($resource);
+        $this->feature->setResourceDefinition($resource);
+        $game = new GameSession($this->character->getCampaign(), 'dashboard', 'Dashboard');
+        $session = new CharacterSessionState($game, $this->character, [
+            'hitPoints'=>['current'=>3, 'temporary'=>2, 'maximumAdjustment'=>4],
+            'resources'=>[['id'=>'pool', 'currentValue'=>0]],
+            'progressions'=>[['id'=>'story', 'currentValue'=>2]],
+            'exhaustionLevel'=>4,
+        ]);
+        $effect = new \App\Entity\CharacterActiveEffect($this->character, $this->character, 'aid', 4);
+        foreach ([$resource, $game, $session, $effect] as $entity) $this->em->persist($entity);
+        $this->em->flush();
+        $serializer = $this->service(\App\Service\CharacterSessionStateSerializer::class);
+        $assertEquivalent = function () use ($serializer, $session): array {
+            $original = $session->getState();
+            $full = $serializer->serialize($session, true);
+            $dashboard = $serializer->serializeForDashboard($session);
+            unset($full['spells']);
+            $full['character'] = array_intersect_key($full['character'], array_flip(['id', 'name', 'hitPoints', 'resources', 'progressions']));
+            self::assertEquals($full, $dashboard);
+            self::assertSame($original, $session->getState(), 'Projection must not mutate the stored state');
+            self::assertArrayNotHasKey('spells', $dashboard);
+            self::assertCount(5, $dashboard['character']);
+            return $dashboard;
+        };
+        $initial = $assertEquivalent();
+        self::assertCount(1, $initial['activeEffects']);
+        self::assertSame(2, array_column($initial['character']['resources'], 'maximum', 'slug')['pool']);
+        self::assertSame(0, $initial['state']['resources'][0]['currentValue']);
+        $session->setParticipating(false)->setLevelUpAllowed(true);
+        $state = $session->getState();
+        $state['hitPoints']['current'] = 1;
+        $state['progressions'][0]['currentValue'] = 1;
+        $session->setState($state);
+        $this->em->remove($effect); $this->em->flush();
+        $changed = $assertEquivalent();
+        self::assertFalse($changed['participating']);
+        self::assertTrue($changed['levelUpAllowed']);
+        self::assertSame(1, $changed['state']['hitPoints']['current']);
+        self::assertSame([], $changed['activeEffects']);
+        self::assertArrayNotHasKey('pool', array_column($changed['character']['resources'], 'maximum', 'slug'));
+        $state['progressions'][0]['currentValue'] = 2;
+        $session->setState($state)->setParticipating(true);
+        $this->service(CharacterRestService::class)->apply($session, \App\Entity\RestRequest::TYPE_LONG_REST);
+        $rested = $assertEquivalent();
+        self::assertSame(2, array_column($rested['state']['resources'], 'currentValue', 'id')['pool']);
+        self::assertSame($state['progressions'], $rested['state']['progressions']);
+    }
+
+    public function testDashboardListIncludesInactiveStatesAndEnforcesOwnership(): void
+    {
+        $game = new GameSession($this->character->getCampaign(), 'dashboard-access', 'Dashboard access');
+        $session = new CharacterSessionState($game, $this->character);
+        $session->setParticipating(false);
+        $foreign = (new User())->setEmail('foreign-dashboard@example.invalid')->setPassword('unused');
+        foreach ([$game, $session, $foreign] as $entity) $this->em->persist($entity);
+        $this->em->flush();
+        $tokens = $this->service('security.token_storage');
+        $tokens->setToken(new \Symfony\Component\Security\Core\Authentication\Token\UsernamePasswordToken(
+            $this->character->getCampaign()->getOwner(), 'main', ['ROLE_USER'],
+        ));
+        $controller = $this->service(\App\Controller\CharacterSessionStateController::class);
+        $sessions = $this->service(\App\Repository\GameSessionRepository::class);
+        $states = $this->service(\App\Repository\CharacterSessionStateRepository::class);
+        try {
+            $response = $controller->dashboard($game->getId(), $sessions, $states);
+            $data = json_decode($response->getContent(), true, 512, JSON_THROW_ON_ERROR);
+            self::assertSame(200, $response->getStatusCode());
+            self::assertCount(1, $data['states']);
+            self::assertFalse($data['states'][0]['participating']);
+            self::assertSame($session->getAccessToken(), $data['states'][0]['accessToken']);
+            $tokens->setToken(new \Symfony\Component\Security\Core\Authentication\Token\UsernamePasswordToken($foreign, 'main', ['ROLE_USER']));
+            $this->expectException(\Symfony\Component\Security\Core\Exception\AccessDeniedException::class);
+            $controller->dashboard($game->getId(), $sessions, $states);
+        } finally {
+            $tokens->setToken(null);
+        }
+    }
+
     public function testPortalEndpointsPassTheirOwnSessionContext(): void
     {
         $grant = $this->spellGrant();

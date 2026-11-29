@@ -71,6 +71,25 @@ final class CharacterSessionStateController extends AbstractController
         return $this->json([ 'states' => array_map( fn (CharacterSessionState $state): array => $this->sessionStateSerializer->serialize($state, true), $states, ), ]);
     }
 
+    #[Route('/sessions/{sessionId}/characters/dashboard', name: 'api_character_session_state_dashboard', requirements: ['sessionId' => '\d+'], methods: ['GET'])]
+    public function dashboard(
+        int $sessionId,
+        GameSessionRepository $gameSessionRepository,
+        CharacterSessionStateRepository $stateRepository,
+    ): JsonResponse {
+        $gameSession = $gameSessionRepository->find($sessionId);
+        if (!$gameSession instanceof GameSession) {
+            return $this->json(['message' => 'Session introuvable.'], Response::HTTP_NOT_FOUND);
+        }
+        $this->denyAccessUnlessGranted(CampaignVoter::MANAGE, $gameSession->getCampaign());
+        // Include inactive states: the MJ can reactivate them without losing their state.
+        $states = $stateRepository->findBy(['gameSession' => $gameSession], ['id' => 'ASC']);
+
+        return $this->json(['states' => array_map(
+            $this->sessionStateSerializer->serializeForDashboard(...), $states,
+        )]);
+    }
+
     /**
      * Crée ou réactive l’état d’un personnage pour une session.
      *

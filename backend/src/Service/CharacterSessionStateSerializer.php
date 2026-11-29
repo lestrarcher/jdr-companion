@@ -23,12 +23,26 @@ final readonly class CharacterSessionStateSerializer
      */
     public function serialize(CharacterSessionState $state, bool $includeAccessToken = false): array
     {
+        return $this->serializeProjection($state, $includeAccessToken, false);
+    }
+
+    /** Authenticated MJ read model; the player and mutation contracts remain complete. */
+    public function serializeForDashboard(CharacterSessionState $state): array
+    {
+        return $this->serializeProjection($state, true, true);
+    }
+
+    private function serializeProjection(CharacterSessionState $state, bool $includeAccessToken, bool $dashboard): array
+    {
         $character = $state->getCharacter();
         $gameSession = $state->getGameSession();
         $sessionState = $state->getState();
         unset($sessionState[SpellCastReceipts::STATE_KEY]);
         $sessionState['exhaustionLevel'] = $sessionState['exhaustionLevel'] ?? 0;
-        $profile = $this->profileSerializer->serialize($character, $this->extractProgressionValues($sessionState));
+        $progressions = $this->extractProgressionValues($sessionState);
+        $profile = $dashboard
+            ? $this->profileSerializer->serializeForDashboard($character, $progressions)
+            : $this->profileSerializer->serialize($character, $progressions);
         $maximums = $this->spellSlotStateService->effectiveMaximums($character, $sessionState);
         $resources = [];
         $spellSlots = [];
@@ -74,7 +88,7 @@ final readonly class CharacterSessionStateSerializer
                 'status' => $gameSession->getStatus(),
             ],
             'character' => $profile,
-            'spells' => $this->spellDirectory->forCharacter($character, $sessionState),
+            ...($dashboard ? [] : ['spells' => $this->spellDirectory->forCharacter($character, $sessionState)]),
             'activeEffects' => array_map(
                 static fn ($effect): array => [
                     'id' => $effect->getId(),

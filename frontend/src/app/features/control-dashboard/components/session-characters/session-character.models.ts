@@ -1,9 +1,9 @@
 import { CharacterApiResponse } from '@core/services/character-api.service';
-import { CharacterSessionStateApiResponse } from '@core/services/character-session-state-api.service';
+import { DashboardCharacterSessionState } from '@core/services/character-session-state-api.service';
 
 export interface SessionCharacterView {
   character: CharacterApiResponse;
-  sessionState: CharacterSessionStateApiResponse | null;
+  sessionState: DashboardCharacterSessionState | null;
   participating: boolean;
 }
 

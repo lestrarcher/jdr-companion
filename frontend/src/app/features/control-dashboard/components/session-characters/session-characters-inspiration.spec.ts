@@ -44,7 +44,7 @@ describe('MJ inspiration commands and synchronization', () => {
   it('retains a successful command when an older list arrives later', () => {
     const { component, http, state } = management();
     component.refreshCharacters(true);
-    const oldList = http.expectOne('/api/sessions/2/characters');
+    const oldList = http.expectOne('/api/sessions/2/characters/dashboard');
     component.toggleInspiration({ character: { id: 30 }, sessionState: state });
     http.expectOne('/api/sessions/2/characters/30/inspiration')
       .flush({ ...state, revision: 5, state: { inspiration: true } });
@@ -58,7 +58,7 @@ describe('MJ inspiration commands and synchronization', () => {
     component.toggleInspiration({ character: { id: 30 }, sessionState: state });
     http.expectOne('/api/sessions/2/characters/30/inspiration')
       .flush({}, { status: 409, statusText: 'Conflict' });
-    http.expectOne('/api/sessions/2/characters').flush({ states: [{ ...state, revision: 5 }] });
+    http.expectOne('/api/sessions/2/characters/dashboard').flush({ states: [{ ...state, revision: 5 }] });
     expect(component.characterActionError()).toContain('Modification concurrente');
     expect(component.changingInspirationId()).toBe(null);
     expect(component.sessionStates()[0].revision).toBe(5);
