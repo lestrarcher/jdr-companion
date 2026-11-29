@@ -10,16 +10,17 @@ use Doctrine\ORM\EntityManagerInterface;
 class CharacterTrainingReferences
 {
     public function __construct(private EntityManagerInterface $em, private ProficiencyGrantRuleRepository $rules) {}
-    public function load(Character $character): array
+    public function load(Character $character, bool $includeProficiencies = true): array
     {
         $owner = $character->getCampaign()->getOwner();
         $result = [];
         foreach (['languages' => LanguageDefinition::class, 'proficiencies' => ProficiencyDefinition::class,
             'languageRules' => LanguageGrantRule::class, 'expertiseRules' => ExpertiseGrantRule::class] as $key => $class) {
+            if (!$includeProficiencies && $key === 'proficiencies') continue;
             $query = ReferenceVisibility::scope($this->em->createQueryBuilder()->select('r')->from($class, 'r'), 'r', $owner);
             $result[$key] = array_values(array_filter($query->getQuery()->getResult(), static fn ($r) => ReferenceVisibility::allows($r, $owner)));
         }
-        $result['proficiencyRules'] = array_values(array_filter($this->rules->findVisibleForOwner($owner), static fn ($r) => ReferenceVisibility::allows($r, $owner)));
+        if ($includeProficiencies) $result['proficiencyRules'] = array_values(array_filter($this->rules->findVisibleForOwner($owner), static fn ($r) => ReferenceVisibility::allows($r, $owner)));
         return $result;
     }
 }

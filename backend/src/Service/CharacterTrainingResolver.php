@@ -63,7 +63,8 @@ final readonly class CharacterTrainingResolver
     }
     public function resolve(Character $character, ?array $refs = null, array $progressionValues = [], ?CharacterFeatureReadContext $featureContext = null): array
     {
-        $refs ??= $this->references->load($character);
+        // ProficiencyResolver loads its own rules; these two catalogues are editor-only here.
+        $refs ??= $this->references->load($character, includeProficiencies: false);
         $proficiencies = $this->proficiencies->resolve($character, $progressionValues, $featureContext);
         $languages = $expertises = [];
         foreach ($this->languageRequirements($character, $refs) as $key => $requirement) {

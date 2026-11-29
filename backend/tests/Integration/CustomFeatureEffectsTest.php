@@ -292,6 +292,9 @@ final class CustomFeatureEffectsTest extends TestCase
         $stealth = new ProficiencyDefinition('stealth', 'Stealth', \App\Enum\ProficiencyType::Skill);
         $automatic = (new ProficiencyGrantRule('Automatic'))->setCharacterFeatureDefinition($this->feature)->addOption($perception)->addOption($stealth);
         $this->custom($automatic);
+        $second = (new ProficiencyGrantRule('Second'))->setCharacterFeatureDefinition($this->feature)->addOption($stealth);
+        $this->custom($second);
+        $this->em->persist($second);
         $base = (new ProficiencyGrantRule('Base'))->setCharacterClass($this->class)->addOption($perception);
         foreach ([$perception, $stealth, $automatic, $base] as $entity) $this->em->persist($entity);
         $this->em->flush();
@@ -300,6 +303,11 @@ final class CustomFeatureEffectsTest extends TestCase
         $result = $resolver->resolve($this->character, ['story'=>2]);
         self::assertSame(['perception','stealth'], array_keys($result));
         self::assertCount(2, $result['perception']['grants']);
+        self::assertCount(2, $result['stealth']['grants']);
+        $training = $this->service(\App\Service\CharacterTrainingResolver::class);
+        $references = $this->service(\App\Service\CharacterTrainingReferences::class);
+        self::assertSame($training->resolve($this->character, $references->load($this->character), ['story'=>2]),
+            $training->resolve($this->character, progressionValues: ['story'=>2]));
         self::assertSame(0, (int)$this->db->fetchOne('SELECT count(*) FROM character_proficiency_choice'));
         $profile = $this->service(CharacterProfileSerializer::class)->serialize($this->character, ['story'=>2]);
         self::assertSame(['perception','stealth'], array_column($profile['training']['proficiencies'], 'slug'));
@@ -312,6 +320,29 @@ final class CustomFeatureEffectsTest extends TestCase
         self::assertSame(['perception','stealth'], array_keys($resolver->resolve($this->character)));
         $this->em->remove($direct); $this->em->flush();
         self::assertSame(['perception'], array_keys($resolver->resolve($this->character)));
+    }
+
+    public function testFeatureResourceBatchPreservesVisibilityAndFreshReads(): void
+    {
+        $resource = new \App\Entity\TrackableResourceDefinition('pool','Pool',\App\Enum\ResourceRechargeType::LongRest,baseMaximum: 2);
+        $this->custom($resource);
+        $this->feature->setResourceDefinition($resource);
+        $this->em->persist($resource); $this->em->flush();
+        $id = $this->character->getId();
+        $this->em->clear();
+        $character = $this->em->find(Character::class,$id);
+        $rules = $this->em->getRepository(CharacterFeatureRule::class)->findVisibleForOwner($character->getCampaign()->getOwner());
+        $definition = $rules[0]->getFeatureDefinition()->getResourceDefinition();
+        self::assertNotNull($definition);
+        self::assertFalse((new \ReflectionClass($definition))->isUninitializedLazyObject($definition));
+        $resolver = $this->service(\App\Service\CharacterResourceResolver::class);
+        self::assertSame(2,$resolver->resolve($character,['story'=>2])['pool']->getMaximum());
+        self::assertSame([],$resolver->resolve($character,['story'=>1]));
+        $definition->setBaseMaximum(4);
+        self::assertSame(4,$resolver->resolve($character,['story'=>2])['pool']->getMaximum());
+        // An owned feature cannot expose another owner's private resource.
+        (new \ReflectionProperty($definition,'owner'))->setValue($definition,new User());
+        self::assertSame([],$resolver->resolve($character,['story'=>2]));
     }
 
     public function testFreeDailyCastConsumesOnlyItsPoolAndLongRestRechargesIt(): void

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Repository;
 
 use App\Entity\CharacterFeatureRule;
+use App\Entity\TrackableResourceDefinition;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 use Doctrine\ORM\QueryBuilder;
@@ -32,7 +33,19 @@ final class CharacterFeatureRuleRepository extends ServiceEntityRepository
     /** Same ordering as findOrdered(), scoped before hydration. */
     public function findVisibleForOwner(User $owner): array
     {
-        return ReferenceVisibility::scope($this->orderedQuery(), 'rule', $owner)->getQuery()->getResult();
+        $rules = ReferenceVisibility::scope($this->orderedQuery(), 'rule', $owner)->getQuery()->getResult();
+        $em = $this->getEntityManager();
+        $ids = [];
+        // Visibility checks visit these dependencies even for inapplicable rules.
+        // Only initialize missing entities; never refresh existing in-memory changes.
+        foreach ($rules as $rule) {
+            $resource = $rule->getFeatureDefinition()->getResourceDefinition();
+            if ($resource !== null && $em->isUninitializedObject($resource)) {
+                $ids[$resource->getId()] = $resource->getId();
+            }
+        }
+        if ($ids !== []) $em->getRepository(TrackableResourceDefinition::class)->findBy(['id'=>array_values($ids)]);
+        return $rules;
     }
 
     private function orderedQuery(): QueryBuilder
