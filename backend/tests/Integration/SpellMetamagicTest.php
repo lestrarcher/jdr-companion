@@ -144,6 +144,71 @@ final class SpellMetamagicTest extends TestCase
         self::assertSame($before, $this->stored(), 'No partial cost, receipt or revision');
     }
 
+    public function testDirectoryKeepsCastingAbilitiesSeparateAndRefreshesAfterMutation(): void
+    {
+        $character = $this->session->getCharacter();
+        $owner = $character->getCampaign()->getOwner();
+        $character->getAbilityScore(Ability::Charisma)->setBaseValue(16);
+        $character->getAbilityScore(Ability::Intelligence)->setBaseValue(12);
+        $class = new CharacterClass('fixture-int-caster','Int caster',6,1,SpellcastingProgressionType::Full);
+        $level = new CharacterClassLevel($character,$class,$character->getNextLevelPosition());
+        $character->addClassLevel($level);
+        $policy = new SpellcastingPolicyDefinition($class,new \App\Dto\SpellcastingPolicy('fixture-int',1,Ability::Intelligence,'known',
+            array_fill(0,20,['maxSpellLevel'=>1,'cantrips'=>2,'known'=>2,'bookAdditions'=>0,'replacements'=>0,'preparationBase'=>null]),'Fixture'));
+        $acquisition = new CharacterSpellAcquisition($character,$this->spell,$policy,$level,$owner,'manual-reconciliation','known','Fixture');
+        foreach ([$class,$level,$policy,$acquisition] as $entity) $this->em->persist($entity);
+        $this->em->flush();
+        $read = fn () => array_column($this->directory->forCharacter($character,$this->session->getState()),null,'key');
+        $first = $read();
+        $intKey = 'acquisition:'.$acquisition->getId();
+        self::assertSame($first[$this->source]['spellId'],$first[$intKey]['spellId']);
+        self::assertSame($character->getProficiencyBonus()+3,$first[$this->source]['spellAttackBonus']);
+        self::assertSame($character->getProficiencyBonus()+1,$first[$intKey]['spellAttackBonus']);
+        self::assertSame($first[$this->source]['spellAttackBonus'],$first[$this->cantripSource]['spellAttackBonus']);
+        self::assertContains('standard-slot',array_column($first[$this->source]['castingAvailability']['methods'],'kind'));
+        self::assertContains('pact-slot',array_column($first[$this->source]['castingAvailability']['methods'],'kind'));
+        $character->getAbilityScore(Ability::Charisma)->setBaseValue(20);
+        $second = $read();
+        self::assertSame($character->getProficiencyBonus()+5,$second[$this->source]['spellAttackBonus']);
+        self::assertSame($first[$intKey],$second[$intKey]);
+        self::assertSame($second[$this->source]['spellAttackBonus']+8,$second[$this->source]['spellSaveDc']);
+        self::assertSame(array_keys($first),array_keys($second));
+        $other = new Character($character->getCampaign(),'other-caster','Other',Character::TYPE_PLAYER);
+        $other->getAbilityScore(Ability::Intelligence)->setBaseValue(18);
+        $otherLevel = new CharacterClassLevel($other,$class,1);
+        $other->addClassLevel($otherLevel);
+        $otherAcquisition = new CharacterSpellAcquisition($other,$this->spell,$policy,$otherLevel,$owner,'manual-reconciliation','known','Fixture');
+        foreach ([$other,$otherLevel,$otherAcquisition] as $entity) $this->em->persist($entity);
+        $this->em->flush();
+        $otherEntries = $this->directory->forCharacter($other,$this->initialState());
+        self::assertSame(6,$otherEntries[0]['spellAttackBonus']);
+        self::assertSame($second,$read());
+    }
+
+    public function testCatalogueBatchMatchesIndividualVisibilityAndRefreshes(): void
+    {
+        $catalogue = new \App\Service\SpellCatalogue($this->db);
+        $owner = $this->session->getCharacter()->getCampaign()->getOwner();
+        $other = (new User())->setEmail('other-batch@example.invalid')->setPassword('unused');
+        $this->em->persist($other); $this->em->flush();
+        $private = SpellDefinition::forOwner($owner,'private-batch','Private',1,SpellSchool::Evocation,'1 action','Self','Instant','Private fixture');
+        $this->em->persist($private); $this->em->flush();
+        $ids = [$private->getId(),$this->spell->getId(),2147483647,$this->spell->getId()];
+        $batch = $catalogue->getVisibleMany($ids,$owner);
+        self::assertCount(2,$batch);
+        foreach ([$private->getId(),$this->spell->getId()] as $id) self::assertSame($catalogue->get($id,$owner),$batch[$id]);
+        self::assertArrayNotHasKey($private->getId(),$catalogue->getVisibleMany($ids,$other));
+        $this->db->update('spell_definition',['description'=>'Changed fixture'],['id'=>$this->spell->getId()]);
+        self::assertSame('Changed fixture',$catalogue->getVisibleMany($ids,$owner)[$this->spell->getId()]['description']);
+        $class = new CharacterClass('hidden-batch','Hidden',6,1);
+        (new \ReflectionProperty($class,'origin'))->setValue($class,\App\Enum\ReferenceOrigin::Custom);
+        (new \ReflectionProperty($class,'owner'))->setValue($class,$other);
+        $this->em->persist($class); $this->em->flush();
+        $this->db->insert('spell_class_list_entry',['spell_id'=>$this->spell->getId(),'character_class_id'=>$class->getId()]);
+        self::assertArrayNotHasKey($this->spell->getId(),$catalogue->getVisibleMany($ids,$owner));
+        self::assertSame([],$catalogue->getVisibleMany([],$owner));
+    }
+
     public function testEmpoweredPairsAreAtomicAndOrderIndependent(): void
     {
         foreach ([['empowered','quickened'], ['quickened','empowered'], ['empowered','subtle']] as $pair) {

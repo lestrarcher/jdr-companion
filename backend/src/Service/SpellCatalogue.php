@@ -84,6 +84,26 @@ final readonly class SpellCatalogue
         return $this->serialize($row, $user, $official);
     }
 
+    /** Read-only equivalent of get() for each ID; unavailable spells are omitted.
+     * @param list<int> $ids
+     * @return array<int, array<string, mixed>>
+     */
+    public function getVisibleMany(array $ids, User $owner): array
+    {
+        if ($ids === []) return [];
+        $rows = $this->db->fetchAllAssociative(
+            "SELECT * FROM spell_definition WHERE id IN (?) AND ((origin = 'OFFICIAL' AND owner_id IS NULL) OR (origin = 'CUSTOM' AND owner_id = ?))",
+            [array_values(array_unique($ids)), $owner->getId()], [\Doctrine\DBAL\ArrayParameterType::INTEGER, \Doctrine\DBAL\ParameterType::INTEGER],
+        );
+        $classes = $this->classesForSpells(array_column($rows, 'id'));
+        $result = [];
+        foreach ($rows as $row) {
+            try { $result[(int)$row['id']] = $this->serialize($row, $owner, false, $classes[$row['id']] ?? []); }
+            catch (NotFoundHttpException) { /* Same fail-closed dependencies as get(). */ }
+        }
+        return $result;
+    }
+
     private function requireAdmin(User $user): void
     {
         if (!$this->canManageOfficial($user)) throw new AccessDeniedHttpException('Administration du référentiel officiel requise.');

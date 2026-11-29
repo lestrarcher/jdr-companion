@@ -33,6 +33,16 @@ final readonly class PlayerSpellDirectory
     public function forCharacter(Character $character, array $state = []): array
     {
         $result = [];
+        // These statistics depend only on this character and the explicit ability.
+        // Preserve the existing no-progression calculation; never retain across reads.
+        $statisticsByAbility = [];
+        $statisticsFor = function (\App\Enum\Ability $ability) use ($character, &$statisticsByAbility): array {
+            if (isset($statisticsByAbility[$ability->value])) return $statisticsByAbility[$ability->value];
+            $statistics = $this->abilities->spellStatistics($character, $ability);
+            // A legacy caller may initialize a missing score later in this construction.
+            if ($statistics['spellAttackBonus'] !== null) $statisticsByAbility[$ability->value] = $statistics;
+            return $statistics;
+        };
         $castingContext = $this->availabilityContext->build($character, $state);
         $id = $character->getId();
         $rows = $this->db->fetchAllAssociative(
@@ -66,7 +76,7 @@ final readonly class PlayerSpellDirectory
                 'level' => (int) $row['level'], 'school' => $row['school'],
                 'source' => $definition->getSource()->getName(), 'sourceType' => 'class',
                 'castingAbility' => $ability->value,
-                ...$this->abilities->spellStatistics($character, $ability),
+                ...$statisticsFor($ability),
                 'known' => filter_var($row['known'], FILTER_VALIDATE_BOOL), 'inSpellbook' => filter_var($row['in_spellbook'], FILTER_VALIDATE_BOOL) && in_array((int)$row['spell_id'], $accessibleSpellIds, true),
                 'prepared' => filter_var($row['in_spellbook'], FILTER_VALIDATE_BOOL)
                     ? in_array((int)$row['spell_id'], $state['preparedSpells'][(string)$row['policy_definition_id']] ?? [], true) : null,
@@ -92,7 +102,7 @@ final readonly class PlayerSpellDirectory
                 'level' => (int) $path->spell['level'], 'school' => $path->spell['school'] ?? null,
                 'source' => $path->source['subclassName'] ?? $path->source['className'] ?? 'Sous-classe',
                 'sourceType' => 'subclass', 'castingAbility' => $ability?->value,
-                ...($ability === null ? ['spellSaveDc'=>null, 'spellAttackBonus'=>null] : $this->abilities->spellStatistics($character, $ability)),
+                ...($ability === null ? ['spellSaveDc'=>null, 'spellAttackBonus'=>null] : $statisticsFor($ability)),
                 'known' => $path->mode === 'grant-known',
                 'inSpellbook' => false,
                 'prepared' => $path->mode === 'grant-always-prepared',
@@ -107,7 +117,7 @@ final readonly class PlayerSpellDirectory
             $ability = CharacterFeatureSpellService::castingAbility($grant['castingRulesResolution']['castingAbility']);
             $statistics = $ability === null
                 ? ['spellSaveDc' => null, 'spellAttackBonus' => null]
-                : $this->abilities->spellStatistics($character, $ability);
+                : $statisticsFor($ability);
             $spell = $this->db->fetchAssociative('SELECT level, school FROM spell_definition WHERE id=?', [$grant['spellId']]);
             $result[] = [
                 'key'=>'feature:'.$grant['grantId'], 'policyId'=>null, 'alwaysPrepared'=>false,
@@ -165,7 +175,7 @@ final readonly class PlayerSpellDirectory
                         'level'=>$spell->getLevel(), 'school'=>$spell->getSchool()->value,
                         'source'=>'Grimoire des Ombres', 'sourceType'=>'item',
                         'castingAbility'=>'charisma',
-                        ...$this->abilities->spellStatistics($character, \App\Enum\Ability::Charisma),
+                        ...$statisticsFor(\App\Enum\Ability::Charisma),
                         'known'=>$kind === 'cantrip', 'inSpellbook'=>false, 'prepared'=>null,
                         'pactTomeKind'=>$kind,
                     ];
@@ -218,20 +228,22 @@ final readonly class PlayerSpellDirectory
                 $result[] = ['key'=>'prepared:'.$policyId.':'.$spell['id'], 'policyId'=>(int)$policyId, 'alwaysPrepared'=>false,
                     'spellId'=>$spell['id'], 'name'=>$spell['name'], 'level'=>$spell['level'], 'school'=>$spell['school'] ?? null,
                     'source'=>$definition->getSource()->getName(), 'sourceType'=>'class', 'castingAbility'=>$options['ability'],
-                    ...$this->abilities->spellStatistics($character, $definition->policy()->ability),
+                    ...$statisticsFor($definition->policy()->ability),
                     'known'=>false, 'inSpellbook'=>false, 'prepared'=>true];
             }
         }
         $details = [];
+        $catalogueSpells = $this->catalogue->getVisibleMany(array_column($result, 'spellId'), $character->getCampaign()->getOwner());
+        foreach ($catalogueSpells as $spellId => $spell) {
+            $details[$spellId] = array_intersect_key($spell, array_flip([
+                'description', 'higherLevels', 'castingTime', 'range', 'duration', 'verbal', 'somatic', 'material', 'materialDescription', 'concentration', 'ritual', 'importKey',
+                'targetType', 'multipleTargets', 'multipleTargetsProgression', 'multipleTargetsThreshold',
+            ]));
+        }
+        unset($catalogueSpells);
         foreach ($result as &$entry) {
             $spellId = $entry['spellId'];
-            if (!array_key_exists($spellId, $details)) {
-                try { $details[$spellId] = array_intersect_key($this->catalogue->get($spellId, $character->getCampaign()->getOwner()), array_flip([
-                    'description', 'higherLevels', 'castingTime', 'range', 'duration', 'verbal', 'somatic', 'material', 'materialDescription', 'concentration', 'ritual', 'importKey',
-                    'targetType', 'multipleTargets', 'multipleTargetsProgression', 'multipleTargetsThreshold',
-                ])); } catch (\Symfony\Component\HttpKernel\Exception\NotFoundHttpException) { $details[$spellId] = null; }
-            }
-            $entry['details'] = $details[$spellId];
+            $entry['details'] = $details[$spellId] ?? null;
             // Resolve the exact source policy, never a character-wide casting style.
             $policy = $entry['sourceType'] === 'class' && $entry['policyId'] !== null
                 ? $this->em->find(SpellcastingPolicyDefinition::class, $entry['policyId']) : null;
