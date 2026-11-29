@@ -39,6 +39,89 @@ async function setup(data = view(), readonly = false) {
 }
 afterEach(() => { TestBed.inject(HttpTestingController).verify(); TestBed.resetTestingModule(); });
 describe('Player spell autonomy', () => {
+  it('mounts hidden for quick casting without loading management until the tab is opened', async () => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
+    const fixture = TestBed.createComponent(PlayerSpells);
+    const http = TestBed.inject(HttpTestingController);
+    fixture.componentRef.setInput('accessToken', 'test');
+    fixture.componentRef.setInput('spells', view().spells);
+    fixture.componentRef.setInput('panelVisible', false); fixture.detectChanges();
+    http.expectNone(base);
+    expect(fixture.componentInstance.displayed()).toEqual(view().spells);
+    fixture.componentRef.setInput('panelVisible', true); fixture.detectChanges();
+    http.expectOne(base).flush(view());
+    await fixture.whenStable();
+  });
+  it('defers hidden revisions, keeps selections and catches up once on return', async () => {
+    const { fixture, component, http } = await setup();
+    component.selections['feature:0'] = 2;
+    component.showInactiveItemSpells.set(true);
+    fixture.componentRef.setInput('panelVisible', false);
+    fixture.componentRef.setInput('revision', 4); fixture.detectChanges();
+    fixture.componentRef.setInput('revision', 5); fixture.detectChanges();
+    http.expectNone(base);
+    fixture.componentRef.setInput('panelVisible', true); fixture.detectChanges();
+    const request = http.expectOne(base);
+    component.reload(); component.reload();
+    fixture.componentRef.setInput('panelVisible', false); fixture.detectChanges();
+    fixture.componentRef.setInput('panelVisible', true); fixture.detectChanges();
+    http.expectNone(base);
+    request.flush({ ...view(), revision: 5 });
+    await fixture.whenStable();
+    http.expectNone(base);
+    expect(component.selections['feature:0']).toBe(2);
+    expect(component.showInactiveItemSpells()).toBe(true);
+  });
+  it('compares spell contents and catches GM changes even without a state revision', async () => {
+    const { fixture, http } = await setup();
+    fixture.componentRef.setInput('spells', []); fixture.detectChanges();
+    http.expectNone(base);
+    const changed = { ...view(), spells: view().spells.map(spell => ({ ...spell, prepared: true })) };
+    fixture.componentRef.setInput('spells', changed.spells); fixture.detectChanges();
+    http.expectOne(base).flush(changed);
+    fixture.componentRef.setInput('spells', structuredClone(changed.spells)); fixture.detectChanges();
+    http.expectNone(base);
+  });
+  it('does not reread management when the profile adopts a mutation response already received', async () => {
+    const { fixture, component, http } = await setup();
+    const updated = { ...view(), revision: 4 };
+    component.view.set(updated);
+    fixture.componentRef.setInput('revision', 4);
+    fixture.componentRef.setInput('spells', structuredClone(updated.spells)); fixture.detectChanges();
+    http.expectNone(base);
+  });
+  it('ignores a read older than a mutation response received in the meantime', async () => {
+    const { component, http } = await setup();
+    component.reload();
+    const read = http.expectOne(base);
+    component.view.set({ ...view(), revision: 4 });
+    read.flush(view());
+    expect(component.view()?.revision).toBe(4);
+  });
+  it('coalesces revisions arriving during a read into one follow-up', async () => {
+    const { fixture, http } = await setup();
+    fixture.componentRef.setInput('revision', 4); fixture.detectChanges();
+    const first = http.expectOne(base);
+    fixture.componentRef.setInput('revision', 5); fixture.detectChanges();
+    fixture.componentRef.setInput('revision', 6); fixture.detectChanges();
+    http.expectNone(base);
+    first.flush({ ...view(), revision: 4 });
+    http.expectOne(base).flush({ ...view(), revision: 6 });
+    await fixture.whenStable();
+    http.expectNone(base);
+  });
+  it('does not cancel an acquisition when the panel becomes hidden', async () => {
+    const { fixture, component, http } = await setup();
+    component.selections['feature:0'] = 2;
+    component.choose(view().choices[0]);
+    const mutation = http.expectOne(base + '/choose');
+    fixture.componentRef.setInput('panelVisible', false); fixture.detectChanges();
+    expect(mutation.cancelled).toBe(false);
+    mutation.flush({ ...view(), revision: 4 });
+    await fixture.whenStable();
+    expect(component.view()?.revision).toBe(4);
+    http.expectNone(base);
+  });
   it('offers one global class reconciliation while retaining independent feature choices', async () => {
     const data = view();
     data.choices.push({ ...data.choices[0], key: 'class:7', kind: 'class', policyId: 7, grantId: null, label: 'Ancien choix de classe' });

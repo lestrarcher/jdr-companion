@@ -24,7 +24,7 @@ import { availableSpellCastMethods, createSpellCastCommand, metamagicReasonLabel
 })
 export class PlayerSpells implements OnInit, OnChanges {
   readonly otherChoices = computed(() => (this.view()?.choices ?? []).filter(choice => choice.kind !== 'class'));
-  historicalSaved(): void { this.reload(); this.changed.emit(); }
+  historicalSaved(): void { this.refreshRequired = true; this.loadIfNeeded(); this.changed.emit(); }
   readonly spells = input.required<PlayerSpell[]>();
   readonly smiteSpell = input<PlayerSpell | null>(null);
   readonly isDivineSmite = isDivineSmite;
@@ -38,6 +38,9 @@ export class PlayerSpells implements OnInit, OnChanges {
   readonly detailSpell = input<PlayerSpell | null>(null);
   readonly quickSelection = input<PlayerSpell | null>(null);
   readonly panelVisible = input(true);
+  private refreshRequired = true;
+  private reading = false;
+  private spellFingerprint: string | undefined;
   readonly quickCombat = input(false);
   readonly dialogCombat = signal(false);
   readonly dialogSpell = signal<PlayerSpell | null>(null);
@@ -275,7 +278,7 @@ export class PlayerSpells implements OnInit, OnChanges {
       const state = this.location.getState() as { skipSpellPreparationRedirect?: boolean };
       this.skipPreparationRedirect = state?.skipSpellPreparationRedirect === true;
     }
-    if (this.accessToken()) this.reload();
+    this.loadIfNeeded();
   }
   ngOnChanges(changes?: SimpleChanges): void {
     if (changes?.['lunarQuickRequest'] && this.lunarQuickRequest() > 0) this.openLunarDialog();
@@ -283,18 +286,43 @@ export class PlayerSpells implements OnInit, OnChanges {
       this.selection.set(this.quickSelection()); this.castChoice.set('');
       this.openCastDialog(this.quickSelection()!, this.quickCombat());
     }
-    if (this.accessToken() && this.view() && this.revision() > this.view()!.revision && !this.busy()) this.reload();
-    if (this.prioritizePreparation() && this.mode() === 'portal' && this.view()?.editable && !this.readonly() && this.preparationAvailable() && !this.skipPreparationRedirect && !this.pendingCast()) {
+    if (changes?.['spells']) {
+      // Profile objects are replaced by polling, even when their contents are identical.
+      const fingerprint = JSON.stringify(this.spells());
+      const alreadyReceived = this.view() && this.view()!.revision >= this.revision()
+        && JSON.stringify(this.view()!.spells) === fingerprint;
+      if (this.spellFingerprint !== fingerprint && !alreadyReceived) this.refreshRequired = true;
+      this.spellFingerprint = fingerprint;
+    }
+    if (changes?.['accessToken'] || changes?.['panelVisible'] && this.panelVisible() && !this.reading
+      || changes?.['revision'] && this.revision() > (this.view()?.revision ?? -1)) this.refreshRequired = true;
+    this.loadIfNeeded();
+    if (this.panelVisible() && this.prioritizePreparation() && this.mode() === 'portal' && this.view()?.editable && !this.readonly() && this.preparationAvailable() && !this.skipPreparationRedirect && !this.pendingCast()) {
       void this.router.navigate(['prepare-spells'], { relativeTo: this.route, replaceUrl: true });
     }
   }
   reload(): void {
+    // Multiple callers while a read is running share that read. Input changes still
+    // mark it dirty in ngOnChanges and cause one catch-up read when it completes.
+    if (!this.reading) this.refreshRequired = true;
+    this.loadIfNeeded();
+  }
+  private loadIfNeeded(): void {
+    if (!this.refreshRequired || !this.panelVisible() || !this.accessToken() || this.busy() || this.castSaving()) return;
+    this.refreshRequired = false;
+    this.reading = true;
+    const token = this.accessToken();
     this.busy.set(true);
-    this.api.get(this.accessToken()).pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.busy.set(false))).subscribe({
+    this.api.get(token).pipe(takeUntilDestroyed(this.destroyRef), finalize(() => {
+      this.reading = false;
+      this.busy.set(false);
+      if (!this.destroyRef.destroyed) this.loadIfNeeded();
+    })).subscribe({
       next: view => {
+        if (token !== this.accessToken() || view.revision < (this.view()?.revision ?? -1)) return;
         this.view.set(view);
         if (!view.spellPreparationAllowed) this.skipPreparationRedirect = false;
-        if (this.prioritizePreparation() && this.mode() === 'portal' && !this.skipPreparationRedirect
+        if (this.panelVisible() && this.prioritizePreparation() && this.mode() === 'portal' && !this.skipPreparationRedirect
           && !this.readonly() && view.editable && this.preparationAvailable() && !this.pendingCast()) {
           void this.router.navigate(['prepare-spells'], { relativeTo: this.route, replaceUrl: true });
         }
@@ -313,6 +341,7 @@ export class PlayerSpells implements OnInit, OnChanges {
         this.view.set(view); this.busy.set(false); this.success.set(message);
         for (const key of Object.keys(this.selections)) delete this.selections[key];
         this.changed.emit();
+        this.loadIfNeeded();
       },
       error: error => { this.busy.set(false); this.failed(error); if (error.status === 409) this.reload(); },
     });

@@ -1,4 +1,6 @@
-import { Component, computed, input, output, signal, inject, OnInit, OnChanges, SimpleChanges } from '@angular/core';
+import { Component, computed, input, output, signal, inject, OnInit, OnChanges, SimpleChanges, DestroyRef } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { finalize } from 'rxjs';
 import { HttpClient } from '@angular/common/http';
 import { CharacterAbilityScore, CharacterFeatSummary, CharacterFeatureSummary } from '@core/services/character-api.service';
 
@@ -28,6 +30,10 @@ type RacialAbilityChoice = { grantId: number; featureName: string; spellName: st
 })
 export class CharacterFeatures implements OnInit, OnChanges {
   private readonly http = inject(HttpClient);
+  private readonly destroyRef = inject(DestroyRef);
+  private choicesReading = false;
+  private choicesDirty = false;
+  private choiceMutation = 0;
   readonly accessToken = input('');
   readonly beastId = input<number | null>(null);
   protected readonly beastFeatures = signal<Array<{ id: number; name: string; description: string | null }>>([]);
@@ -63,14 +69,27 @@ export class CharacterFeatures implements OnInit, OnChanges {
     });
   }
   private loadRacialAbilities(): void {
+    this.choicesDirty = true;
+    if (this.choicesReading || this.racialAbilityBusy()) return;
     if (!this.accessToken()) { this.racialAbilities.set([]); return; }
-    this.http.get<{ choices: RacialAbilityChoice[] }>(`/api/public/characters/${this.accessToken()}/spells/ability-choices`).subscribe({
-      next: result => this.racialAbilities.set(result.choices),
+    this.choicesDirty = false;
+    this.choicesReading = true;
+    const token = this.accessToken();
+    const mutation = this.choiceMutation;
+    this.http.get<{ choices: RacialAbilityChoice[] }>(`/api/public/characters/${token}/spells/ability-choices`).pipe(
+      takeUntilDestroyed(this.destroyRef),
+      finalize(() => {
+        this.choicesReading = false;
+        if (this.choicesDirty && !this.destroyRef.destroyed) this.loadRacialAbilities();
+      }),
+    ).subscribe({
+      next: result => { if (token === this.accessToken() && mutation === this.choiceMutation) this.racialAbilities.set(result.choices); },
       error: () => this.racialAbilityError.set('Impossible de charger les choix de caractéristique.'),
     });
   }
   protected chooseRacialAbility(grantId: number, ability: string): void {
     if (!ability || this.readonly() || this.racialAbilityBusy()) return;
+    this.choiceMutation++;
     this.racialAbilityBusy.set(true);
     this.racialAbilityError.set('');
     this.http.put<{ choices: RacialAbilityChoice[] }>(`/api/public/characters/${this.accessToken()}/spells/${grantId}/ability`, { ability }).subscribe({
@@ -79,6 +98,7 @@ export class CharacterFeatures implements OnInit, OnChanges {
         this.racialAbilityBusy.set(false);
         this.editingGrantId.set(null);
         this.abilityChanged.emit();
+        if (this.choicesDirty) this.loadRacialAbilities();
       },
       error: () => {
         this.racialAbilityBusy.set(false);

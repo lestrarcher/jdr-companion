@@ -74,4 +74,31 @@ describe('Feature spell ability choices', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.feature-spell-settings')).toBeNull();
   });
+  it('coalesces profile changes while reading and cancels only the read on destruction', () => {
+    const fixture = TestBed.createComponent(CharacterFeatures);
+    fixture.componentRef.setInput('accessToken', 'token');
+    fixture.componentRef.setInput('features', [feature('character')]);
+    fixture.detectChanges();
+    const first = http.expectOne(`${url}/ability-choices`);
+    fixture.componentRef.setInput('features', [feature('progression', 2)]); fixture.detectChanges();
+    fixture.componentRef.setInput('features', [feature('progression', 3)]); fixture.detectChanges();
+    http.expectNone(`${url}/ability-choices`);
+    first.flush({ choices: [choice()] });
+    const latest = http.expectOne(`${url}/ability-choices`);
+    fixture.destroy();
+    expect(latest.cancelled).toBe(true);
+  });
+  it('does not overwrite a saved choice with an older read', () => {
+    const fixture = TestBed.createComponent(CharacterFeatures);
+    fixture.componentRef.setInput('accessToken', 'token');
+    fixture.componentRef.setInput('readonly', false);
+    fixture.componentRef.setInput('features', [feature('character')]); fixture.detectChanges();
+    http.expectOne(`${url}/ability-choices`).flush({ choices: [choice()] });
+    fixture.componentRef.setInput('features', [feature('character')]); fixture.detectChanges();
+    const oldRead = http.expectOne(`${url}/ability-choices`);
+    (fixture.componentInstance as any).chooseRacialAbility(1, 'wisdom');
+    http.expectOne(`${url}/1/ability`).flush({ choices: [choice(1, 'wisdom')] });
+    oldRead.flush({ choices: [choice()] }); fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.feature-spell-settings').textContent).toContain('Sagesse');
+  });
 });

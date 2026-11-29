@@ -241,11 +241,12 @@ describe('Spell casting controls',()=>{
   it('never offers unknown, exhausted, unresolved or mismatched sources',async()=>{
     const entry=spell('feature:1',[method('standard-slot',1,'unavailable'),method('pact-slot',3,'unknown')]);
     entry.sourceType='feature';
-    const {fixture,c}=await setup([entry]);
+    const {fixture,c,http}=await setup([entry]);
     expect(c.castMethods()).toEqual([]); c.castChoice.set('standard-slot:1'); c.confirmCast();
     expect(c.pendingCast()).toBeNull();
     fixture.componentRef.setInput('spells',[{...entry,castingAvailability:{...entry.castingAvailability!,sourceKey:'other',methods:[method('cantrip',0)]}}]);
     fixture.detectChanges(); expect(c.castMethods()).toEqual([]);
+    http.expectOne(base).flush(view(c.spells()));
   });
   it('retries the exact pending command after network failure despite new revision and selection',async()=>{
     const uuid=vi.spyOn(crypto,'randomUUID'); const entries=[spell(),spell('acquisition:2')];
@@ -456,6 +457,7 @@ describe('Portal adoption of cast responses',()=>{
     expect(c.pendingCast()?.command).toEqual(original); http.expectNone(base+'/cast');
     fixture.nativeElement.querySelector('app-spell-cast-dialog .cancel').click(); fixture.detectChanges();
     p.selectTab(tab==='status'?'spells':'status'); fixture.detectChanges();
+    if (tab === 'status') http.expectOne(base).flush(view(entries));
     c.dialogOpen.set(true); fixture.detectChanges();
     http.expectNone('/api/public/characters/test/action-targets');
     fixture.nativeElement.querySelector('app-spell-cast-dialog .retry').click();
@@ -485,7 +487,7 @@ describe('Portal adoption of cast responses',()=>{
     expect(quick.disabled).toBe(false); quick.click(); fixture.detectChanges();
     expect(p.activeTab()).toBe('status');
     http.expectNone(r=>r.method==='POST' || r.method==='PATCH');
-    http.expectOne(base).flush(view(entries)); await fixture.whenStable();
+    http.expectNone(base); await fixture.whenStable();
     const c=fixture.debugElement.query(By.directive(PlayerSpells)).componentInstance as PlayerSpells;
     expect(fixture.nativeElement.querySelector('.level-option small').textContent).toContain('2 rest.');
     expect(c.selectedSpell()?.key).toBe(entries[0].key);
