@@ -1,14 +1,15 @@
-import { Component, DestroyRef, ElementRef, HostListener, Injector, OnInit, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
+import { Component, DestroyRef, HostListener, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { PlayerSpellApiService, PlayerSpellPreparation, PlayerSpellView } from '@core/services/player-spell-api.service';
 import { PlayerSpell } from '@core/services/character-session-state-api.service';
-import { PlayerSpells } from '../player-portal/components/player-spells/player-spells';
+import { SpellSelection } from '../../shared/spell-selection/spell-selection';
+import { SpellPresentation } from '../../shared/spell-selection/spell-detail';
 
 @Component({
   selector: 'app-player-spell-preparation',
-  imports: [RouterLink, PlayerSpells],
+  imports: [RouterLink, SpellSelection],
   templateUrl: './player-spell-preparation.html',
   styleUrl: './player-spell-preparation.scss',
 })
@@ -24,34 +25,20 @@ export class PlayerSpellPreparationPage implements OnInit {
   readonly saving = signal(false);
   readonly conflict = signal(false);
   readonly error = signal('');
-  readonly details = signal<PlayerSpell | null>(null);
-  private readonly injector = inject(Injector);
-  private readonly detailsPanel = viewChild<ElementRef<HTMLElement>>('detailsPanel');
-  private detailsTrigger: HTMLElement | null = null;
-  openDetails(spell: PlayerSpell, event: Event): void {
-    this.detailsTrigger = event.currentTarget as HTMLElement;
-    this.details.set(spell);
-    afterNextRender(() => {
-      const panel = this.detailsPanel()?.nativeElement;
-      panel?.focus({ preventScroll: true });
-      panel?.scrollIntoView({ block: 'start' });
-    }, { injector: this.injector });
-  }
-  closeDetails(): void {
-    this.details.set(null);
-    afterNextRender(() => {
-      if (this.detailsTrigger?.isConnected) {
-        this.detailsTrigger.focus({ preventScroll: true });
-        this.detailsTrigger.scrollIntoView({ block: 'center' });
-      }
-    }, { injector: this.injector });
-  }
   readonly plans = computed(() => (this.view()?.preparations ?? []).map(plan => ({
     ...plan,
-    groups: [...new Set(plan.available.map(spell => spell.level))].sort((a, b) => a - b)
-      .map(level => ({ level, spells: plan.available.filter(spell => spell.level === level) })),
+    available: plan.available.map(spell => ({ ...this.spellDetails(plan.policyId, spell.id)?.details, ...spell })),
   })));
-  readonly alwaysPrepared = computed(() => this.view()?.spells.filter(spell => spell.alwaysPrepared) ?? []);
+  readonly alwaysPrepared = computed<SpellPresentation[]>(() => {
+    const spells = new Map<number, SpellPresentation>();
+    for (const spell of (this.view()?.spells ?? []).filter(spell => spell.alwaysPrepared)) {
+      const prior = spells.get(spell.spellId);
+      spells.set(spell.spellId, { ...spell.details, id: spell.spellId, name: spell.name, level: spell.level, school: spell.school,
+        source: prior ? `${prior.source} · ${spell.source}` : spell.source });
+    }
+    return [...spells.values()];
+  });
+  readonly alwaysPreparedIds = computed(() => this.alwaysPrepared().map(spell => spell.id));
   readonly selectedCount = computed(() => this.plans().reduce((total, plan) => total + this.selected(plan.policyId).length, 0));
   readonly excessCount = computed(() => this.plans().reduce((total, plan) => total + Math.max(0, this.selected(plan.policyId).length - plan.maximum), 0));
   readonly editable = computed(() => this.view()?.editable === true && this.view()?.spellPreparationAllowed === true
@@ -105,7 +92,7 @@ export class PlayerSpellPreparationPage implements OnInit {
   private accept(view: PlayerSpellView): void {
     this.view.set(view);
     this.draft.set(Object.fromEntries(view.preparations.map(plan => [plan.policyId, [...plan.selected]])));
-    this.conflict.set(false); this.details.set(null);
+    this.conflict.set(false);
   }
   private failed(error: HttpErrorResponse): void {
     this.error.set(error.error?.message || error.error?.detail || 'Impossible de charger ou confirmer votre préparation.');

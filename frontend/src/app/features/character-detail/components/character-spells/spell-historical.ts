@@ -1,31 +1,21 @@
 import { Component, DestroyRef, inject, input, output, signal } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormsModule } from '@angular/forms';
 import { catchError, forkJoin, map, of, switchMap } from 'rxjs';
-import { spellArtwork } from '../../../player-portal/components/spell-quick-list/spell-quick-list';
+import { SpellSelection } from '../../../../shared/spell-selection/spell-selection';
+import { SpellPresentation } from '../../../../shared/spell-selection/spell-detail';
 
-type Spell = { id: number; name: string; level: number; school?: string | null };
+type Spell = SpellPresentation & { level: number };
 type Choice = { spellId: number; ruleId: number | null };
 type Category = { ruleId: number | null; key: string; label: string; quota: string; maximum: number; remaining: number; known: { id: number; name: string }[]; available: Spell[] };
 type HistoricalClass = { policyId: number | null; className: string; warning: string; limitations?: string[]; expectedAcquisitionIds: number[]; categories: Category[] };
 type View = { revision: number; editable: boolean; classes: HistoricalClass[] };
 
 @Component({
-  selector: 'app-spell-historical', imports: [FormsModule],
+  selector: 'app-spell-historical', imports: [SpellSelection],
   templateUrl: './spell-historical.html', styleUrls: ['../../../character-spellbook/spell-revision.scss', './spell-historical.scss'],
 })
 export class SpellHistorical {
-  artwork(spell: Spell): string | null {
-    return spellArtwork({ spellId: spell.id, school: spell.school ?? null });
-  }
-  onArtError(event: Event, spell: Spell): void {
-    const image = event.target;
-    if (!(image instanceof HTMLImageElement)) return;
-    const fallback = spellArtwork({ spellId: 0, school: spell.school ?? null });
-    if (fallback && image.getAttribute('src') !== fallback) image.src = fallback;
-    else image.hidden = true;
-  }
   readonly characterId = input(0);
   readonly accessToken = input('');
   readonly disabled = input(false);
@@ -36,8 +26,27 @@ export class SpellHistorical {
   readonly error = signal('');
   readonly success = signal('');
   readonly selections = signal<Record<number, Choice[]>>({});
-  query: Record<string, string> = {};
-  levelFilter: Record<string, number> = {};
+  readonly catalogue = signal<Record<number, Spell | null>>({});
+  readonly detailError = signal('');
+  private readonly pendingDetails = new Set<number>();
+  selectedIds(source: HistoricalClass): number[] { return this.selected(source).map(choice => choice.spellId); }
+  presentation(category: Category): Spell[] { return category.available.map(spell => ({ ...spell, ...this.catalogue()[spell.id] })); }
+  private loadDetails(category: Category): void {
+    // Public candidates already include their details. MJ v2 candidates are abbreviated.
+    if (this.accessToken()) return;
+    const ids = [...new Set(category.available.filter(spell => spell.description === undefined
+      && !(spell.id in this.catalogue()) && !this.pendingDetails.has(spell.id)).map(spell => spell.id))];
+    this.detailError.set('');
+    for (let offset = 0; offset < ids.length; offset += 100) {
+      const batch = ids.slice(offset, offset + 100);
+      batch.forEach(id => this.pendingDetails.add(id));
+      this.http.get<{ spells: Record<number, Spell | null> }>('/api/reference/custom/spells/batch-details', { params: { ids: batch.join(',') } })
+        .pipe(takeUntilDestroyed(this.destroy)).subscribe({
+          next: result => { this.catalogue.update(current => ({ ...current, ...result.spells })); batch.forEach(id => this.pendingDetails.delete(id)); },
+          error: () => { batch.forEach(id => this.pendingDetails.delete(id)); this.detailError.set('Descriptions indisponibles. Fermez puis rouvrez la catégorie pour réessayer.'); },
+        });
+    }
+  }
   confirmed: Record<number, boolean> = {};
   expandedCategory: string | null = null;
   categoryId(source: HistoricalClass, category: Category): string { return `historical-${source.policyId ?? 'unknown'}-${category.key.replace(/[^a-zA-Z0-9-]/g, '-')}`; }
@@ -45,6 +54,7 @@ export class SpellHistorical {
   toggleCategory(source: HistoricalClass, category: Category): void {
     const key = this.key(source, category);
     this.expandedCategory = this.expandedCategory === key ? null : key;
+    if (this.expandedCategory === key) this.loadDetails(category);
   }
   categoryIcon(category: Category): string { return category.label.startsWith('arcanum-') ? '✧' : ['cantrips'].includes(category.label) ? '✦' : '◈'; }
   categoryDescription(category: Category): string {
@@ -69,14 +79,6 @@ export class SpellHistorical {
     return this.selected(source).filter(choice => choice.ruleId === category.ruleId && category.available.some(s => s.id === choice.spellId)).length;
   }
   isSelected(source: HistoricalClass, spellId: number): boolean { return this.selected(source).some(choice => choice.spellId === spellId); }
-  levels(category: Category): number[] { return [...new Set(category.available.map(s => s.level))].sort((a,b) => a-b); }
-  selectedSpells(source: HistoricalClass, category: Category): Spell[] {
-    return category.available.filter(spell => this.selected(source).some(choice => choice.spellId === spell.id && choice.ruleId === category.ruleId));
-  }
-  candidates(source: HistoricalClass, category: Category): Spell[] {
-    const key = this.key(source, category), query = (this.query[key] ?? '').trim().toLocaleLowerCase('fr'), level = this.levelFilter[key] ?? -1;
-    return category.available.filter(s => (level === -1 || s.level === Number(level)) && s.name.toLocaleLowerCase('fr').includes(query));
-  }
   toggleChoice(source: HistoricalClass, category: Category, spell: Spell): void {
     if (!source.policyId || this.busy() || this.disabled() || !this.view()?.editable) return;
     const selected = this.selected(source);

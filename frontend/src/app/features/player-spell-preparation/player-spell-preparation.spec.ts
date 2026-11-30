@@ -51,6 +51,23 @@ afterEach(() => {
 });
 
 describe('Player spell preparation', () => {
+  it('lets a druid inspect unprepared candidates and filter without changing the draft', async () => {
+    const data = view();
+    data.preparations[1].source = 'Druide';
+    data.preparations[1].available[0] = { id: 3, name: 'Soins', level: 1, description: 'Rend des points de vie.', higherLevels: 'Un dé par niveau.' };
+    const { element, component, harness, http } = await setup(data);
+    element.querySelector<HTMLButtonElement>('[aria-label="Détails : Soins"]')!.click(); harness.detectChanges();
+    expect(element.querySelector('.preparation-details')!.textContent).toContain('Rend des points de vie.');
+    expect(component.selected(20)).toEqual([]);
+    element.querySelector<HTMLButtonElement>('.return-to-list')!.click(); harness.detectChanges();
+    const checkbox = element.querySelectorAll<HTMLInputElement>('input[type=checkbox]')[2]; checkbox.click(); harness.detectChanges();
+    const search = element.querySelectorAll<HTMLInputElement>('input[type=search]')[1];
+    search.value = 'absent'; search.dispatchEvent(new Event('input')); harness.detectChanges();
+    expect(component.selected(20)).toEqual([3]);
+    search.value = ''; search.dispatchEvent(new Event('input')); harness.detectChanges();
+    expect(element.querySelectorAll<HTMLInputElement>('input[type=checkbox]')[2].checked).toBe(true);
+    http.expectNone(() => true);
+  });
   it('explains an adventure excess without demanding immediate changes', async () => {
     const data = view(); data.spellPreparationAllowed = false;
     data.preparations[0].selected = [1,2];
@@ -77,7 +94,7 @@ describe('Player spell preparation', () => {
       details:{...data.spells[0].details!, description:'Long paragraphe.\n\n'.repeat(100)+'Dernier paragraphe.'}});
     const {component,element,harness,http} = await setup(data);
     component.toggle(component.plans()[1],3); harness.detectChanges();
-    expect(element.querySelectorAll('.policy input')).toHaveLength(51);
+    expect(element.querySelectorAll('.policy input[type=checkbox]')).toHaveLength(51);
     const trigger = element.querySelector<HTMLButtonElement>('[aria-label="Détails : Sort 50"]')!;
     trigger.click(); harness.detectChanges(); await harness.fixture.whenStable();
     expect(document.activeElement).toBe(element.querySelector('.preparation-details'));
@@ -117,24 +134,24 @@ describe('Player spell preparation', () => {
   it('prefills each class, groups levels and distinguishes immutable always-prepared spells', async () => {
     const {component,element,http} = await setup();
     expect(component.selected(10)).toEqual([1]); expect(component.selected(20)).toEqual([]);
-    expect(Array.from(element.querySelectorAll('.policy h3')).map(node => node.textContent)).toEqual(['Niveau 1','Niveau 2','Niveau 1']);
-    const inputs = element.querySelectorAll<HTMLInputElement>('input');
+    expect(Array.from(element.querySelectorAll('.policy:not(.always-prepared) h3')).map(node => node.textContent)).toEqual(['Niveau 1','Niveau 2','Niveau 1']);
+    const inputs = element.querySelectorAll<HTMLInputElement>('input[type=checkbox]');
     expect([...inputs].map(input => input.checked)).toEqual([true,false,false]);
     expect(element.querySelector('.counter')!.textContent).toContain('1 / 1');
     expect(element.querySelector('.always-prepared')!.textContent).toContain('Sort de domaine');
-    expect(element.querySelector('.always-prepared input')).toBeNull();
+    expect(element.querySelector('.always-prepared input[type=checkbox]')).toBeNull();
     expect(element.querySelector('.back-link')!.getAttribute('href')).toBe(portal+'?tab=spells');
     http.expectNone(request => request.method === 'POST');
   });
   it('keeps checkbox changes local, permits exceeding the quota but blocks confirmation', async () => {
     const {component,element,harness,http} = await setup();
-    element.querySelectorAll<HTMLInputElement>('input')[1].click(); harness.detectChanges();
+    element.querySelectorAll<HTMLInputElement>('input[type=checkbox]')[1].click(); harness.detectChanges();
     expect(component.selected(10)).toEqual([1,2]); expect(component.dirty()).toBe(true);
     expect(component.view()!.preparations[0].selected).toEqual([1]);
     expect(element.textContent).toContain('Quota dépassé');
     expect(element.querySelector<HTMLButtonElement>('.confirm')!.disabled).toBe(true);
     component.confirm(); http.expectNone(request => request.method === 'POST');
-    element.querySelectorAll<HTMLInputElement>('input')[1].click(); harness.detectChanges();
+    element.querySelectorAll<HTMLInputElement>('input[type=checkbox]')[1].click(); harness.detectChanges();
     expect(component.dirty()).toBe(false); expect(component.canConfirm()).toBe(true);
   });
   it('sends all policies once, accepts empty selections and applies the locked response', async () => {
@@ -202,7 +219,7 @@ describe('Player spell preparation', () => {
     const {component,harness,element,http} = await setup();
     component.toggle(component.plans()[0],1);
     element.querySelector<HTMLButtonElement>('[aria-label="Détails : Bouclier"]')!.click(); harness.detectChanges();
-    expect(element.querySelector('.spell-details')!.textContent).toContain('Description du bouclier');
+    expect(element.querySelector('.preparation-details')!.textContent).toContain('Description du bouclier');
     expect(element.querySelector('.quickbar')).toBeNull();
     expect(component.selected(10)).toEqual([]); http.expectNone(request => true);
   });

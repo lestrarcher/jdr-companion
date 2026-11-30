@@ -2,8 +2,9 @@ import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import type { PlayerSpell } from './character-session-state-api.service';
 import type { SpellCastCommand, SpellCastResponse } from '../models/spell-cast.model';
+import type { SpellPresentation } from '../../shared/spell-selection/spell-detail';
 
-export interface SpellCandidate { id: number; name: string; level: number; school?: string | null }
+export interface SpellCandidate extends SpellPresentation { level: number }
 export interface PlayerSpellChoice {
   key: string; kind: 'class' | 'feature'; grantId: number | null; policyId: number | null; ruleId: number | null;
   source: string; label: string; remaining: number; ability: string | null; available: SpellCandidate[];

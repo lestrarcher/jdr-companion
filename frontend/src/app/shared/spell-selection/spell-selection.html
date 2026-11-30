@@ -1,0 +1,45 @@
+<div class="selection-layout" [class.has-detail]="inspected()">
+  <div class="spell-list">
+    <label class="search">Rechercher un sort <input #searchBox type="search" [value]="query()" (input)="query.set($any($event.target).value)" placeholder="Nom du sort…" /></label>
+    <nav class="spell-filters" aria-label="Filtrer par niveau">
+      <button type="button" [attr.aria-pressed]="level() === null" (click)="level.set(null)">Tous</button>
+      @for (value of levels(); track value) {
+        <button type="button" [attr.aria-pressed]="level() === value" (click)="level.set(value)">{{ value === 0 ? 'Tours de magie' : 'Niveau ' + value }}</button>
+      }
+    </nav>
+    @for (group of groups(); track group.level) {
+      <section class="spell-group">
+        <h3>{{ group.level === 0 ? 'Tours de magie' : 'Niveau ' + group.level }}</h3>
+        <div class="spell-grid">
+          @for (spell of group.spells; track spell.id) {
+            <article class="spell-choice" [class.is-selected]="selectedIds().includes(spell.id)" [class.is-inspected]="inspectedId() === spell.id">
+              <button type="button" class="spell-card" [attr.aria-label]="'Détails : ' + spell.name" [attr.aria-pressed]="inspectedId() === spell.id" (click)="inspect(spell, $event)">
+                <span class="spell-glyph" aria-hidden="true">
+                  @if (artwork(spell); as src) { <img [src]="src" alt="" loading="lazy" (error)="onArtError($event, spell)" /> }
+                  <span class="fallback-glyph">✦</span>
+                </span>
+                <span class="card-text"><strong>{{ spell.name }}</strong><small>{{ schoolLabel(spell.school) }} · {{ spell.level === 0 ? 'Tour' : 'Niv. ' + spell.level }}</small>
+                  @if (spell.source) { <small>{{ spell.source }}</small> }
+                  <span class="tags">
+                    @if (spell.castingTime || spell.casting_time) { <span>{{ spell.castingTime || spell.casting_time }}</span> }
+                    @if (spell.ritual || spell.is_ritual) { <span>✦ Rituel</span> }
+                    @if (spell.concentration || spell.is_concentration) { <span>◷ Concentration</span> }
+                  </span>
+                  @if (selectedIds().includes(spell.id)) { <small class="selection-state">✓ {{ selectedLabel() }}</small> }
+                </span>
+              </button>
+              @if (actions(); as template) { <div class="selection-actions"><ng-container [ngTemplateOutlet]="template" [ngTemplateOutletContext]="{ $implicit: spell }" /></div> }
+            </article>
+          }
+        </div>
+      </section>
+    } @empty { <p>Aucun sort ne correspond à cette recherche.</p> }
+  </div>
+  @if (inspected(); as spell) {
+    <section #panel class="preparation-details" tabindex="-1" [attr.aria-label]="'Détails : ' + spell.name" (keydown.escape)="close()">
+      <button type="button" class="return-to-list" (click)="close()">← Retour à la liste</button>
+      <app-spell-detail [spell]="spell" [origin]="spell.source ?? ''" />
+      <button type="button" class="return-to-list" (click)="close()">← Retour à la liste</button>
+    </section>
+  }
+</div>

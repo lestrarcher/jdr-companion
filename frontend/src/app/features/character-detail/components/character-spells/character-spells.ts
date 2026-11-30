@@ -5,6 +5,7 @@ import { forkJoin, of, catchError, switchMap } from 'rxjs';
 import { CharacterProfile } from '@core/services/character-api.service';
 import { SpellInitializationPreview } from '@core/models/spell-initialization.model';
 import { CharacterApiService } from '@core/services/character-api.service';
+import { SpellDetail as SpellDetailPanel } from '../../../../shared/spell-selection/spell-detail';
 import { SpellHistorical } from './spell-historical';
 
 type RacialAbilityChoice = { grantId: number; featureName: string; spellName: string; chosenAbility: string | null; allowedAbilities: string[] };
@@ -22,7 +23,7 @@ type Entry = { id: number; name: string; level: number; origin: string; ritual: 
 @Component({
   selector: 'app-character-spells',
   standalone: true,
-  imports: [RouterLink, SpellHistorical],
+  imports: [RouterLink, SpellHistorical, SpellDetailPanel],
   templateUrl: './character-spells.html',
   styleUrl: './character-spells.scss',
 })

@@ -8,10 +8,10 @@ describe('Current spell reconciliation', () => {
   let http: HttpTestingController;
   const base = '/api/characters/24/spell-acquisitions';
   const source = () => ({ policyId: 4, className: 'Occultiste', warning: '', expectedAcquisitionIds: [90], categories: [
-    { key: 'rule:8', label: 'ordinary', ruleId: 8, quota: 'known', maximum: 12, remaining: 2, known: [{ id: 10, name: 'Sort conservé' }], available: [{ id: 11, name: 'Brume', level: 2 }, { id: 12, name: 'Vol', level: 3 }, { id: 13, name: 'Autre', level: 5 }] },
-    { key: 'rule:9', label: 'arcanum-6', ruleId: 9, quota: 'free', maximum: 1, remaining: 1, known: [], available: [{ id: 15, name: 'Arcanum', level: 6 }] },
+    { key: 'rule:8', label: 'ordinary', ruleId: 8, quota: 'known', maximum: 12, remaining: 2, known: [{ id: 10, name: 'Sort conservé' }], available: [{ id: 11, name: 'Brume', level: 2, description: 'Description de la brume' }, { id: 12, name: 'Vol', level: 3, description: 'Description du vol' }, { id: 13, name: 'Autre', level: 5, description: 'Autre description' }] },
+    { key: 'rule:9', label: 'arcanum-6', ruleId: 9, quota: 'free', maximum: 1, remaining: 1, known: [], available: [{ id: 15, name: 'Arcanum', level: 6, description: 'Arcanum' }] },
   ] });
-  beforeEach(() => { TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] }); http = TestBed.inject(HttpTestingController); });
+  beforeEach(() => { Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, value: vi.fn() }); TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] }); http = TestBed.inject(HttpTestingController); });
   afterEach(() => http.verify());
   function mount(player = false) {
     const f = TestBed.createComponent(SpellHistorical); f.componentRef.setInput(player ? 'accessToken' : 'characterId', player ? 'token' : 24); f.detectChanges();
@@ -25,16 +25,34 @@ describe('Current spell reconciliation', () => {
     expect(text).toContain('12 au total'); expect(text).toContain('Arcanum mystique de niveau 6');
     expect(text).not.toContain('niveau d’origine'); expect(f.nativeElement.querySelectorAll('input[type=search]').length).toBe(0); expect(f.nativeElement.querySelectorAll('.category-trigger').length).toBe(2);
   });
+  it('loads abbreviated MJ candidates in one batch and reuses it after reopening', () => {
+    const f = mount(), c = f.componentInstance, s = source();
+    s.categories[0].available.forEach(spell => { Reflect.deleteProperty(spell, 'description'); });
+    c.view.set({ revision: 0, editable: true, classes: [s] }); f.detectChanges();
+    (f.nativeElement.querySelector('.category-trigger') as HTMLButtonElement).click(); f.detectChanges();
+    const request = http.expectOne(r => r.url.endsWith('/batch-details'));
+    expect(request.request.params.get('ids')).toBe('11,12,13');
+    request.flush({ spells: { 11: { ...s.categories[0].available[0], description: 'Fiche complète' }, 12: null, 13: null } }); f.detectChanges();
+    (f.nativeElement.querySelector('[aria-label="Détails : Brume"]') as HTMLButtonElement).click(); f.detectChanges();
+    expect(f.nativeElement.querySelector('.preparation-details').textContent).toContain('Fiche complète');
+    expect(c.selected(s)).toEqual([]);
+    (f.nativeElement.querySelector('.category-trigger') as HTMLButtonElement).click(); f.detectChanges();
+    (f.nativeElement.querySelector('.category-trigger') as HTMLButtonElement).click(); f.detectChanges();
+    http.expectNone(r => r.url.endsWith('/batch-details'));
+  });
   it('opens one category at a time and presents selectable mini cards', () => {
     const f = mount(), c = f.componentInstance, s = source();
-    expect(f.nativeElement.querySelectorAll('.historical-spell-card').length).toBe(0);
+    expect(f.nativeElement.querySelectorAll('.spell-card').length).toBe(0);
     (f.nativeElement.querySelectorAll('.category-trigger')[0] as HTMLButtonElement).click(); f.detectChanges();
-    expect(f.nativeElement.querySelectorAll('.historical-spell-card').length).toBe(3);
-    const first = f.nativeElement.querySelector('.historical-spell-card') as HTMLButtonElement;
+    expect(f.nativeElement.querySelectorAll('.spell-card').length).toBe(3);
+    const first = f.nativeElement.querySelector('.spell-card') as HTMLButtonElement;
     first.click(); f.detectChanges();
     expect(first.getAttribute('aria-pressed')).toBe('true');
+    expect(c.selected(s)).toEqual([]);
+    (f.nativeElement.querySelector('.selection-actions button') as HTMLButtonElement).click(); f.detectChanges();
+    expect(c.selected(s)).toEqual([{ spellId: 11, ruleId: 8 }]);
     (f.nativeElement.querySelectorAll('.category-trigger')[1] as HTMLButtonElement).click(); f.detectChanges();
-    expect(f.nativeElement.querySelectorAll('.historical-spell-card').length).toBe(1);
+    expect(f.nativeElement.querySelectorAll('.spell-card').length).toBe(1);
   });
   it('confirms only the open category and keeps other drafts pending', () => {
     const f = mount(), c = f.componentInstance, s = source();
@@ -51,31 +69,41 @@ describe('Current spell reconciliation', () => {
   it('renders full long names and existing custom, school and generic artwork', () => {
     const f = mount(), c = f.componentInstance, s = source();
     const spells = [
-      { id: 219, name: 'Brume', level: 2, school: 'conjuration' },
-      { id: 10001, name: 'Lance à rayon psychique de Raulothim', level: 4, school: 'enchantment' },
-      { id: 10002, name: 'Nuée de boules de neige de Snilloc', level: 2, school: null },
+      { id: 219, name: 'Brume', level: 2, school: 'conjuration', description: 'Brume' },
+      { id: 10001, name: 'Lance à rayon psychique de Raulothim', level: 4, school: 'enchantment', description: 'Lance' },
+      { id: 10002, name: 'Nuée de boules de neige de Snilloc', level: 2, school: null, description: 'Nuée' },
     ];
     s.categories[0].available = spells;
     c.view.set({ revision: 1, editable: true, classes: [s] });
     (f.nativeElement.querySelectorAll('.category-trigger')[0] as HTMLButtonElement).click(); f.detectChanges();
-    const cards = f.nativeElement.querySelectorAll('.historical-spell-card') as NodeListOf<HTMLButtonElement>;
+    const cards = f.nativeElement.querySelectorAll('.spell-card') as NodeListOf<HTMLButtonElement>;
     expect(cards[0].querySelector('img')?.getAttribute('src')).toBe('/spells/custom/misty-step.svg');
-    expect(cards[1].querySelector('img')?.getAttribute('src')).toBe('/spells/schools/enchantment.svg');
-    expect(cards[2].querySelector('img')).toBeNull();
-    expect(cards[2].querySelector('.fallback-glyph')?.textContent).toBe('✦');
-    spells.forEach((spell, index) => expect(cards[index].querySelector('strong')?.textContent).toBe(spell.name));
+    expect(cards[2].querySelector('img')?.getAttribute('src')).toBe('/spells/schools/enchantment.svg');
+    expect(cards[1].querySelector('img')).toBeNull();
+    expect(cards[1].querySelector('.fallback-glyph')?.textContent).toBe('✦');
+    [spells[0], spells[2], spells[1]].forEach((spell, index) => expect(cards[index].querySelector('strong')?.textContent).toBe(spell.name));
     const image = cards[0].querySelector('img')!;
     image.dispatchEvent(new Event('error'));
     expect(image.getAttribute('src')).toBe('/spells/schools/conjuration.svg');
     expect(image.hidden).toBe(false);
     image.dispatchEvent(new Event('error'));
     expect(image.hidden).toBe(true);
-    expect(c.artwork({ id: 10003, name: 'Inconnu', level: 1, school: 'unknown' })).toBeNull();
   });
-  it('filters the full eligible catalogue by name and level', () => {
-    const c = mount().componentInstance, s = source(), cat = s.categories[0], key = c.key(s, cat);
-    c.query[key] = 'vo'; expect(c.candidates(s, cat).map(s => s.id)).toEqual([12]);
-    c.query[key] = ''; c.levelFilter[key] = 5; expect(c.candidates(s, cat).map(s => s.id)).toEqual([13]);
+  it('filters the eligible cards without losing the category selection', () => {
+    const f = mount(), c = f.componentInstance, s = source();
+    (f.nativeElement.querySelector('.category-trigger') as HTMLButtonElement).click(); f.detectChanges();
+    (f.nativeElement.querySelector('.selection-actions button') as HTMLButtonElement).click(); f.detectChanges();
+    const search = f.nativeElement.querySelector('input[type=search]') as HTMLInputElement;
+    search.value = 'vo'; search.dispatchEvent(new Event('input')); f.detectChanges();
+    expect(f.nativeElement.querySelectorAll('.spell-card')).toHaveLength(1);
+    expect(f.nativeElement.querySelector('.spell-card').textContent).toContain('Vol');
+    expect(c.selected(s)).toEqual([{ spellId: 11, ruleId: 8 }]);
+    search.value = ''; search.dispatchEvent(new Event('input')); f.detectChanges();
+    const level = [...f.nativeElement.querySelectorAll('.spell-filters button')].find((b: any) => b.textContent.includes('Niveau 5')) as HTMLButtonElement;
+    level.click(); f.detectChanges();
+    expect(f.nativeElement.querySelectorAll('.spell-card')).toHaveLength(1);
+    expect(f.nativeElement.querySelector('.spell-card').textContent).toContain('Autre');
+    expect(c.selected(s)).toEqual([{ spellId: 11, ruleId: 8 }]);
   });
   it('selects multiple spells, caps the category and requires explicit confirmation', () => {
     const c = mount().componentInstance, s = source(), cat = s.categories[0];
