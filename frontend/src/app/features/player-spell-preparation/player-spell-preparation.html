@@ -33,49 +33,25 @@
           }
         }
         @if (plan.blocked) { <p class="notice">Préparation indisponible : vérifiez la configuration avec le MJ.</p> }
-        @for (group of plan.groups; track group.level) {
-          <h3>Niveau {{ group.level }}</h3>
-          <div class="preparation-grid">
-            @for (spell of group.spells; track spell.id) {
-              <div class="spell-choice" [class.is-prepared]="selected(plan.policyId).includes(spell.id)">
-                @if (data.spellPreparationAllowed && data.editable) {
-                <label class="selection-row">
-                  <input type="checkbox" [checked]="selected(plan.policyId).includes(spell.id)"
-                    [disabled]="!editable() || plan.blocked" (change)="toggle(plan, spell.id)">
-                  <span>{{ spell.name }}</span>
-                </label>
-                } @else {
-                  <div class="selection-row readonly-selection">
-                    <span class="selection-indicator" aria-hidden="true">{{ selected(plan.policyId).includes(spell.id) ? '✓' : '–' }}</span>
-                    <span>{{ spell.name }}<span class="sr-only"> — {{ selected(plan.policyId).includes(spell.id) ? 'Préparé' : 'Non préparé' }}</span></span>
-                  </div>
-                }
-                @if (spellDetails(plan.policyId, spell.id); as detail) {
-                  <button type="button" class="detail-button" [attr.aria-label]="'Détails : ' + spell.name" (click)="openDetails(detail, $event)"><span aria-hidden="true">ⓘ</span></button>
-                }
-              </div>
-            }
-          </div>
-        } @empty { <p>Aucun sort éligible pour cette classe.</p> }
+        <ng-template #preparationAction let-spell>
+          @if (data.spellPreparationAllowed && data.editable) {
+            <label class="selection-row">
+              <input type="checkbox" [checked]="selected(plan.policyId).includes(spell.id)"
+                [disabled]="!editable() || plan.blocked" (change)="toggle(plan, spell.id)">
+              <span>{{ selected(plan.policyId).includes(spell.id) ? 'Dépréparer' : 'Préparer' }} <span class="sr-only">{{ spell.name }}</span></span>
+            </label>
+          } @else {
+            <span class="selection-row readonly-selection">{{ selected(plan.policyId).includes(spell.id) ? 'Préparé' : 'Non préparé' }}</span>
+          }
+        </ng-template>
+        <app-spell-selection [spells]="plan.available" [selectedIds]="selected(plan.policyId)" selectedLabel="Préparé" [actions]="preparationAction" />
       </section>
     } @empty { <p>Aucune préparation de sorts disponible pour ce personnage.</p> }
     @if (alwaysPrepared().length > 0) {
       <section class="policy always-prepared">
         <h2>Toujours préparés</h2>
         <p>Automatiques, hors quota.</p>
-        @for (spell of alwaysPrepared(); track spell.key ?? $index) {
-          <div class="spell-choice is-prepared">
-            <div class="selection-row"><span class="selection-indicator" aria-hidden="true">✓</span><span>{{ spell.name }}<small>{{ spell.source }} · Niveau {{ spell.level }} · Toujours préparé</small></span></div>
-            @if (spell.details) { <button type="button" class="detail-button" [attr.aria-label]="'Détails : ' + spell.name" (click)="openDetails(spell, $event)"><span aria-hidden="true">ⓘ</span></button> }
-          </div>
-        }
-      </section>
-    }
-    @if (details(); as spell) {
-      <section #detailsPanel class="preparation-details" tabindex="-1" [attr.aria-label]="'Détails : ' + spell.name">
-        <button type="button" class="return-to-list" (click)="closeDetails()">← Retour à la liste</button>
-        <app-player-spells mode="details" [spells]="[]" [detailSpell]="spell" />
-        <button type="button" class="return-to-list" (click)="closeDetails()">← Retour à la liste</button>
+        <app-spell-selection [spells]="alwaysPrepared()" [selectedIds]="alwaysPreparedIds()" selectedLabel="Toujours préparé · hors quota" />
       </section>
     }
     @if (data.spellPreparationAllowed && data.editable && plans().length > 0) {

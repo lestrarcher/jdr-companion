@@ -17,6 +17,7 @@ final readonly class PlayerSpellManagement
         private CharacterFeatureSpellService $features,
         private CharacterSpellPreparation $preparation,
         private PlayerSpellDirectory $directory,
+        private SpellCatalogue $catalogue,
     ) {}
 
     public function view(CharacterSessionState $session): array
@@ -51,12 +52,17 @@ final readonly class PlayerSpellManagement
         // Public options expose only the information needed for player choices.
         foreach ($choices as &$choice) $choice['available'] = array_map(self::candidate(...), $choice['available']);
         unset($choice);
-        foreach ($preparations as &$plan) $plan['available'] = array_map(self::candidate(...), $plan['available']);
+        $spells = $this->directory->forCharacter($character, $session->getState());
+        $preparationDetails = $this->presentationDetails([
+            ...array_merge(...array_map(static fn ($plan) => $plan['available'], $preparations)),
+            ...array_map(static fn ($spell) => ['id'=>$spell['spellId'], 'school'=>$spell['school']] + ($spell['details'] ?? []), $spells),
+        ], $owner);
+        foreach ($preparations as &$plan) $plan['available'] = array_map(static fn ($spell) => array_replace(self::candidate($spell), $preparationDetails[$spell['id']] ?? []), $plan['available']);
         unset($plan);
         return ['revision'=>$session->getRevision(), 'editable'=>$session->isParticipating() && $session->getGameSession()->getStatus() === 'live',
             // Legacy session states allow their first preparation without a data migration.
             'spellPreparationAllowed'=>$session->getState()['spellPreparationAllowed'] ?? true,
-            'spells'=>$this->directory->forCharacter($character, $session->getState()), 'choices'=>$choices, 'preparations'=>$preparations, 'warnings'=>$warnings];
+            'spells'=>$spells, 'choices'=>$choices, 'preparations'=>$preparations, 'warnings'=>$warnings];
     }
 
     private static function candidate(array $spell): array
@@ -64,11 +70,26 @@ final readonly class PlayerSpellManagement
         return ['id'=>(int)$spell['id'], 'name'=>$spell['name'], 'level'=>(int)$spell['level'], 'school'=>$spell['school'] ?? null];
     }
 
+    /** Management screens only; no casting computation or catalogue-wide loading. */
+    private function presentationDetails(array $candidates, \App\Entity\User $owner): array
+    {
+        $fields = array_flip(['school', 'castingTime', 'range', 'duration', 'description', 'higherLevels',
+            'verbal', 'somatic', 'material', 'materialDescription', 'concentration', 'ritual']);
+        $details = []; $missing = [];
+        foreach ($candidates as $spell) {
+            if (array_key_exists('description', $spell)) $details[$spell['id']] = array_intersect_key($spell, $fields);
+            else $missing[] = (int)$spell['id'];
+        }
+        $missing = array_values(array_diff(array_unique($missing), array_keys($details)));
+        foreach ($this->catalogue->getVisibleMany($missing, $owner) as $id => $spell) $details[$id] = array_intersect_key($spell, $fields);
+        return $details;
+    }
+
     public function historicalView(CharacterSessionState $session): array
     {
         $character = $session->getCharacter();
         $owner = $character->getCampaign()->getOwner();
-        $classes = [];
+        $classes = []; $candidates = [];
         foreach ($this->acquisitions->status($character, $owner) as $status) {
             if ($status['status'] !== 'policy-configured') {
                 $classes[] = ['className'=>$status['className'], 'policyId'=>null, 'categories'=>[], 'expectedAcquisitionIds'=>[], 'warning'=>'Politique à vérifier avec le MJ.'];
@@ -76,6 +97,7 @@ final readonly class PlayerSpellManagement
             }
             try {
                 $preview = $this->acquisitions->historicalPreview($character, $status['policyIds'][0], $owner);
+                foreach ($preview['categories'] as $category) $candidates = [...$candidates, ...$category['available']];
                 // Explicit public projection: no actor, decision notes or internal acquisition rows.
                 $categories = array_map(static fn ($category) => array_replace($category, ['available'=>array_map(self::candidate(...), $category['available'])]), $preview['categories']);
                 $classes[] = ['className'=>$status['className'], 'policyId'=>$status['policyIds'][0], 'categories'=>$categories,
@@ -84,6 +106,14 @@ final readonly class PlayerSpellManagement
                 $classes[] = ['className'=>$status['className'], 'policyId'=>$status['policyIds'][0], 'categories'=>[], 'expectedAcquisitionIds'=>[], 'warning'=>$error->getMessage()];
             }
         }
+        $details = $this->presentationDetails($candidates, $owner);
+        foreach ($classes as &$source) {
+            foreach ($source['categories'] as &$category) {
+                $category['available'] = array_map(static fn ($spell) => $spell + ($details[$spell['id']] ?? []), $category['available']);
+            }
+            unset($category);
+        }
+        unset($source);
         return ['revision'=>$session->getRevision(), 'editable'=>$session->isParticipating() && $session->getGameSession()->getStatus() === 'live', 'classes'=>$classes];
     }
 

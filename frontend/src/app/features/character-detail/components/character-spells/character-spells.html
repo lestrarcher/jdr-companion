@@ -110,30 +110,7 @@
       </div>
       <aside id="spell-detail" class="spell-detail" aria-label="Détail du sort" aria-live="polite">
         @if (selectedSpell(); as selected) {
-          <div class="spell-detail-header">
-            <div class="spell-detail-meta">
-              <span class="spell-detail-school">{{ schoolLabel(selected.detail?.school) }}</span>
-              <span class="spell-detail-level">{{ selected.level === 0 ? 'Tour de magie' : 'Niveau ' + selected.level }} · {{ selected.origin }}</span>
-            </div>
-            <h3>{{ selected.name }}</h3>
-          </div>
-          @if (selected.detail; as detail) {
-            <dl class="spell-properties">
-              <div class="spell-property"><dt>Temps d’incantation</dt><dd>{{ detail.castingTime || detail.casting_time || detail.castingTimeText || detail.casting_time_text || '—' }}</dd></div>
-              <div class="spell-property"><dt>Portée</dt><dd>{{ detail.range || '—' }}</dd></div>
-              <div class="spell-property"><dt>Composantes</dt><dd>{{ components(detail) }}</dd></div>
-              <div class="spell-property"><dt>Durée</dt><dd>{{ detail.duration || '—' }}</dd></div>
-            </dl>
-            @if (detail.materialDescription) {<p class="spell-material"><strong>Matériel :</strong> {{ detail.materialDescription }}</p>}
-            @if (detail.concentration ?? detail.is_concentration) {<div class="spell-detail-tags"><span class="spell-tag">◷ Concentration</span></div>}
-            @if (detail.ritual ?? detail.is_ritual) {<div class="spell-detail-tags"><span class="spell-tag">✦ Rituel</span></div>}
-            @if (detail.description) {
-              <section class="spell-description"><h4>Description</h4><p class="spell-text">{{ detail.description }}</p></section>
-            }
-            @if (detail.higherLevels) {
-              <section class="spell-description"><h4>Aux niveaux supérieurs</h4><p class="spell-text">{{ detail.higherLevels }}</p></section>
-            }
-          } @else {<p class="muted">Détails du catalogue indisponibles.</p>}
+          <app-spell-detail [spell]="selected.detail ?? selected" [origin]="selected.origin" />
         } @else {
           <div class="spell-detail-placeholder"><span aria-hidden="true">✧</span><h3>Détail du sort</h3><p class="muted">Sélectionnez un sort pour consulter ses détails.</p></div>
         }

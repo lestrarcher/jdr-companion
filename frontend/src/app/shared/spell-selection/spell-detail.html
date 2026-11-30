@@ -1,0 +1,24 @@
+          <div class="spell-detail-header">
+            <div class="spell-detail-meta">
+              <span class="spell-detail-school">{{ schoolLabel(spell().school) }}</span>
+              <span class="spell-detail-level">{{ spell().level === 0 ? 'Tour de magie' : 'Niveau ' + spell().level }}@if (origin()) { · {{ origin() }} }</span>
+            </div>
+            <h3>{{ spell().name }}</h3>
+          </div>
+          @if (spell(); as detail) {
+            <dl class="spell-properties">
+              <div class="spell-property"><dt>Temps d’incantation</dt><dd>{{ detail.castingTime || detail.casting_time || detail.castingTimeText || detail.casting_time_text || '—' }}</dd></div>
+              <div class="spell-property"><dt>Portée</dt><dd>{{ detail.range || '—' }}</dd></div>
+              <div class="spell-property"><dt>Composantes</dt><dd>{{ components(detail) }}</dd></div>
+              <div class="spell-property"><dt>Durée</dt><dd>{{ detail.duration || '—' }}</dd></div>
+            </dl>
+            @if (detail.materialDescription) {<p class="spell-material"><strong>Matériel :</strong> {{ detail.materialDescription }}</p>}
+            @if (detail.concentration ?? detail.is_concentration) {<div class="spell-detail-tags"><span class="spell-tag">◷ Concentration</span></div>}
+            @if (detail.ritual ?? detail.is_ritual) {<div class="spell-detail-tags"><span class="spell-tag">✦ Rituel</span></div>}
+            @if (detail.description) {
+              <section class="spell-description"><h4>Description</h4><p class="spell-text">{{ detail.description }}</p></section>
+            } @else { <p class="muted">Description indisponible.</p> }
+            @if (detail.higherLevels) {
+              <section class="spell-description"><h4>Aux niveaux supérieurs</h4><p class="spell-text">{{ detail.higherLevels }}</p></section>
+            }
+          } @else {<p class="muted">Détails du catalogue indisponibles.</p>}
