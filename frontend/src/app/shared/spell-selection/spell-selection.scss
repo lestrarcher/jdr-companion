@@ -25,5 +25,12 @@ small { display:block; color:#c3b28f; font-size:.73rem; margin-top:.3rem; }
 .selection-actions { border-top:1px solid #d8b45d30; padding:.3rem .6rem; }
 .preparation-details { min-width:0; padding:1rem; border:1px solid #d8b45d55; border-radius:5px; background:linear-gradient(150deg,#15151d,#101016); scroll-margin-top:1rem; }
 .return-to-list { margin:.3rem 0 1rem; }
-@media(min-width:1000px) { .has-detail { grid-template-columns:minmax(0,1fr) minmax(0,1fr); } }
-@media(max-width:999px) { .has-detail > .spell-list { display:none; } }
+@media(min-width:768px) {
+  .has-detail { grid-template-columns:var(--spell-selection-columns, minmax(0,1fr)); }
+  .has-detail > .spell-list { display:var(--spell-selection-list-display, none); }
+}
+@media(min-width:1000px) {
+  .has-detail { grid-template-columns:var(--spell-selection-columns, minmax(0,1fr) minmax(0,1fr)); }
+  .has-detail > .spell-list { display:block; }
+}
+@media(max-width:767px) { .has-detail > .spell-list { display:none; } }
