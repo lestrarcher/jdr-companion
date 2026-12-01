@@ -81,7 +81,7 @@ export class CharacterSpells {
   readonly spellSlotMaximums = computed(() => this.character().resources
     .flatMap(resource => {
       const match = /^spell-slot-([1-9])$/.exec(resource.slug);
-      return match && resource.maximum > 0
+      return match && resource.maximum !== null && resource.maximum > 0
         ? [{ level: Number(match[1]), maximum: resource.maximum }]
         : [];
     })

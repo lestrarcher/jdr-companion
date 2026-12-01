@@ -106,9 +106,12 @@ export interface CharacterProgressionSummary {
   gainLabel: string | null;
   spendLabel: string | null;
   bulkAdjustmentEnabled: boolean;
+    irreversible?: boolean;
+    maximumReached?: number | null;
   stages: Array<{
     id: number;
     label: string;
+    description?: string | null;
     minimumValue: number;
     maximumValue: number | null;
     iconUrl: string | null;
@@ -126,6 +129,8 @@ export interface CharacterFeatureSummary {
   custom: boolean;
   sourceType: 'class' | 'subclass' | 'race' | 'feat' | 'progression' | 'character';
   sourceId: number;
+  ruleId?: number;
+  progressionThreshold?: number | null;
   sourceName: string;
   unlockLevel: number;
   displayOrder: number;
@@ -139,7 +144,10 @@ export interface CharacterFeatureSummary {
 export interface CharacterResourceSummary {
   slug: string;
   name: string;
-  maximum: number;
+  maximum: number | null;
+  consumptionType?: 'counter' | 'unlimited' | 'spell-slot';
+  presentationType?: 'reserve' | 'power';
+  description?: string | null;
   rechargeType: string;
   slotLevel?: number | null;
 }

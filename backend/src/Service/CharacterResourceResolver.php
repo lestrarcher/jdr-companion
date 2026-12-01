@@ -107,7 +107,7 @@ final readonly class CharacterResourceResolver
         foreach ($definitions as $slug => $definition) {
             $resources[$slug] = new ResolvedCharacterResource(
                 definition: $definition,
-                maximum: $this->resolveMaximum($character, $definition, $progressionRules[$slug] ?? null) + ($maximumBonuses[$slug] ?? 0),
+                maximum: $definition->getConsumptionType() !== 'counter' ? null : $this->resolveMaximum($character, $definition, $progressionRules[$slug] ?? null) + ($maximumBonuses[$slug] ?? 0),
             );
         }
 

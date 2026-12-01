@@ -49,7 +49,7 @@
           @for (resource of character.resources; track resource.slug) {
             <span>
               {{ resource.name }}
-              <strong>{{ resource.maximum }}/{{ resource.maximum }}</strong>
+              <strong>{{ resource.maximum === null ? '∞' : resource.maximum + '/' + resource.maximum }}</strong>
             </span>
           }
         </div>

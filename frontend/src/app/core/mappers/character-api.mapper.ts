@@ -64,9 +64,12 @@ export interface CharacterProfilePayload {
     gainLabel: string | null;
     spendLabel: string | null;
     bulkAdjustmentEnabled: boolean;
+    irreversible?: boolean;
+    maximumReached?: number | null;
     stages: Array<{
       id: number;
       label: string;
+      description?: string | null;
       minimumValue: number;
       maximumValue: number | null;
       iconUrl: string | null;
@@ -77,7 +80,10 @@ export interface CharacterProfilePayload {
   resources: Array<{
     slug: string;
     name: string;
-    maximum: number;
+    maximum: number | null;
+  consumptionType?: 'counter' | 'unlimited' | 'spell-slot';
+  presentationType?: 'reserve' | 'power';
+    description?: string | null;
     rechargeType: string;
     hiddenFromTracker?: boolean;
     slotLevel?: number | null;
@@ -128,7 +134,7 @@ export function toCharacterSessionStatePayload(
       currentValue: progression.currentValue,
     })),
 
-    resources: character.resources.map((resource) => ({
+    resources: character.resources.filter(resource => (!resource.consumptionType || resource.consumptionType === 'counter')).map((resource) => ({
       id: resource.id,
       currentValue: resource.currentValue,
       ...(resource.notes !== undefined
@@ -189,7 +195,12 @@ export function characterProfileToCharacter(
 
       return {
         id: progression.slug,
+        definitionId: progression.definitionId,
         name: progression.name,
+        description: progression.description,
+        irreversible: progression.irreversible,
+        maximumReached: progression.maximumReached,
+        stages: [...progression.stages].sort((a, b) => a.minimumValue - b.minimumValue || a.displayOrder - b.displayOrder),
         minimumValue:
           progression.minimumValue,
         maximumValue:
@@ -248,6 +259,9 @@ export function characterProfileToCharacter(
 
     return {
       id: resource.slug,
+      consumptionType: resource.consumptionType ?? 'counter',
+      presentationType: resource.presentationType ?? 'reserve',
+      description: resource.description,
       hiddenFromTracker: resource.hiddenFromTracker === true,
       name: resource.name,
       shortName: legacyResource?.shortName,
@@ -263,14 +277,14 @@ export function characterProfileToCharacter(
         legacyResource?.allowManualIncrease,
       currentValue:
         storedResource?.currentValue ??
-        resource.maximum,
-      maximumValue: resource.maximum,
+        resource.maximum ?? 0,
+      maximumValue: resource.maximum ?? 0,
       ...(/^(spell-slot-[1-9]|warlock-pact-slots)$/.test(resource.slug) ? {
         slotPool: {
           level: resource.slug === 'warlock-pact-slots' ? resource.slotLevel ?? null : Number(resource.slug.slice(-1)),
           counterKnown: state.resources.filter(row => row.id === resource.slug).length === 1
             && Number.isInteger(storedResource?.currentValue)
-            && storedResource!.currentValue >= 0 && storedResource!.currentValue <= resource.maximum,
+            && storedResource!.currentValue >= 0 && storedResource!.currentValue <= (resource.maximum ?? 0),
         },
       } : {}),
       level: legacyResource?.level,

@@ -131,6 +131,7 @@ final readonly class CharacterSessionStateFactory
         }
 
         foreach ($this->resourceResolver->resolve($character, $progressionValues) as $resource) {
+            if ($resource->getMaximum() === null) continue;
             $resources[$resource->getSlug()] = [
                 'id' => $resource->getSlug(),
                 'currentValue' => $resource->getMaximum(),

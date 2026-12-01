@@ -32,6 +32,8 @@ interface ResourceRuleForm {
 }
 
 interface ResourceForm {
+  consumptionType: 'counter' | 'unlimited' | 'spell-slot';
+  presentationType: 'reserve' | 'power';
   slug: string;
   name: string;
   description: string;
@@ -138,6 +140,7 @@ export class ResourceDefinitionManager {
     this.form = {
       slug: resource.slug,
       name: resource.name,
+      consumptionType: resource.consumptionType ?? 'counter', presentationType: resource.presentationType ?? 'reserve',
       description: resource.description ?? '',
       rechargeType: resource.rechargeType,
       maximumType: resource.maximumType,
@@ -180,6 +183,7 @@ export class ResourceDefinitionManager {
       return;
     }
 
+    if (this.form.consumptionType !== 'counter') Object.assign(this.form, { rechargeType: 'none', maximumType: 'fixed', baseMaximum: 0, multiplier: 1, minimumMaximum: 0, scalingAbility: null });
     if (
       !this.form.name.trim() ||
       !this.form.slug.trim() ||
@@ -205,6 +209,7 @@ export class ResourceDefinitionManager {
     const payload: SaveResourcePayload = {
       slug: this.form.slug.trim(),
       name: this.form.name.trim(),
+      consumptionType: this.form.consumptionType, presentationType: this.form.presentationType,
       description: this.form.description.trim() || null,
       rechargeType: this.form.rechargeType,
       maximumType: this.form.maximumType,
@@ -488,6 +493,7 @@ export class ResourceDefinitionManager {
     return {
       slug: '',
       name: '',
+      consumptionType: 'counter', presentationType: 'reserve',
       description: '',
       rechargeType: '',
       maximumType: 'fixed',

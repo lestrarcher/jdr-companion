@@ -76,10 +76,13 @@ final readonly class CharacterProfileSerializer
                     'gainLabel' =>$definition->getGainLabel(),
                     'spendLabel' =>$definition->getSpendLabel(),
                     'bulkAdjustmentEnabled' => $definition->isBulkAdjustmentEnabled(),
+                    'irreversible' => $definition->isIrreversible(),
+                    'maximumReached' => $characterProgression->getMaximumReached(),
                     'stages' => array_map(
                         static fn ($stage): array => [
                             'id' => $stage->getId(),
                             'label' => $stage->getLabel(),
+                            'description' => $stage->getDescription(),
                             'minimumValue' => $stage->getMinimumValue(),
                             'maximumValue' => $stage->getMaximumValue(),
                             'iconUrl' => $stage->getIconUrl(),
@@ -262,6 +265,8 @@ final readonly class CharacterProfileSerializer
             'custom' => $feature->isCustom(),
             'sourceType' => $rule->sourceType(),
             'sourceId' => $rule->sourceId(),
+            'ruleId' => $rule->getId(),
+            'progressionThreshold' => $rule->getProgressionThreshold(),
             'sourceName' => $rule->sourceName(),
             'choiceProvenance' => $rule->getChoiceProvenance(),
             'unlockLevel' => $rule->getUnlockLevel(),
@@ -301,6 +306,9 @@ final readonly class CharacterProfileSerializer
                 'maximum' => $resource->getMaximum(),
                 'rechargeType' => $resource->getRechargeType()->value,
                 'hiddenFromTracker' => $resource->getDefinition()->isHiddenFromTracker(),
+                'description' => $resource->getDefinition()->getDescription(),
+                'consumptionType' => $resource->getDefinition()->getConsumptionType(),
+                'presentationType' => $resource->getDefinition()->getPresentationType(),
             ];
             if ($resource->getSlug() === 'warlock-pact-slots') {
                 $resources[$resource->getSlug()]['slotLevel'] = $this->spellSlotCalculator->pactSlotLevel($character);

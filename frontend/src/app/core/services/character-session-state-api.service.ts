@@ -52,6 +52,7 @@ interface CharacterActionTargetsResponse {
 }
 
 export interface PlayerSpell {
+  castingRulesResolution?: { provenance?: { type: string; id: number; ruleIds: number[] } | null };
   castingAvailability?: SpellCastingAvailability;
   key?: string;
   policyId?: number | null;

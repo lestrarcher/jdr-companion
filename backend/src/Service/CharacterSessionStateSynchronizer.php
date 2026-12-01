@@ -399,6 +399,7 @@ final readonly class CharacterSessionStateSynchronizer
         $maximums = [];
 
         foreach ($this->resourceResolver->resolve($character, $progressionValues) as $resource) {
+            if ($resource->getMaximum() === null) continue;
             $maximums[$resource->getSlug()] = $resource->getMaximum();
         }
 

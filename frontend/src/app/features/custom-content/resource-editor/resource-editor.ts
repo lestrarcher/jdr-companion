@@ -46,6 +46,8 @@ export class ResourceEditor implements OnInit {
     { value: 'wisdom', label: 'Sagesse' }, { value: 'charisma', label: 'Charisme' },
   ] as const;
   protected readonly form = this.fb.group({
+    consumptionType: this.fb.nonNullable.control<'counter' | 'unlimited' | 'spell-slot'>('counter'),
+    presentationType: this.fb.nonNullable.control<'reserve' | 'power'>('reserve'),
     name: this.fb.nonNullable.control('', validName),
     description: this.fb.nonNullable.control('', control => control.value.includes('\0') ? { invalidText: true } : null),
     rechargeType: this.fb.nonNullable.control<CustomResource['rechargeType']>('none', control =>
@@ -61,6 +63,9 @@ export class ResourceEditor implements OnInit {
 
   constructor() {
     afterNextRender(() => this.nameInput()?.nativeElement.focus());
+    this.form.controls.consumptionType.valueChanges.pipe(takeUntilDestroyed()).subscribe(type => {
+      if (type !== 'counter') this.form.patchValue({ rechargeType: 'none', maximumType: 'fixed', baseMaximum: 0, multiplier: 1, minimumMaximum: 0, scalingAbility: null });
+    });
     this.form.controls.maximumType.valueChanges.pipe(takeUntilDestroyed()).subscribe(type => {
       if (type !== 'ability-modifier') this.form.controls.scalingAbility.setValue(null);
       // An invalid multiplier must not remain hidden when switching to a fixed maximum.
@@ -71,6 +76,7 @@ export class ResourceEditor implements OnInit {
   ngOnInit(): void {
     const resource = this.resource();
     if (resource) this.form.reset({
+      consumptionType: resource.consumptionType ?? 'counter', presentationType: resource.presentationType ?? 'reserve',
       name: resource.name, description: resource.description ?? '', rechargeType: resource.rechargeType,
       maximumType: resource.maximumType, baseMaximum: resource.baseMaximum, multiplier: resource.multiplier,
       minimumMaximum: resource.minimumMaximum, scalingAbility: resource.scalingAbility,
@@ -92,6 +98,7 @@ export class ResourceEditor implements OnInit {
     const value = this.form.getRawValue();
     const original = this.resource();
     const payload: CreateCustomResourcePayload = {
+      consumptionType: value.consumptionType, presentationType: value.presentationType,
       name: value.name.trim(), description: value.description.trim() || null,
       rechargeType: value.rechargeType, maximumType: value.maximumType,
       baseMaximum: value.baseMaximum!, multiplier: value.multiplier!, minimumMaximum: value.minimumMaximum!,
@@ -103,7 +110,9 @@ export class ResourceEditor implements OnInit {
       // unchanged mechanical values can enter a descriptive PATCH.
       if (payload.name !== original.name) patch.name = payload.name;
       if (payload.description !== original.description) patch.description = payload.description;
+      if (payload.presentationType !== (original.presentationType ?? 'reserve')) patch.presentationType = payload.presentationType;
       if (!descriptiveOnly) {
+        if (payload.consumptionType !== (original.consumptionType ?? 'counter')) patch.consumptionType = payload.consumptionType;
         if (payload.rechargeType !== original.rechargeType) patch.rechargeType = payload.rechargeType;
         if (payload.maximumType !== original.maximumType) patch.maximumType = payload.maximumType;
         if (payload.baseMaximum !== original.baseMaximum) patch.baseMaximum = payload.baseMaximum;

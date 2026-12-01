@@ -11,6 +11,10 @@ import {
   ProgressionStateIndicator,
 } from '@core/models/character.model';
 
+import { CharacterFeatureSummary } from '@core/services/character-api.service';
+import { PlayerSpell } from '@core/services/character-session-state-api.service';
+import { SpellQuickList } from '../spell-quick-list/spell-quick-list';
+
 export interface ProgressionChange {
   progressionId: string;
   change: number;
@@ -23,12 +27,101 @@ export interface ProgressionResourceChange {
 
 @Component({
   selector: 'app-character-progressions',
-  imports: [],
+  imports: [SpellQuickList],
   templateUrl: './character-progressions.html',
   styleUrl: './character-progressions.scss',
 })
 export class CharacterProgressions {
   readonly readonly = input(false);
+  readonly detailed = input(false);
+  readonly features = input<readonly CharacterFeatureSummary[]>([]);
+  readonly spells = input<readonly PlayerSpell[]>([]);
+  readonly spellRequested = output<PlayerSpell>();
+  readonly castingBlocked = input(false);
+
+  private progressionFeatures(progression: CharacterProgression) {
+    return this.features().filter(feature => feature.sourceType === 'progression' && feature.sourceId === progression.definitionId);
+  }
+
+  protected visibleStageFeatures(progression: CharacterProgression, stageId: number) {
+    const stages = this.accessibleStages(progression);
+    return this.progressionFeatures(progression).filter(feature => {
+      if (!feature.visible || feature.progressionThreshold == null) return false;
+      const threshold = feature.progressionThreshold;
+      const stage = stages.filter(s => s.minimumValue <= threshold).reduce<(typeof stages)[number] | undefined>(
+        (latest, candidate) => !latest || candidate.minimumValue > latest.minimumValue ? candidate : latest, undefined);
+      return stage?.id === stageId;
+    });
+  }
+
+  protected progressionSpells(progression: CharacterProgression) {
+    return this.spells().filter(spell => {
+      const origin = spell.castingRulesResolution?.provenance;
+      return origin?.type === 'progression' && origin.id === progression.definitionId;
+    });
+  }
+
+  protected progressionResources(progression: CharacterProgression) {
+    const ids = new Set(this.progressionFeatures(progression).map(feature => feature.resource?.slug));
+    const linked = this.linkedResource(progression);
+    if (linked) ids.add(linked.id);
+    return this.resources().filter(resource => !resource.hiddenFromTracker && !resource.storedValuesConfig &&
+      (ids.has(resource.id) || resource.unlockCondition?.progressionId === progression.id) &&
+      (!resource.unlockCondition || this.progressions().some(candidate => candidate.id === resource.unlockCondition?.progressionId && candidate.currentValue >= resource.unlockCondition.minimumValue)))
+      .sort((a, b) => a.displayOrder - b.displayOrder);
+  }
+
+  protected progressionPowers(progression: CharacterProgression) {
+    return this.progressionResources(progression).filter(resource => resource.presentationType === 'power');
+  }
+
+  protected remainingResources(progression: CharacterProgression) {
+    return this.progressionResources(progression).filter(resource => resource.presentationType !== 'power');
+  }
+
+  readonly slotRequested = output<{resourceId: string; slotId: string}>();
+  protected availableSlots() {
+    return this.resources().filter(r => /^spell-slot-[1-9]$/.test(r.id) && r.currentValue > 0);
+  }
+  protected useSlot(resource: CharacterResource, slotId: string, dialog: HTMLDialogElement): void {
+    if (this.readonly() || this.castingBlocked()) return;
+    this.slotRequested.emit({resourceId: resource.id, slotId});
+    dialog.close();
+  }
+
+  protected openAbility(dialog: HTMLDialogElement): void {
+    dialog.showModal();
+  }
+
+  protected useAbility(resource: CharacterResource, dialog: HTMLDialogElement): void {
+    if (this.readonly() || (resource.consumptionType && resource.consumptionType !== 'counter') || resource.currentValue <= 0) return;
+    this.consumeLinkedResource(resource);
+    dialog.close();
+  }
+
+  protected accessibleStages(progression: CharacterProgression) {
+    const value = progression.irreversible ? progression.maximumReached : progression.currentValue;
+    const features = this.progressionFeatures(progression);
+    return (progression.stages ?? []).filter(stage => value != null && value >= stage.minimumValue &&
+      (progression.irreversible || stage.maximumValue == null || value <= stage.maximumValue ||
+        features.some(feature => feature.visible && feature.progressionThreshold != null &&
+          feature.progressionThreshold >= stage.minimumValue && feature.progressionThreshold <= stage.maximumValue!)))
+      .sort((a, b) => a.minimumValue - b.minimumValue);
+  }
+
+  private readonly selectedStages = signal<Record<string, number>>({});
+
+  protected selectedStage(progression: CharacterProgression) {
+    const stages = this.accessibleStages(progression);
+    return stages.find(stage => stage.id === this.selectedStages()[progression.id])
+      ?? stages.reduce<(typeof stages)[number] | undefined>((latest, stage) =>
+        !latest || stage.minimumValue >= latest.minimumValue ? stage : latest, undefined);
+  }
+
+  protected selectStage(progressionId: string, stageId: number): void {
+    this.selectedStages.update(values => ({ ...values, [progressionId]: stageId }));
+  }
+
   readonly progressions =
     input.required<readonly CharacterProgression[]>();
 
@@ -240,7 +333,7 @@ export class CharacterProgressions {
     resource: CharacterResource,
   ): void {
     if (this.readonly()) return;
-    if (resource.currentValue <= 0) {
+    if ((resource.consumptionType && resource.consumptionType !== 'counter') || resource.currentValue <= 0) {
       return;
     }
 

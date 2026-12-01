@@ -116,6 +116,8 @@
           />
         </label>
 
+        <label class="field">Consommation<select name="consumptionType" [(ngModel)]="form.consumptionType"><option value="counter">Compteur</option><option value="unlimited">Illimitée</option><option value="spell-slot">Emplacement de sort</option></select></label>
+        <label class="field">Présentation<select name="presentationType" [(ngModel)]="form.presentationType"><option value="reserve">Réserve</option><option value="power">Pouvoir</option></select></label>
         <label class="field">
           <span>Recharge</span>
           <select

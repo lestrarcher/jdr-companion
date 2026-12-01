@@ -272,7 +272,7 @@
           <span>{{ rechargeLabel(resource.rechargeType) }}</span>
         </div>
 
-        <b>{{ resource.maximum }}</b>
+        <b>{{ resource.maximum ?? '∞' }}</b>
       </article>
     } @empty {
       <p class="section-empty">Aucune ressource débloquée.</p>

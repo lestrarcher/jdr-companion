@@ -5,20 +5,21 @@
         Évolution du personnage
       </span>
 
-      <h2>Progression</h2>
+      <h2>{{ detailed() ? "Mes progressions" : "Progression" }}</h2>
     </div>
 
-    <div class="progressions-list">
+    <div class="progressions-list" [class.detailed-list]="detailed()">
       @for (
         progression of progressions();
         track progression.id
       ) {
         <article
-          class="progression-card"
+          class="progression-entry"
           [style.--progression-accent]="
             progression.accentColor ?? '#80619a'
           "
         >
+          <div class="progression-card">
           <header class="progression-heading">
             <div>
               <strong>
@@ -42,8 +43,11 @@
             }
           </header>
 
+          @if (detailed() && progression.description) {
+            <p class="progression-description">{{ progression.description }}</p>
+          }
           @if (
-            progression.maximumValue !==
+            !detailed() && progression.maximumValue !==
             undefined
           ) {
             <div
@@ -77,6 +81,9 @@
             </div>
           }
 
+          @if (detailed() && progression.irreversible && progression.maximumReached != null) {
+            <p class="progression-maximum">Maximum atteint : {{ progression.maximumReached }}</p>
+          }
           <div class="progression-controls">
             <button [hidden]="readonly()"
               type="button"
@@ -234,7 +241,7 @@
           }
 
           @if (
-            linkedResource(progression);
+            !detailed() ? linkedResource(progression) : undefined;
             as resource
           ) {
             <div class="linked-resource">
@@ -246,13 +253,11 @@
                   }}
                 </span>
 
-                <small>
-                  Repos long
-                </small>
+                <small>{{ resource.consumptionType === 'unlimited' ? 'Illimitée' : 'Repos long' }}</small>
               </div>
 
               <div class="linked-resource-controls">
-                <button [hidden]="readonly()"
+                <button [hidden]="readonly() || resource.consumptionType === 'unlimited'"
                   type="button"
                   [disabled]="
                     resource.currentValue <= 0
@@ -270,12 +275,104 @@
                 </button>
 
                 <strong>
-                  {{ resource.currentValue }}
-                  /
-                  {{ resource.maximumValue }}
+                  {{ resource.consumptionType === 'unlimited' ? '∞' : resource.currentValue + ' / ' + resource.maximumValue }}
                 </strong>
               </div>
             </div>
+          }
+          </div>
+          @if (detailed()) {
+            @let powers = progressionPowers(progression);
+            @let spellEntries = progressionSpells(progression);
+            @let reserves = remainingResources(progression);
+            @if (powers.length || spellEntries.length || reserves.length) {
+              <section class="progression-tools stage-detail">
+                <h3>Pouvoirs de progression</h3>
+                <div class="power-list">
+                  @for (resource of powers; track resource.id) {
+                    <button type="button" class="power-card" [class.unavailable]="resource.consumptionType === 'spell-slot' ? !availableSlots().length : resource.consumptionType !== 'unlimited' && resource.currentValue <= 0" (click)="openAbility(powerDialog)">
+                      <span class="power-count">{{ resource.consumptionType === 'unlimited' ? '∞' : resource.consumptionType === 'spell-slot' ? 'Sort' : resource.currentValue + '/' + resource.maximumValue }}</span>
+                      <span class="power-symbol" aria-hidden="true">✦</span>
+                      <span>{{ resource.name }}</span>
+                    </button>
+                    <dialog #powerDialog class="ability-dialog" (click)="$event.target === powerDialog && powerDialog.close()">
+                      <div class="ability-dialog-content">
+                        <header><h3>{{ resource.name }}</h3><button type="button" aria-label="Fermer" (click)="powerDialog.close()">×</button></header>
+                        @if (resource.description) { <p>{{ resource.description }}</p> }
+                        @if (resource.consumptionType === 'unlimited') {
+                          <p>Utilisations illimitées (∞)</p>
+                        } @else if (resource.consumptionType === 'spell-slot') {
+                          @for (slot of availableSlots(); track slot.id) {
+                            <button type="button" [disabled]="readonly() || castingBlocked()" (click)="useSlot(resource, slot.id, powerDialog)">{{ slot.name }} — {{ slot.currentValue }}/{{ slot.maximumValue }}</button>
+                          } @empty { <p>Aucun emplacement disponible.</p> }
+                        } @else {
+                          <p>Utilisations restantes : {{ resource.currentValue }} / {{ resource.maximumValue }}</p>
+                          <button type="button" [disabled]="readonly() || resource.currentValue <= 0" (click)="useAbility(resource, powerDialog)">Utiliser (−1)</button>
+                        }
+                      </div>
+                    </dialog>
+                  }
+                  @if (spellEntries.length) {
+                    <app-spell-quick-list [spells]="spellEntries" mode="directory"
+                      [disabled]="readonly() || castingBlocked()" (selected)="spellRequested.emit($event)" />
+                  }
+                </div>
+                @for (resource of reserves; track resource.id) {
+                  <div class="reward-controls reserve-row">
+                    <span>{{ resource.name }} : {{ resource.consumptionType === 'unlimited' ? '∞' : resource.currentValue + ' / ' + resource.maximumValue }}</span>
+                    @if (resource.consumptionType !== 'unlimited') { <button type="button" [disabled]="readonly() || resource.currentValue <= 0" (click)="consumeLinkedResource(resource)">−1</button> }
+                  </div>
+                }
+              </section>
+            }
+            @let stages = accessibleStages(progression);
+            @if (selectedStage(progression); as selected) {
+              <div class="stage-layout" [class.single-stage]="stages.length === 1">
+                @if (stages.length > 1) {
+                  <nav class="stage-navigation" [attr.aria-label]="'Paliers de ' + progression.name">
+                    <h3>{{ progression.irreversible ? 'Paliers acquis' : 'Paliers accessibles' }}</h3>
+                    @for (stage of stages; track stage.id) {
+                      <button type="button" [class.selected]="stage.id === selected.id"
+                        [attr.aria-pressed]="stage.id === selected.id" (click)="selectStage(progression.id, stage.id)">
+                        <span class="stage-dot" aria-hidden="true"></span>
+                        <span>{{ stage.label }}<small>Seuil : {{ stage.minimumValue }}</small></span>
+                      </button>
+                    }
+                  </nav>
+                }
+                <section class="stage-detail">
+                  <header>
+                    @if (selected.iconUrl) { <img [src]="selected.iconUrl" alt="" /> }
+                    <div>
+                      <small>{{ progression.irreversible ? 'Palier acquis' : 'Palier accessible' }} · Seuil : {{ selected.minimumValue }}</small>
+                      <h3>{{ selected.label }}</h3>
+                    </div>
+                  </header>
+                  @if (selected.description) { <p>{{ selected.description }}</p> }
+                  @let rewards = visibleStageFeatures(progression, selected.id);
+                  @if (rewards.length > 0) {
+                    <div class="stage-rewards">
+                      <h4>Capacités et effets</h4>
+                      <div class="ability-grid">
+                        @for (feature of rewards; track feature.id) {
+                          <button type="button" class="ability-card" (click)="openAbility(detailDialog)">
+                            <span class="power-symbol" aria-hidden="true">✦</span>
+                            <strong>{{ feature.name }}</strong>
+                            <small>Consulter →</small>
+                          </button>
+                          <dialog #detailDialog class="ability-dialog" (click)="$event.target === detailDialog && detailDialog.close()">
+                            <div class="ability-dialog-content">
+                              <header><h3>{{ feature.name }}</h3><button type="button" aria-label="Fermer" (click)="detailDialog.close()">×</button></header>
+                              @if (feature.description) { <p>{{ feature.description }}</p> }
+                            </div>
+                          </dialog>
+                        }
+                      </div>
+                    </div>
+                  }
+                </section>
+              </div>
+            } @else { <p class="empty-stages">Aucun palier accessible actuellement.</p> }
           }
         </article>
       }
