@@ -104,6 +104,21 @@ class ProficiencyGrantRule
     #[ORM\Column(length: 20, enumType: ProficiencyAcquisitionMode::class, options: ['default' => 'ANY'])]
     private ProficiencyAcquisitionMode $acquisitionMode = ProficiencyAcquisitionMode::Any;
 
+    #[ORM\Column(options: ['default' => false])]
+    private bool $matchFeatChosenAbility = false;
+
+    public function matchesFeatChosenAbility(): bool
+    {
+        return $this->matchFeatChosenAbility;
+    }
+
+    public function setMatchFeatChosenAbility(bool $enabled): static
+    {
+        $this->matchFeatChosenAbility = $enabled;
+
+        return $this;
+    }
+
     public function getAcquisitionMode(): ProficiencyAcquisitionMode
     {
         return $this->acquisitionMode;
@@ -338,6 +353,17 @@ class ProficiencyGrantRule
             throw new \LogicException(
                 'Une règle de maîtrise doit posséder exactement une source.',
             );
+        }
+
+        if ($this->matchFeatChosenAbility) {
+            if ($this->feat === null || !$this->feat->requiresAbilityChoice() || $this->choiceCount !== 0) {
+                throw new \LogicException('Un octroi lié à la caractéristique choisie exige un don avec choix de caractéristique, sans choix de maîtrise supplémentaire.');
+            }
+            foreach ($this->options as $option) {
+                if ($option->getType()->value !== 'SAVING_THROW' || $option->getAbility() === null) {
+                    throw new \LogicException('Cet octroi exige des maîtrises de sauvegarde associées à une caractéristique.');
+                }
+            }
         }
 
         if ($this->options->isEmpty()) {
