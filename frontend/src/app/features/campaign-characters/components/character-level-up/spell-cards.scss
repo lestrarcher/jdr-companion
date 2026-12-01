@@ -22,3 +22,6 @@
 .spell-replacement-panel .field { display:block; margin:12px 0; }
 .spell-replacement-summary { margin-top:14px; border:1px solid #80683d; padding:12px; color:#ead5a9; }
 .spell-replacement-warning { color:#e9b96b; font-size:12px; margin-top:12px; }
+
+.spell-selection-action { width:100%; min-height:44px; padding:.5rem; border:1px solid #d8b45d55; border-radius:5px; background:#191920; color:#eee1c6; font:inherit; cursor:pointer; }
+.spell-selection-action[aria-pressed=true] { border-color:#e6c57c; background:#33291c; }
