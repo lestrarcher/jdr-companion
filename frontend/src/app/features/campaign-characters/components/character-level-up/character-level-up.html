@@ -122,19 +122,6 @@
               @if (spellOpportunities().length) {
                 <div class="spell-filters">
                   <label class="field">
-                    <span>Rechercher</span>
-                    <input type="search" [ngModel]="spellSearch()" (ngModelChange)="spellSearch.set($event)" placeholder="Nom du sort…" />
-                  </label>
-                  <label class="field">
-                    <span>Niveau</span>
-                    <select [ngModel]="spellLevelFilter()" (ngModelChange)="spellLevelFilter.set($event)">
-                      <option [ngValue]="null">Tous</option>
-                      @for (level of spellLevels(); track level) {
-                        <option [ngValue]="level">{{ level === 0 ? 'Tour de magie' : 'Niveau ' + level }}</option>
-                      }
-                    </select>
-                  </label>
-                  <label class="field">
                     <span>École</span>
                     <select [ngModel]="spellSchoolFilter()" (ngModelChange)="spellSchoolFilter.set($event)">
                       <option [ngValue]="null">Toutes</option>
@@ -149,30 +136,15 @@
                   <fieldset class="spell-choice-group">
                     <legend>{{ opportunity.quota === 'cantrips' ? 'Tours de magie' : 'Sorts' }} · {{ selectedSpells(opportunity).length }} / {{ opportunity.remaining }} sélectionné(s)</legend>
                     @if (opportunity.remaining > 0) {
-                      <div class="spell-card-grid">
-                        @for (spell of filteredSpells(opportunity); track spell.id) {
-                          <button type="button" class="spell-mini-card"
-                            [class.spell-mini-card--selected]="selectedSpells(opportunity).includes(spell.id)"
-                            [attr.aria-pressed]="selectedSpells(opportunity).includes(spell.id)"
-                            [attr.title]="spell.name + ' · ' + spell.school + ' · niveau ' + spell.level"
-                            (click)="toggleSpell(opportunity, spell.id)">
-                            <span class="spell-mini-card__icon">
-                              @if (spellImage(spell); as image) {
-                                <img [src]="image" [alt]="spell.name" loading="lazy" />
-                              } @else {
-                                <span aria-hidden="true">{{ spellSymbol(spell.school) }}</span>
-                              }
-                            </span>
-                            <span class="spell-mini-card__name">{{ spell.name }}</span>
-                            <span class="spell-mini-card__meta">{{ spell.level === 0 ? 'Tour' : 'Niv. ' + spell.level }} · {{ spell.school }}</span>
-                            @if (selectedSpells(opportunity).includes(spell.id)) {
-                              <span class="spell-mini-card__check" aria-hidden="true">✓</span>
-                            }
-                          </button>
-                        } @empty {
-                          <p>Aucun sort ne correspond aux filtres.</p>
-                        }
-                      </div>
+                      <ng-template #learnAction let-spell>
+                        <button type="button" class="spell-selection-action"
+                          [attr.aria-pressed]="selectedSpells(opportunity).includes(spell.id)"
+                          (click)="toggleSpell(opportunity, spell.id)">
+                          {{ selectedSpells(opportunity).includes(spell.id) ? 'Désélectionner' : 'Sélectionner' }}
+                        </button>
+                      </ng-template>
+                      <app-spell-selection [spells]="filteredSpells(opportunity)"
+                        [selectedIds]="selectedSpells(opportunity)" [actions]="learnAction" />
                     }
                   </fieldset>
                   }
@@ -214,25 +186,15 @@
                         </label>
                       }
                       @if (activeReplacementRule(); as rule) {
-                        <label class="field"><span>Rechercher un remplaçant</span>
-                          <input type="search" [ngModel]="replacementSearch()" (ngModelChange)="replacementSearch.set($event)" placeholder="Nom du sort…" />
-                        </label>
-                        <div class="spell-card-grid">
-                          @for (spell of replacementOptions(); track spell.id) {
-                            <button type="button" class="spell-mini-card"
-                              [class.spell-mini-card--selected]="replacementSpellId() === spell.id"
-                              [attr.aria-pressed]="replacementSpellId() === spell.id"
-                              (click)="selectReplacementSpell(spell.id)">
-                              <span class="spell-mini-card__icon">
-                                @if (spellImage(spell); as image) { <img [src]="image" [alt]="spell.name" loading="lazy" /> }
-                                @else { <span aria-hidden="true">{{ spellSymbol(spell.school) }}</span> }
-                              </span>
-                              <span class="spell-mini-card__name">{{ spell.name }}</span>
-                              <span class="spell-mini-card__meta">Niv. {{ spell.level }} · {{ spell.school }}</span>
-                              @if (replacementSpellId() === spell.id) { <span class="spell-mini-card__check" aria-hidden="true">✓</span> }
-                            </button>
-                          } @empty { <p>Aucun remplaçant disponible avec ces critères.</p> }
-                        </div>
+                        <ng-template #replaceAction let-spell>
+                          <button type="button" class="spell-selection-action"
+                            [attr.aria-pressed]="replacementSpellId() === spell.id"
+                            (click)="selectReplacementSpell(spell.id)">
+                            {{ replacementSpellId() === spell.id ? 'Désélectionner' : 'Choisir ce remplaçant' }}
+                          </button>
+                        </ng-template>
+                        <app-spell-selection [spells]="replacementOptions()"
+                          [selectedIds]="replacementSelectedIds()" [actions]="replaceAction" />
                         @if (candidate.requiresQualification) {
                           <p class="spell-replacement-warning" role="alert">Ce remplacement nécessite une qualification préalable par le MJ et ne peut pas encore être enregistré. Désactive le remplacement facultatif pour confirmer uniquement les apprentissages.</p>
                           @if (qualifySpell(); as qualify) {

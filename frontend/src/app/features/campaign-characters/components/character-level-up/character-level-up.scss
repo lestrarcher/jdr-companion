@@ -243,3 +243,10 @@ select {
 .training-option { display: flex; align-items: center; gap: .6rem; padding: .3rem 0; cursor: pointer; }
 .training-option input { width: 1rem; min-height: 1rem; accent-color: #d8b45d; }
 .training-warning { color: #ffb3a8; }
+
+@media (min-width: 768px) {
+  :host {
+    --spell-selection-columns: minmax(0, 2fr) minmax(0, 1fr);
+    --spell-selection-list-display: block;
+  }
+}

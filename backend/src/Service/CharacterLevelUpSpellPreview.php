@@ -14,6 +14,7 @@ final readonly class CharacterLevelUpSpellPreview
         private CharacterLevelUpOptionsService $levelOptions,
         private CharacterSpellAcquisitions $acquisitions,
         private CharacterSpellAccessResolver $access,
+        private SpellCatalogue $catalogue,
     ) {}
 
     public function preview(Character $character, array $selection): array
@@ -88,6 +89,23 @@ final readonly class CharacterLevelUpSpellPreview
                 $choice['classLevel'] = $n;
             }
             unset($choice);
+            // Enrich only selectable candidates, in one owner-scoped catalogue read.
+            $ids = [];
+            foreach ($choices as $choice) {
+                foreach (['available', 'replacementAvailable'] as $key) {
+                    foreach ($choice[$key] as $spell) $ids[] = (int) $spell['id'];
+                }
+            }
+            $fields = array_flip(['school', 'castingTime', 'range', 'duration', 'description', 'higherLevels',
+                'verbal', 'somatic', 'material', 'materialDescription', 'concentration', 'ritual']);
+            $details = $this->catalogue->getVisibleMany(array_values(array_unique($ids)), $owner);
+            foreach ($choices as &$choice) {
+                foreach (['available', 'replacementAvailable'] as $key) {
+                    $choice[$key] = array_map(static fn ($spell) => $spell + array_intersect_key($details[(int) $spell['id']] ?? [], $fields), $choice[$key]);
+                }
+            }
+            unset($choice);
+
             return ['status'=>$data['status'], 'policies'=>[[
                 'policyId'=>$policy->getId(), 'version'=>$policy->policy()->version, 'classId'=>$classId, 'className'=>$class->getName(), 'sourceName'=>$policy->getSource()->getName(),
                 'classLevel'=>$n, 'classLevelId'=>null, 'position'=>$level->getPosition(), 'learningStyle'=>$data['learningStyle'],

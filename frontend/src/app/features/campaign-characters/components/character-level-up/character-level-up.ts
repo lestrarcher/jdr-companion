@@ -1,4 +1,5 @@
 import { Component, input, OnInit, output, signal, computed } from '@angular/core';
+import { SpellSelection } from '../../../../shared/spell-selection/spell-selection';
 import { FormsModule } from '@angular/forms';
 import { Observable } from 'rxjs';
 import { FeatureChoiceLoader, FeatureChoiceSelection } from '@core/services/feature-choices-api.service';
@@ -46,7 +47,7 @@ interface LevelUpForm {
 @Component({
   selector: 'app-character-level-up',
   standalone: true,
-  imports: [FormsModule, CharacterFeatureChoices],
+  imports: [FormsModule, CharacterFeatureChoices, SpellSelection],
   templateUrl: './character-level-up.html',
   styleUrls: ['./character-level-up.scss', './spell-cards.scss'],
 })
@@ -118,6 +119,10 @@ export class CharacterLevelUp implements OnInit {
   protected readonly replacementSpellId = signal<number | null>(null);
   protected readonly replacementRuleKey = signal<string | null>(null);
   protected readonly replacementSearch = signal('');
+  protected readonly replacementSelectedIds = computed(() => {
+    const id = this.replacementSpellId();
+    return id === null ? [] : [id];
+  });
   protected readonly replacementCandidates = computed(() => {
     const unique = new Map<number, { acquisitionId: number; spellId: number; requiresQualification: boolean; rules: LevelUpSpellOpportunity[] }>();
     for (const choice of this.spellOpportunities()) {

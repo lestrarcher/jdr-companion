@@ -1,5 +1,5 @@
 <div class="selection-layout" [class.has-detail]="inspected()">
-  <div class="spell-list">
+  <div class="selection-controls">
     <label class="search">Rechercher un sort <input #searchBox type="search" [value]="query()" (input)="query.set($any($event.target).value)" placeholder="Nom du sort…" /></label>
     <nav class="spell-filters" aria-label="Filtrer par niveau">
       <button type="button" [attr.aria-pressed]="level() === null" (click)="level.set(null)">Tous</button>
@@ -7,6 +7,8 @@
         <button type="button" [attr.aria-pressed]="level() === value" (click)="level.set(value)">{{ value === 0 ? 'Tours de magie' : 'Niveau ' + value }}</button>
       }
     </nav>
+  </div>
+  <div class="spell-list">
     @for (group of groups(); track group.level) {
       <section class="spell-group">
         <h3>{{ group.level === 0 ? 'Tours de magie' : 'Niveau ' + group.level }}</h3>

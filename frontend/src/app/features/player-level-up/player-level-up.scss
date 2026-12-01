@@ -55,3 +55,11 @@
 .state-panel--error {
   border-color: rgba(190, 90, 90, 0.45);
 }
+
+@media (min-width: 768px) {
+  .player-level-up {
+    box-sizing: border-box;
+    width: 90%;
+    padding-inline: 0;
+  }
+}
