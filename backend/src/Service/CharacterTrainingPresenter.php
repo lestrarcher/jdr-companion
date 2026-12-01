@@ -24,7 +24,7 @@ final readonly class CharacterTrainingPresenter
                 }
                 if ($kind === 'expertises') $item['proficiencyId'] = $definition->getId();
                 if ($kind === 'proficiencies') {
-                    $item['grants'] = array_map(fn ($r) => $this->proficiencyRule($r), $entry['grants']);
+                    $item['grants'] = array_map(fn ($r) => $this->proficiencyRule($r, $character), $entry['grants']);
                     $item['manualGrantIds'] = array_map(static fn ($g) => $g->getId(), $entry['manualGrants'] ?? []);
                     $item['substitutions'] = array_map(static fn ($s) => ['ruleId' => $s->getGrantRule()->getId(), 'originalProficiencyId' => $s->getOriginal()->getId()], $entry['substitutions'] ?? []);
                 } else $item['sources'] = $entry['sources'];
@@ -43,7 +43,7 @@ final readonly class CharacterTrainingPresenter
         $refs = $this->references->load($character);
         $effective = $this->resolver->resolve($character, $refs);
         $rules = [];
-        foreach ($refs['proficiencyRules'] as $rule) if ($this->proficiencies->isApplicable($character, $rule, $previewFeatureIds)) $rules[] = $this->proficiencyRule($rule);
+        foreach ($refs['proficiencyRules'] as $rule) if ($this->proficiencies->isApplicable($character, $rule, $previewFeatureIds)) $rules[] = $this->proficiencyRule($rule, $character);
         $languages = [];
         foreach ($this->resolver->languageRequirements($character, $refs) as $requirement) {
             $languages[] = [
@@ -130,16 +130,26 @@ final readonly class CharacterTrainingPresenter
         return ['key' => $key, 'kind' => $kind, 'choiceCount' => $required, 'selected' => $selected,
             'status' => $effective === $required ? 'complete' : ($selected === [] ? 'missing' : 'invalid')];
     }
-    private function proficiencyRule(ProficiencyGrantRule $rule): array
+    private function proficiencyRule(ProficiencyGrantRule $rule, Character $character): array
     {
         $type = 'feat'; $source = $rule->getFeat();
         foreach (['feature' => $rule->getCharacterFeatureDefinition(), 'race' => $rule->getCharacterRace(), 'class' => $rule->getCharacterClass(), 'subclass' => $rule->getCharacterSubclass(), 'background' => $rule->getCharacterBackground()] as $key => $value) {
             if ($value) { $type = $key; $source = $value; break; }
         }
+        $options = $rule->getOptions()->toArray();
+        if ($rule->matchesFeatChosenAbility()) {
+            $abilities = [];
+            foreach ($character->getFeats() as $characterFeat) {
+                if ($characterFeat->getFeat() === $rule->getFeat() && $characterFeat->getChosenAbility() !== null) {
+                    $abilities[] = $characterFeat->getChosenAbility();
+                }
+            }
+            $options = array_filter($options, static fn ($definition) => in_array($definition->getAbility(), $abilities, true));
+        }
         return ['ruleId' => $rule->getId(), 'key' => $rule->getImportKey(), 'label' => $rule->getLabel(),
             'sourceType' => $type, 'sourceId' => $source?->getId(), 'unlockLevel' => $rule->getUnlockLevel(),
             'choiceCount' => $rule->getChoiceCount(), 'acquisitionMode' => $rule->getAcquisitionMode()->value,
-            'optionIds' => array_map(static fn ($d) => $d->getId(), $rule->getOptions()->toArray())];
+            'optionIds' => array_values(array_map(static fn ($d) => $d->getId(), $options))];
     }
 }
 

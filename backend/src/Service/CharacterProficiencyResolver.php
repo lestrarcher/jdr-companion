@@ -70,7 +70,15 @@ final readonly class CharacterProficiencyResolver
             }
 
             $definitions = $rule->getOptions()->toArray();
-            if ($rule->getChoiceCount() > 0) {
+            if ($rule->matchesFeatChosenAbility()) {
+                $abilities = [];
+                foreach ($character->getFeats() as $characterFeat) {
+                    if ($characterFeat->getFeat() === $rule->getFeat() && $characterFeat->getChosenAbility() !== null) {
+                        $abilities[] = $characterFeat->getChosenAbility();
+                    }
+                }
+                $definitions = array_filter($definitions, static fn (ProficiencyDefinition $definition) => in_array($definition->getAbility(), $abilities, true));
+            } elseif ($rule->getChoiceCount() > 0) {
                 $definitions = [];
                 foreach ($character->getProficiencyChoices() as $choice) {
                     if ($choice->getGrantRule() === $rule) {
