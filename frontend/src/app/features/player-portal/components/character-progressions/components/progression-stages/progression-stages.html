@@ -1,0 +1,43 @@
+@let progression = this.progression();
+            @let stageList = stages();
+            @if (selected(); as selected) {
+              <div class="stage-layout">
+                  <nav class="stage-navigation" [attr.aria-label]="'Paliers de ' + progression.name">
+                    <h3>{{ progression.irreversible ? 'Paliers acquis' : 'Paliers accessibles' }}</h3>
+                    @for (stage of stageList; track stage.id) {
+                      <button type="button" [class.selected]="stage.id === selected.id"
+                        [attr.aria-pressed]="stage.id === selected.id" (click)="stageSelected.emit(stage.id)">
+                        <span class="stage-dot" aria-hidden="true"></span>
+                        <span>{{ stage.label }}<small>Seuil : {{ stage.minimumValue }}</small></span>
+                      </button>
+                    }
+                  </nav>
+                <section class="stage-detail">
+                  <header>
+                    @if (selected.iconUrl) { <img [src]="selected.iconUrl" alt="" /> }
+                    <div>
+                      <small>{{ progression.irreversible ? 'Palier acquis' : 'Palier accessible' }} · Seuil : {{ selected.minimumValue }}</small>
+                      <h3>{{ selected.label }}</h3>
+                    </div>
+                  </header>
+                  @if (selected.description) { <p>{{ selected.description }}</p> }
+                  @let rewards = this.rewards();
+                  @if (rewards.length > 0) {
+                    <div class="stage-rewards">
+                      <h4>Capacités et effets</h4>
+                      <div class="ability-grid">
+                        @for (feature of rewards; track feature.id) {
+                          <article class="ability-card">
+                            <div class="ability-card-heading">
+                              <span class="power-symbol" aria-hidden="true">✦</span>
+                              <strong>{{ feature.name }}</strong>
+                            </div>
+                            @if (feature.description) { <p>{{ feature.description }}</p> }
+                          </article>
+                        }
+                      </div>
+                    </div>
+                  }
+                </section>
+              </div>
+            } @else { <p class="empty-stages">Aucun palier accessible actuellement.</p> }

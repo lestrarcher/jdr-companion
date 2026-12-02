@@ -53,6 +53,7 @@
           <app-player-portal-tabs
             [activeTab]="activeTab()"
             [desktopView]="desktopView()"
+            [hasProgressions]="hasProgressions()"
             [hasWildShapes]="druidLevel() > 0"
             (tabSelected)="selectTab($event)"
           />
@@ -71,6 +72,15 @@
 
           <div class="portal-tab-content">
             @switch (activeTab()) {
+              @case ('progressions') {
+                <app-character-progressions [detailed]="true" [notesBaseUrl]="'/api/public/characters/' + accessToken + '/progressions'" [readonly]="!canEdit()"
+                  [features]="features()" [spells]="playerSpells()"
+                  [castingBlocked]="!!activeBeast() || saveStatus() === 'saving' || saveStatus() === 'error' || !!pendingRestRequest() || preparationPending()"
+                  (spellRequested)="openQuickSpell($event)" (slotRequested)="useResourceSlot($event)"
+                  [progressions]="currentCharacter.progressions ?? []" [resources]="currentCharacter.resources"
+                  (progressionChanged)="handleProgressionChange($event)"
+                  (resourceChanged)="handleProgressionResourceChange($event)" />
+              }
               @case ('player-turn') {
                 <app-player-turn [abilities]="effectiveAbilities()" [movement]="effectiveMovement()"
                   [features]="visibleFeatures()" [resources]="currentCharacter.resources"

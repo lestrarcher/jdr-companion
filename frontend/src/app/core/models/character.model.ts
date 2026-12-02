@@ -34,8 +34,20 @@ export interface ProgressionLinkedResource {
   label: string;
 }
 
+export interface PlayerProgressionRule {
+  id: number;
+  direction: 'gain' | 'loss';
+  triggerType: string | null;
+  description: string;
+  adjustmentLabel: string;
+  displayOrder: number;
+}
+
 export interface CharacterProgression {
+    playerNotes?: string;
+  adjustmentRules?: PlayerProgressionRule[];
   id: string;
+  definitionId?: number;
   name: string;
   currentValue: number;
   minimumValue: number;
@@ -43,6 +55,10 @@ export interface CharacterProgression {
 
   accentColor?: string;
 
+  description?: string | null;
+  irreversible?: boolean;
+  maximumReached?: number | null;
+  stages?: { id: number; label: string; description?: string | null; minimumValue: number; maximumValue: number | null; iconUrl: string | null }[];
   states?: ProgressionStateIndicator[];
   bulkAdjustment?: ProgressionBulkAdjustment;
   linkedResource?: ProgressionLinkedResource;
@@ -54,6 +70,9 @@ export interface ResourceUnlockCondition {
 }
 
 export interface CharacterResource {
+  consumptionType?: 'counter' | 'unlimited' | 'spell-slot';
+  presentationType?: 'reserve' | 'power';
+  description?: string | null;
   id: string;
   name: string;
   shortName?: string;

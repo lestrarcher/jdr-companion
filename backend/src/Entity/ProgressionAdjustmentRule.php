@@ -35,6 +35,17 @@ class ProgressionAdjustmentRule
     #[ORM\Column(options: ['default' => 0])]
     private int $displayOrder = 0;
 
+    #[ORM\Column(options: ['default' => false])]
+    private bool $visibleToPlayer = false;
+
+    public function isVisibleToPlayer(): bool { return $this->visibleToPlayer; }
+
+    public function setVisibleToPlayer(bool $visibleToPlayer): self
+    {
+        $this->visibleToPlayer = $visibleToPlayer;
+        return $this;
+    }
+
     public function __construct(ProgressionDefinition $progressionDefinition, ProgressionAdjustmentDirection $direction, string $description, string $adjustmentLabel)
     {
         $this->progressionDefinition = $progressionDefinition;

@@ -5,277 +5,29 @@
         Évolution du personnage
       </span>
 
-      <h2>Progression</h2>
+      <h2>{{ detailed() ? "Mes progressions" : "Progression" }}</h2>
     </div>
 
-    <div class="progressions-list">
+    <div class="progressions-list" [class.detailed-list]="detailed()">
       @for (
         progression of progressions();
         track progression.id
       ) {
         <article
-          class="progression-card"
+          class="progression-entry"
           [style.--progression-accent]="
             progression.accentColor ?? '#80619a'
           "
         >
-          <header class="progression-heading">
-            <div>
-              <strong>
-                {{ progression.name }}
-              </strong>
-            </div>
-
-            @if (
-              currentState(progression);
-              as state
-            ) {
-              <figure
-                class="progression-state"
-                [title]="state.label"
-              >
-                <img
-                  [src]="state.iconUrl"
-                  [alt]="state.label"
-                />
-              </figure>
+          <app-progression-gauge [progression]="progression" [detailed]="detailed()" [readonly]="readonly()" [linked]="linkedResource(progression)" (progressionChanged)="progressionChanged.emit($event)" (resourceChanged)="resourceChanged.emit($event)" />
+          @if (detailed()) {
+            <app-progression-actions [powers]="progressionPowers(progression)" [reserves]="remainingResources(progression)" [spellEntries]="progressionSpells(progression)" [availableSlots]="availableSlots()" [readonly]="readonly()" [castingBlocked]="castingBlocked()" (resourceChanged)="resourceChanged.emit($event)" (spellRequested)="spellRequested.emit($event)" (slotRequested)="slotRequested.emit($event)" />
+            @let selected = selectedStage(progression);
+            <app-progression-stages [progression]="progression" [stages]="accessibleStages(progression)" [selected]="selected" [rewards]="selected ? visibleStageFeatures(progression, selected.id) : []" (stageSelected)="selectStage(progression.id, $event)" />
+            <app-progression-rules [progression]="progression" />
+            @if (notesBaseUrl()) {
+              <app-progression-notes [notes]="progression.playerNotes ?? ''" [saveUrl]="notesBaseUrl() + '/' + progression.definitionId + '/notes'" [readonly]="readonly()" />
             }
-          </header>
-
-          @if (
-            progression.maximumValue !==
-            undefined
-          ) {
-            <div
-              class="progression-bar"
-              role="progressbar"
-              [attr.aria-label]="
-                progression.name
-              "
-              [attr.aria-valuemin]="
-                progression.minimumValue
-              "
-              [attr.aria-valuemax]="
-                progression.maximumValue
-              "
-              [attr.aria-valuenow]="
-                progression.currentValue
-              "
-            >
-              <span
-                [style.width.%]="
-                  progression.maximumValue >
-                  progression.minimumValue
-                    ? ((progression.currentValue -
-                        progression.minimumValue) /
-                        (progression.maximumValue -
-                          progression.minimumValue)) *
-                      100
-                    : 0
-                "
-              ></span>
-            </div>
-          }
-
-          <div class="progression-controls">
-            <button [hidden]="readonly()"
-              type="button"
-              [attr.aria-label]="
-                'Réduire ' + progression.name
-              "
-              [disabled]="
-                progression.currentValue <=
-                progression.minimumValue
-              "
-              (click)="
-                changeProgression(
-                  progression.id,
-                  -1
-                )
-              "
-            >
-              −
-            </button>
-
-            <strong>
-              {{ progression.currentValue }}
-            </strong>
-
-            <button [hidden]="readonly()"
-              type="button"
-              [attr.aria-label]="
-                'Augmenter ' + progression.name
-              "
-              (click)="
-                changeProgression(
-                  progression.id,
-                  1
-                )
-              "
-            >
-              +
-            </button>
-          </div>
-
-          @if (!readonly() && progression.bulkAdjustment) {
-            <div class="bulk-controls">
-              <div class="bulk-control">
-                <label
-                  [for]="
-                    progression.id + '-gain'
-                  "
-                >
-                  {{
-                    progression.bulkAdjustment
-                      .gainLabel
-                  }}
-                </label>
-
-                <div class="bulk-input-row">
-                  <input
-                    [id]="progression.id + '-gain'"
-                    type="number"
-                    min="0"
-                    step="1"
-                    inputmode="numeric"
-                    [value]="
-                      bulkValue(
-                        progression.id,
-                        'gain'
-                      )
-                    "
-                    (input)="
-                      updateBulkValue(
-                        progression.id,
-                        'gain',
-                        $event
-                      )
-                    "
-                  />
-
-                  <button [hidden]="readonly()"
-                    type="button"
-                    [disabled]="
-                      bulkValue(
-                        progression.id,
-                        'gain'
-                      ) <= 0
-                    "
-                    (click)="
-                      submitBulkChange(
-                        progression.id,
-                        'gain'
-                      )
-                    "
-                  >
-                    Ajouter
-                  </button>
-                </div>
-              </div>
-
-              <div class="bulk-control">
-                <label
-                  [for]="
-                    progression.id + '-spend'
-                  "
-                >
-                  {{
-                    progression.bulkAdjustment
-                      .spendLabel
-                  }}
-                </label>
-
-                <div class="bulk-input-row">
-                  <input
-                    [id]="
-                      progression.id + '-spend'
-                    "
-                    type="number"
-                    min="0"
-                    step="1"
-                    inputmode="numeric"
-                    [value]="
-                      bulkValue(
-                        progression.id,
-                        'spend'
-                      )
-                    "
-                    (input)="
-                      updateBulkValue(
-                        progression.id,
-                        'spend',
-                        $event
-                      )
-                    "
-                  />
-
-                  <button [hidden]="readonly()"
-                    type="button"
-                    [disabled]="
-                      bulkValue(
-                        progression.id,
-                        'spend'
-                      ) <= 0 ||
-                      progression.currentValue <=
-                        progression.minimumValue
-                    "
-                    (click)="
-                      submitBulkChange(
-                        progression.id,
-                        'spend'
-                      )
-                    "
-                  >
-                    Retirer
-                  </button>
-                </div>
-              </div>
-            </div>
-          }
-
-          @if (
-            linkedResource(progression);
-            as resource
-          ) {
-            <div class="linked-resource">
-              <div>
-                <span class="linked-resource-label">
-                  {{
-                    progression.linkedResource
-                      ?.label
-                  }}
-                </span>
-
-                <small>
-                  Repos long
-                </small>
-              </div>
-
-              <div class="linked-resource-controls">
-                <button [hidden]="readonly()"
-                  type="button"
-                  [disabled]="
-                    resource.currentValue <= 0
-                  "
-                  [attr.aria-label]="
-                    'Utiliser ' + resource.name
-                  "
-                  (click)="
-                    consumeLinkedResource(
-                      resource
-                    )
-                  "
-                >
-                  −
-                </button>
-
-                <strong>
-                  {{ resource.currentValue }}
-                  /
-                  {{ resource.maximumValue }}
-                </strong>
-              </div>
-            </div>
           }
         </article>
       }

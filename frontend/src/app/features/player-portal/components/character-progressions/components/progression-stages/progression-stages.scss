@@ -1,0 +1,68 @@
+:host { display: block; min-width: 0; }
+* { box-sizing: border-box; }
+:host [hidden] { display: none !important; }
+.progression-description, .stage-detail p { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.stage-layout { display: grid; gap: 1rem; margin-top: 1rem; }
+
+.stage-navigation { min-width: 0; }
+
+.stage-navigation h3 { margin: 0 0 .75rem; font-size: .75rem; text-transform: uppercase; letter-spacing: .08em; }
+
+.stage-navigation button { position: relative; display: flex; align-items: flex-start; gap: .75rem; width: 100%; padding: .65rem .25rem; border: 0; background: none; color: inherit; text-align: left; font: inherit; cursor: pointer; }
+
+.stage-navigation button:not(:last-child)::after { content: ''; position: absolute; left: .625rem; top: 1.45rem; bottom: -.65rem; width: 1px; background: color-mix(in srgb, var(--progression-accent) 60%, #777); }
+
+.stage-dot { position: relative; z-index: 1; flex: 0 0 .8rem; height: .8rem; margin-top: .2rem; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--progression-accent) 65%, white); background: #101016; }
+
+.stage-navigation .selected .stage-dot { background: color-mix(in srgb, var(--progression-accent) 65%, white); }
+
+.stage-navigation .selected { color: color-mix(in srgb, var(--progression-accent) 35%, white); }
+
+.stage-navigation small, .stage-detail small { display: block; opacity: .8; font-size: .8rem; }
+
+.stage-detail { min-width: 0; border: 1px solid color-mix(in srgb, var(--progression-accent) 45%, transparent); background: rgba(19,17,28,.45); padding: 1rem; }
+
+.stage-detail header { display: flex; align-items: center; gap: 1rem; }
+
+.stage-detail header img { width: 3.5rem; height: 3.5rem; object-fit: contain; }
+
+.stage-detail h3 { margin: .35rem 0 0; font-size: 1.2rem; font-weight: 400; }
+
+.stage-detail p { line-height: 1.6; margin-bottom: 0; }
+
+.empty-stages { opacity: .8; }
+
+@media (min-width: 700px) {
+  .stage-layout { grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); }
+}
+
+.stage-rewards { margin-top: 1rem; }
+
+.stage-rewards h4 { margin: 0 0 .5rem; }
+
+.stage-reward { border-top: 1px solid color-mix(in srgb, var(--progression-accent) 35%, transparent); padding: .65rem 0; }
+
+.stage-reward summary { cursor: pointer; }
+
+.stage-reward p { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.stage-reward button { margin-top: .5rem; color: inherit; background: transparent; border: 1px solid var(--progression-accent); padding: .4rem .7rem; cursor: pointer; }
+
+.stage-reward button:disabled { opacity: .5; cursor: default; }
+
+.power-card, .ability-card { color: inherit; font: inherit; border: 1px solid color-mix(in srgb, var(--progression-accent) 45%, transparent); background: color-mix(in srgb, var(--progression-accent) 12%, #14141c); border-radius: .5rem; display: flex; flex-direction: column; gap: .5rem; }
+
+.power-symbol { font-size: 1.65rem; color: color-mix(in srgb, var(--progression-accent) 55%, white); }
+
+.ability-grid { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .75rem; }
+
+.ability-card { border-color: #a78b594d; background: #23283780; color: #f4ead5; flex: 1 1 17.5rem; min-width: 0; padding: .85rem; text-align: left; align-items: flex-start; overflow-wrap: anywhere; }
+
+.ability-card-heading { display: flex; align-items: center; gap: .65rem; }
+
+.ability-card-heading { color: #dfbf80; }
+
+.ability-card .power-symbol { color: #cdb482; }
+
+.ability-card p { color: #b9b5c1; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }

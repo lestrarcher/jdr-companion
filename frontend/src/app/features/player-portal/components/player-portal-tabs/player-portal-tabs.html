@@ -19,6 +19,11 @@
             <button [attr.aria-label]="'Sorts'" title="Sorts" type="button" [class.portal-tab--active]="activeTab() === 'spells'" [attr.aria-pressed]="activeTab() === 'spells'" (click)="tabSelected.emit('spells')">
               <span class="portal-tab-symbol" aria-hidden="true"><i class="bi bi-magic"></i></span><span><strong>Sorts</strong><small>Grimoire et magie</small></span>
             </button>
+            @if (hasProgressions()) {
+              <button aria-label="Progressions" title="Progressions" type="button" [class.portal-tab--active]="activeTab() === 'progressions'" [attr.aria-pressed]="activeTab() === 'progressions'" (click)="tabSelected.emit('progressions')">
+                <span class="portal-tab-symbol" aria-hidden="true"><i class="bi bi-graph-up"></i></span><span><strong>Progressions</strong><small>Paliers et évolution</small></span>
+              </button>
+            }
             @if (hasWildShapes()) {
               <button [attr.aria-label]="'Formes sauvages'" title="Formes sauvages" type="button" [class.portal-tab--active]="activeTab() === 'wild-shapes'" [attr.aria-pressed]="activeTab() === 'wild-shapes'" (click)="tabSelected.emit('wild-shapes')">
                 <span class="portal-tab-symbol" aria-hidden="true"><i class="bi bi-bug"></i></span><span><strong>Formes sauvages</strong><small>Bestiaire observé</small></span>

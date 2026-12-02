@@ -63,6 +63,22 @@ class TrackableResourceDefinition
     #[ORM\Column(type: 'text', nullable: true)]
     private ?string $description = null;
 
+    #[ORM\Column(length: 16, options: ['default' => 'counter'])]
+    private string $consumptionType = 'counter';
+
+    #[ORM\Column(length: 16, options: ['default' => 'reserve'])]
+    private string $presentationType = 'reserve';
+
+    public function getConsumptionType(): string
+    {
+        return $this->consumptionType;
+    }
+
+    public function getPresentationType(): string
+    {
+        return $this->presentationType;
+    }
+
     #[ORM\Column(enumType: ResourceRechargeType::class)]
     private ResourceRechargeType $rechargeType;
 

@@ -338,7 +338,7 @@ export class PlayerPortal {
   protected refreshTinkering(): void { this.loadCharacter(false); }
   protected refreshSpells(): void { this.loadCharacter(false); }
   protected readonly inventoryRefreshRevision = signal(0);
-  protected adoptSpellCast(response: SpellCastResponse): void {
+  protected adoptSpellCast(response: Omit<SpellCastResponse, 'cast' | 'replayed'>): void {
     // Invalidate older GETs/queued snapshots. Applying server state never increases
     // the local edit revision and must not enqueue a PATCH for this consumption.
     if (response.revision < this.serverRevision) return;
@@ -394,10 +394,13 @@ export class PlayerPortal {
   }
 
   constructor() {
+    effect(() => {
+      if (this.activeTab() === 'progressions' && !this.hasProgressions()) this.activeTab.set('status');
+    });
     const labels: Record<PlayerPortalTab, string> = {
       overview: 'Tableau de bord', status: 'État', 'player-turn': 'À mon tour',
       statistics: 'Caractéristiques', features: 'Capacités', spells: 'Sorts',
-      possessions: 'Inventaire', 'wild-shapes': 'Formes sauvages',
+      progressions: 'Progressions', possessions: 'Inventaire', 'wild-shapes': 'Formes sauvages',
     };
     effect(() => {
       const name = this.character()?.name;
@@ -544,6 +547,16 @@ export class PlayerPortal {
         event.progressionId,
         event.change,
       );
+  }
+
+  protected useResourceSlot(payload: {resourceId: string; slotId: string}): void {
+    if (!this.canEdit() || this.saveStatus() === 'saving' || this.saveStatus() === 'error' || this.pendingRestRequest() || this.preparationPending() || this.activeBeast()) return;
+    this.saveStatus.set('saving');
+    this.http.post<Omit<SpellCastResponse, 'cast' | 'replayed'>>(`/api/public/characters/${encodeURIComponent(this.accessToken)}/resource-slot`, {...payload, revision: this.serverRevision})
+      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: response => this.adoptSpellCast(response),
+        error: error => { this.saveStatus.set('error'); this.saveError.set(error.error?.message ?? 'Impossible de consommer cet emplacement.'); }
+      });
   }
 
   protected handleProgressionResourceChange(

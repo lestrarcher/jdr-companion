@@ -16,11 +16,12 @@ final class CustomReferenceResourceService
 {
     private const FIELDS = [
         'name' => 'name', 'description' => 'description',
+        'consumptionType' => 'consumption_type', 'presentationType' => 'presentation_type',
         'rechargeType' => 'recharge_type', 'maximumType' => 'maximum_type',
         'baseMaximum' => 'base_maximum', 'multiplier' => 'multiplier',
         'minimumMaximum' => 'minimum_maximum', 'scalingAbility' => 'scaling_ability',
     ];
-    private const MECHANICS = ['rechargeType', 'maximumType', 'baseMaximum', 'multiplier', 'minimumMaximum', 'scalingAbility'];
+    private const MECHANICS = ['consumptionType', 'rechargeType', 'maximumType', 'baseMaximum', 'multiplier', 'minimumMaximum', 'scalingAbility'];
 
     public function __construct(private readonly Connection $db) {}
 
@@ -209,7 +210,10 @@ final class CustomReferenceResourceService
         if (array_diff(array_keys($payload), array_keys(self::FIELDS)) !== []) {
             throw new BadRequestHttpException('Le payload contient un champ inconnu ou interdit.');
         }
-        $data = array_intersect_key(array_replace($current, $payload), self::FIELDS);
+        $data = array_intersect_key(array_replace(['consumptionType' => 'counter', 'presentationType' => 'reserve'], $current, $payload), self::FIELDS);
+        if (!in_array($data['consumptionType'], ['counter', 'unlimited', 'spell-slot'], true) || !in_array($data['presentationType'], ['reserve', 'power'], true)) {
+            throw new BadRequestHttpException('Mode de consommation ou de présentation indisponible.');
+        }
         if (!is_string($data['name']) || trim($data['name']) === '' || mb_strlen(trim($data['name'])) > 150) {
             throw new BadRequestHttpException('Le nom doit contenir entre 1 et 150 caractères.');
         }
@@ -237,6 +241,9 @@ final class CustomReferenceResourceService
             }
         } elseif ($data['scalingAbility'] !== null) {
             throw new BadRequestHttpException('Ce type de maximum ne peut pas utiliser une caractéristique.');
+        }
+        if ($data['consumptionType'] !== 'counter') {
+            $data = array_replace($data, ['rechargeType' => 'none', 'maximumType' => 'fixed', 'baseMaximum' => 0, 'minimumMaximum' => 0, 'multiplier' => 1, 'scalingAbility' => null]);
         }
         return $data;
     }

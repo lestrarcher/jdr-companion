@@ -22,6 +22,8 @@ export interface AbilityChoice extends EnumChoice {
 }
 
 export interface TrackableResourceDefinition {
+  consumptionType?: 'counter' | 'unlimited' | 'spell-slot';
+  presentationType?: 'reserve' | 'power';
   editable?: boolean;
   id: number;
   slug: string;
@@ -113,6 +115,8 @@ export interface SaveFeaturePayload {
 }
 
 export interface SaveResourcePayload {
+  consumptionType?: 'counter' | 'unlimited' | 'spell-slot';
+  presentationType?: 'reserve' | 'power';
   slug: string;
   name: string;
   description?: string | null;

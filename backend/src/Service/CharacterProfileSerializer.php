@@ -66,6 +66,7 @@ final readonly class CharacterProfileSerializer
 
                 return [
                     'id' => $characterProgression->getId(),
+            'playerNotes' => $characterProgression->getPlayerNotes(),
                     'definitionId' => $definition->getId(),
                     'slug' => $definition->getSlug(),
                     'name' => $definition->getName(),
@@ -76,10 +77,24 @@ final readonly class CharacterProfileSerializer
                     'gainLabel' =>$definition->getGainLabel(),
                     'spendLabel' =>$definition->getSpendLabel(),
                     'bulkAdjustmentEnabled' => $definition->isBulkAdjustmentEnabled(),
+                    'irreversible' => $definition->isIrreversible(),
+                    'maximumReached' => $characterProgression->getMaximumReached(),
+                    'adjustmentRules' => array_values(array_map(
+                        static fn ($rule): array => [
+                            'id' => $rule->getId(),
+                            'direction' => $rule->getDirection()->value,
+                            'triggerType' => $rule->getTriggerType(),
+                            'description' => $rule->getDescription(),
+                            'adjustmentLabel' => $rule->getAdjustmentLabel(),
+                            'displayOrder' => $rule->getDisplayOrder(),
+                        ],
+                        $definition->getAdjustmentRules()->filter(static fn ($rule): bool => $rule->isVisibleToPlayer())->toArray(),
+                    )),
                     'stages' => array_map(
                         static fn ($stage): array => [
                             'id' => $stage->getId(),
                             'label' => $stage->getLabel(),
+                            'description' => $stage->getDescription(),
                             'minimumValue' => $stage->getMinimumValue(),
                             'maximumValue' => $stage->getMaximumValue(),
                             'iconUrl' => $stage->getIconUrl(),
@@ -262,6 +277,8 @@ final readonly class CharacterProfileSerializer
             'custom' => $feature->isCustom(),
             'sourceType' => $rule->sourceType(),
             'sourceId' => $rule->sourceId(),
+            'ruleId' => $rule->getId(),
+            'progressionThreshold' => $rule->getProgressionThreshold(),
             'sourceName' => $rule->sourceName(),
             'choiceProvenance' => $rule->getChoiceProvenance(),
             'unlockLevel' => $rule->getUnlockLevel(),
@@ -301,6 +318,9 @@ final readonly class CharacterProfileSerializer
                 'maximum' => $resource->getMaximum(),
                 'rechargeType' => $resource->getRechargeType()->value,
                 'hiddenFromTracker' => $resource->getDefinition()->isHiddenFromTracker(),
+                'description' => $resource->getDefinition()->getDescription(),
+                'consumptionType' => $resource->getDefinition()->getConsumptionType(),
+                'presentationType' => $resource->getDefinition()->getPresentationType(),
             ];
             if ($resource->getSlug() === 'warlock-pact-slots') {
                 $resources[$resource->getSlug()]['slotLevel'] = $this->spellSlotCalculator->pactSlotLevel($character);

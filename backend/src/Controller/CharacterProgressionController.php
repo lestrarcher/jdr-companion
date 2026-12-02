@@ -191,6 +191,7 @@ final class CharacterProgressionController extends AbstractController
 
         return [
             'id' => $progression->getId(),
+            'playerNotes' => $progression->getPlayerNotes(),
             'definitionId' => $definition->getId(),
             'slug' => $definition->getSlug(),
             'name' => $definition->getName(),

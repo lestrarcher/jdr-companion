@@ -76,6 +76,7 @@ final class ProgressionController extends AbstractController
             'triggerType' => $rule->getTriggerType(),
             'description' => $rule->getDescription(),
             'adjustmentLabel' => $rule->getAdjustmentLabel(),
+            'visibleToPlayer' => $rule->isVisibleToPlayer(),
             'displayOrder' => $rule->getDisplayOrder(),
         ], $rules);
     }

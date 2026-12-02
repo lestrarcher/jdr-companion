@@ -181,7 +181,7 @@ final readonly class CharacterRestService
                 $definition = $resource?->getDefinition()
                     ?? $historicalDefinitions[$id] ?? null;
 
-                if ($definition === null) {
+                if ($definition === null || $definition->getConsumptionType() !== 'counter') {
                     // Unknown or foreign historical slug: preserve the complete entry.
                     return $resourceState;
                 }

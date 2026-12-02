@@ -1,0 +1,39 @@
+@let progression = this.progression();
+
+@if (progression.adjustmentRules?.length) {
+  <section class="progression-rules">
+    <h3>Règles de progression</h3>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Déclenchement</th>
+          <th>Condition</th>
+          <th>Variation</th>
+        </tr>
+      </thead>
+
+      <tbody>
+        @for (direction of ruleDirections; track direction) {
+          @for (rule of adjustmentRules(progression, direction); track rule.id) {
+            <tr>
+              <td class="rule-trigger">
+                {{ rule.triggerType || '—' }}
+              </td>
+              <td class="rule-description">
+                {{ rule.description }}
+              </td>
+              <td
+                class="rule-variation"
+                [class.rule-gain]="direction === 'gain'"
+                [class.rule-loss]="direction === 'loss'"
+              >
+                {{ rule.adjustmentLabel }}
+              </td>
+            </tr>
+          }
+        }
+      </tbody>
+    </table>
+  </section>
+}

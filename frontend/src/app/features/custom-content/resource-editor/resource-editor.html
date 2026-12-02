@@ -15,10 +15,13 @@
       @if (form.controls.description.touched && form.controls.description.invalid) {
         <p id="resource-description-error" class="field-error" role="alert">La description contient un caractère non valide.</p>
       }
+      <label>Présentation<select formControlName="presentationType"><option value="reserve">Réserve</option><option value="power">Pouvoir</option></select></label>
     </fieldset>
     <fieldset [disabled]="saving() || mechanicsFrozen()" aria-describedby="resource-mechanics-help">
       <legend>Mécanique</legend>
+      <label>Consommation<select formControlName="consumptionType"><option value="counter">Compteur</option><option value="unlimited">Illimitée</option><option value="spell-slot">Emplacement de sort</option></select></label>
       <p id="resource-mechanics-help">Le maximum est fixe ou calculé à partir de la base et du facteur choisi, avec un minimum garanti.</p>
+      @if (form.controls.consumptionType.value === 'counter') {
       <div class="mechanics-grid">
         <label>Recharge
           <select formControlName="rechargeType">
@@ -49,7 +52,7 @@
             </select>
           </label>
         }
-      </div>
+      </div> }
     </fieldset>
     @if (attempted() && form.invalid && !mechanicsFrozen()) {
       <p class="field-error" role="alert">Vérifiez le nom et la description. Les valeurs mécaniques doivent être des entiers de 0 à 2 147 483 647 (multiplicateur : 1 minimum). Choisissez une caractéristique si nécessaire.</p>

@@ -14,12 +14,13 @@
               {{ resource.shortName ?? resource.name }}
             </strong>
 
-            <small>
+            @if ((!resource.consumptionType || resource.consumptionType === 'counter')) { <small>
               Recharge :
               {{ resetPeriodLabel(resource.resetPeriod) }}
-            </small>
+            </small> }
           </div>
 
+          @if (resource.consumptionType === 'unlimited') { <strong>∞</strong> } @else if (resource.consumptionType === 'spell-slot') { <strong>Emplacement de sort</strong> } @else {
           <div class="counter">
             @if (isWildResource(resource)) {
               <button type="button" aria-label="Gérer la Forme sauvage" (click)="openQuick()" [disabled]="readonly() || !quickState() || (!quickState()?.active && (quickState()?.usesRemaining ?? 0) < 1)">🐾</button>
@@ -60,7 +61,7 @@
                 +
               </button>
             }
-          </div>
+          </div> }
         </div>
 
         @if (resource.id === 'magical-tinkering') {

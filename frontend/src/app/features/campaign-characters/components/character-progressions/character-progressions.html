@@ -48,6 +48,7 @@
               >
                 Retirer
               </button>
+              <app-progression-notes [notes]="progression.playerNotes ?? ''" [saveUrl]="'/api/character-progressions/' + progression.id + '/notes'" [readonly]="submitting()" />
             </article>
           }
         </div>

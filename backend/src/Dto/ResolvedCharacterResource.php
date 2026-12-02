@@ -11,9 +11,9 @@ final readonly class ResolvedCharacterResource
 {
     public function __construct(
         private TrackableResourceDefinition $definition,
-        private int $maximum,
+        private ?int $maximum,
     ) {
-        if ($maximum < 0) {
+        if ($maximum !== null && $maximum < 0) {
             throw new \InvalidArgumentException(
                 'Le maximum résolu d’une ressource ne peut pas être négatif.',
             );
@@ -35,7 +35,7 @@ final readonly class ResolvedCharacterResource
         return $this->definition->getName();
     }
 
-    public function getMaximum(): int
+    public function getMaximum(): ?int
     {
         return $this->maximum;
     }

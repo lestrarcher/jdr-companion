@@ -13,6 +13,8 @@ export interface CustomReferenceSource extends CustomReferenceSummary {
 }
 
 export interface CustomResource {
+  consumptionType?: 'counter' | 'unlimited' | 'spell-slot';
+  presentationType?: 'reserve' | 'power';
   id: number;
   name: string;
   description: string | null;
@@ -27,7 +29,7 @@ export interface CustomResource {
 
 export type CreateCustomResourcePayload = Pick<CustomResource,
   'name' | 'description' | 'rechargeType' | 'maximumType' | 'baseMaximum' |
-  'multiplier' | 'minimumMaximum' | 'scalingAbility'>;
+  'multiplier' | 'minimumMaximum' | 'scalingAbility' | 'consumptionType' | 'presentationType'>;
 export type UpdateCustomResourcePayload = Partial<CreateCustomResourcePayload>;
 
 export interface CustomFeature {
