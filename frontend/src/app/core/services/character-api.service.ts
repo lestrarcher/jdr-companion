@@ -95,6 +95,8 @@ export interface CharacterFeatSummary {
 }
 
 export interface CharacterProgressionSummary {
+    playerNotes?: string;
+  adjustmentRules?: import('../models/character.model').PlayerProgressionRule[];
   id: number;
   definitionId: number;
   slug: string;

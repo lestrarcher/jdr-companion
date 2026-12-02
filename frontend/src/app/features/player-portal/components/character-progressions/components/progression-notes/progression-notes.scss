@@ -1,0 +1,6 @@
+:host { display: block; min-width: 0; }
+.notes { margin-top: 1rem; padding: 1rem; border: 1px solid #a78b594d; }
+h3 { margin: 0 0 .75rem; color: #dfbf80; }
+textarea { box-sizing: border-box; width: 100%; resize: vertical; padding: .65rem; background: #101016; color: inherit; border: 1px solid #a78b594d; font: inherit; }
+button { margin-top: .5rem; padding: .5rem 1rem; background: transparent; color: #dfbf80; border: 1px solid #a78b594d; cursor: pointer; }
+button:disabled { opacity: .5; cursor: default; }

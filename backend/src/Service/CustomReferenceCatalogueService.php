@@ -120,8 +120,7 @@ final readonly class CustomReferenceCatalogueService
         if ($official) $this->requireReferenceAdmin($actor);
         $stage=$kind==='stages';
         if (!$stage && $kind!=='adjustment-rules') throw new NotFoundHttpException();
-        $fields=$stage?['label','description','minimumValue','maximumValue','iconUrl','displayOrder']:['direction','triggerType','description','adjustmentLabel','displayOrder'];
-        if (array_diff(array_keys($data),$fields)) throw new BadRequestHttpException('Champ inconnu.');
+        $fields=$stage?['label','description','minimumValue','maximumValue','iconUrl','displayOrder']:['direction','triggerType','description','adjustmentLabel','displayOrder','visibleToPlayer'];        if (array_diff(array_keys($data),$fields)) throw new BadRequestHttpException('Champ inconnu.');
         return $this->em->wrapInTransaction(function() use ($id,$kind,$childId,$data,$actor,$official,$delete,$stage) {
             $definition=$this->em->find(ProgressionDefinition::class,$id,\Doctrine\DBAL\LockMode::PESSIMISTIC_WRITE);
             if (!$definition || !ReferenceVisibility::allows($definition,$actor) || ($official && $definition->getOrigin()!==ReferenceOrigin::Official)) throw new NotFoundHttpException('Progression indisponible.');
@@ -160,6 +159,10 @@ final readonly class CustomReferenceCatalogueService
                     $child->setTriggerType($data['triggerType']);
                 }
                 if (array_key_exists('displayOrder',$data)) $child->setDisplayOrder($this->integer($data,'displayOrder'));
+                if (array_key_exists('visibleToPlayer',$data)) {
+                    if (!is_bool($data['visibleToPlayer'])) throw new BadRequestHttpException('Booléen attendu : visibleToPlayer');
+                    $child->setVisibleToPlayer($data['visibleToPlayer']);
+                }
                 $definition->addAdjustmentRule($child); $this->em->persist($child);
             }
             $this->em->flush();
@@ -491,7 +494,7 @@ final readonly class CustomReferenceCatalogueService
         if ($item instanceof Feat) $out += ['repeatable'=>$item->isRepeatable(), 'requiresAbilityChoice'=>$item->requiresAbilityChoice(), 'chosenAbilityIncrease'=>$item->getChosenAbilityIncrease(), 'allowedAbilities'=>array_map(static fn($a)=>$a->value,$item->getAllowedAbilities())];
         if ($item instanceof ProgressionDefinition) $out += ['irreversible'=>$item->isIrreversible(), 'defaultCastingAbility'=>$item->getDefaultCastingAbility()?->value, 'minimumValue'=>$item->getMinimumValue(), 'maximumValue'=>$item->getMaximumValue(), 'accentColor'=>$item->getAccentColor(), 'gainLabel'=>$item->getGainLabel(), 'spendLabel'=>$item->getSpendLabel(), 'bulkAdjustmentEnabled'=>$item->isBulkAdjustmentEnabled(),
             'stages'=>array_map(static fn($s)=>['id'=>$s->getId(),'label'=>$s->getLabel(),'description'=>$s->getDescription(),'minimumValue'=>$s->getMinimumValue(),'maximumValue'=>$s->getMaximumValue(),'iconUrl'=>$s->getIconUrl(),'displayOrder'=>$s->getDisplayOrder()],$item->getStages()->toArray()),
-            'adjustmentRules'=>array_map(static fn($r)=>['id'=>$r->getId(),'direction'=>$r->getDirection()->value,'triggerType'=>$r->getTriggerType(),'description'=>$r->getDescription(),'adjustmentLabel'=>$r->getAdjustmentLabel(),'displayOrder'=>$r->getDisplayOrder()],$item->getAdjustmentRules()->toArray())];
+            'adjustmentRules'=>array_map(static fn($r)=>['id'=>$r->getId(),'direction'=>$r->getDirection()->value,'triggerType'=>$r->getTriggerType(),'description'=>$r->getDescription(),'adjustmentLabel'=>$r->getAdjustmentLabel(),'visibleToPlayer'=>$r->isVisibleToPlayer(),'displayOrder'=>$r->getDisplayOrder()],$item->getAdjustmentRules()->toArray())];
         return $out;
     }
 }

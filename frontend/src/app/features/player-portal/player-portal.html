@@ -73,7 +73,7 @@
           <div class="portal-tab-content">
             @switch (activeTab()) {
               @case ('progressions') {
-                <app-character-progressions [detailed]="true" [readonly]="!canEdit()"
+                <app-character-progressions [detailed]="true" [notesBaseUrl]="'/api/public/characters/' + accessToken + '/progressions'" [readonly]="!canEdit()"
                   [features]="features()" [spells]="playerSpells()"
                   [castingBlocked]="!!activeBeast() || saveStatus() === 'saving' || saveStatus() === 'error' || !!pendingRestRequest() || preparationPending()"
                   (spellRequested)="openQuickSpell($event)" (slotRequested)="useResourceSlot($event)"

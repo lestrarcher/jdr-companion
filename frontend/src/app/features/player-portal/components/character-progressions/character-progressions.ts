@@ -8,12 +8,15 @@ import {
 import {
   CharacterProgression,
   CharacterResource,
-  ProgressionStateIndicator,
 } from '@core/models/character.model';
 
 import { CharacterFeatureSummary } from '@core/services/character-api.service';
 import { PlayerSpell } from '@core/services/character-session-state-api.service';
-import { SpellQuickList } from '../spell-quick-list/spell-quick-list';
+import { ProgressionGauge } from './components/progression-gauge/progression-gauge';
+import { ProgressionActions } from './components/progression-actions/progression-actions';
+import { ProgressionStages } from './components/progression-stages/progression-stages';
+import { ProgressionNotes } from './components/progression-notes/progression-notes';
+import { ProgressionRules } from './components/progression-rules/progression-rules';
 
 export interface ProgressionChange {
   progressionId: string;
@@ -27,13 +30,14 @@ export interface ProgressionResourceChange {
 
 @Component({
   selector: 'app-character-progressions',
-  imports: [SpellQuickList],
+  imports: [ProgressionGauge, ProgressionActions, ProgressionStages, ProgressionRules, ProgressionNotes],
   templateUrl: './character-progressions.html',
   styleUrl: './character-progressions.scss',
 })
 export class CharacterProgressions {
   readonly readonly = input(false);
   readonly detailed = input(false);
+  readonly notesBaseUrl = input('');
   readonly features = input<readonly CharacterFeatureSummary[]>([]);
   readonly spells = input<readonly PlayerSpell[]>([]);
   readonly spellRequested = output<PlayerSpell>();
@@ -83,22 +87,6 @@ export class CharacterProgressions {
   protected availableSlots() {
     return this.resources().filter(r => /^spell-slot-[1-9]$/.test(r.id) && r.currentValue > 0);
   }
-  protected useSlot(resource: CharacterResource, slotId: string, dialog: HTMLDialogElement): void {
-    if (this.readonly() || this.castingBlocked()) return;
-    this.slotRequested.emit({resourceId: resource.id, slotId});
-    dialog.close();
-  }
-
-  protected openAbility(dialog: HTMLDialogElement): void {
-    dialog.showModal();
-  }
-
-  protected useAbility(resource: CharacterResource, dialog: HTMLDialogElement): void {
-    if (this.readonly() || (resource.consumptionType && resource.consumptionType !== 'counter') || resource.currentValue <= 0) return;
-    this.consumeLinkedResource(resource);
-    dialog.close();
-  }
-
   protected accessibleStages(progression: CharacterProgression) {
     const value = progression.irreversible ? progression.maximumReached : progression.currentValue;
     const features = this.progressionFeatures(progression);
@@ -133,158 +121,6 @@ export class CharacterProgressions {
 
   readonly resourceChanged =
     output<ProgressionResourceChange>();
-
-  private readonly bulkValues = signal<
-    Record<
-      string,
-      {
-        gain: number;
-        spend: number;
-      }
-    >
-  >({});
-
-  protected bulkValue(
-    progressionId: string,
-    type: 'gain' | 'spend',
-  ): number {
-    return (
-      this.bulkValues()[progressionId]?.[
-        type
-      ] ?? 0
-    );
-  }
-
-  protected updateBulkValue(
-    progressionId: string,
-    type: 'gain' | 'spend',
-    event: Event,
-  ): void {
-    if (this.readonly()) return;
-    const input =
-      event.target as HTMLInputElement;
-
-    const value = Number.isFinite(
-      input.valueAsNumber,
-    )
-      ? Math.max(
-          0,
-          Math.floor(input.valueAsNumber),
-        )
-      : 0;
-
-    const previous =
-      this.bulkValues()[progressionId] ?? {
-        gain: 0,
-        spend: 0,
-      };
-
-    this.bulkValues.update((values) => ({
-      ...values,
-
-      [progressionId]: {
-        ...previous,
-        [type]: value,
-      },
-    }));
-  }
-
-  protected submitBulkChange(
-    progressionId: string,
-    type: 'gain' | 'spend',
-  ): void {
-    if (this.readonly()) return;
-    const value = this.bulkValue(
-      progressionId,
-      type,
-    );
-
-    if (value <= 0) {
-      return;
-    }
-
-    this.applyBulkChange(
-      progressionId,
-      value,
-      type === 'gain' ? 1 : -1,
-    );
-
-    const previous =
-      this.bulkValues()[progressionId] ?? {
-        gain: 0,
-        spend: 0,
-      };
-
-    this.bulkValues.update((values) => ({
-      ...values,
-
-      [progressionId]: {
-        ...previous,
-        [type]: 0,
-      },
-    }));
-  }
-
-  protected changeProgression(
-    progressionId: string,
-    change: number,
-  ): void {
-    if (this.readonly()) return;
-    if (
-      !Number.isFinite(change) ||
-      change === 0
-    ) {
-      return;
-    }
-
-    this.progressionChanged.emit({
-      progressionId,
-      change,
-    });
-  }
-
-  protected applyBulkChange(
-    progressionId: string,
-    rawValue: number,
-    direction: 1 | -1,
-  ): void {
-    if (this.readonly()) return;
-    if (
-      !Number.isFinite(rawValue) ||
-      rawValue <= 0
-    ) {
-      return;
-    }
-
-    const amount = Math.floor(rawValue);
-
-    this.changeProgression(
-      progressionId,
-      amount * direction,
-    );
-  }
-
-  protected currentState(
-    progression: CharacterProgression,
-  ): ProgressionStateIndicator | undefined {
-    return progression.states?.find(
-      (state) => {
-        const reachesMinimum =
-          progression.currentValue >=
-          state.minimumValue;
-
-        const staysBelowMaximum =
-          state.maximumValue === undefined ||
-          progression.currentValue <=
-            state.maximumValue;
-
-        return (
-          reachesMinimum &&
-          staysBelowMaximum
-        );
-      },
-    );
-  }
 
   protected linkedResource(
     progression: CharacterProgression,
@@ -329,17 +165,5 @@ export class CharacterProgressions {
     return resource;
   }
 
-  protected consumeLinkedResource(
-    resource: CharacterResource,
-  ): void {
-    if (this.readonly()) return;
-    if ((resource.consumptionType && resource.consumptionType !== 'counter') || resource.currentValue <= 0) {
-      return;
-    }
 
-    this.resourceChanged.emit({
-      resourceId: resource.id,
-      change: -1,
-    });
-  }
 }

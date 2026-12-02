@@ -66,6 +66,7 @@ final readonly class CharacterProfileSerializer
 
                 return [
                     'id' => $characterProgression->getId(),
+            'playerNotes' => $characterProgression->getPlayerNotes(),
                     'definitionId' => $definition->getId(),
                     'slug' => $definition->getSlug(),
                     'name' => $definition->getName(),
@@ -78,6 +79,17 @@ final readonly class CharacterProfileSerializer
                     'bulkAdjustmentEnabled' => $definition->isBulkAdjustmentEnabled(),
                     'irreversible' => $definition->isIrreversible(),
                     'maximumReached' => $characterProgression->getMaximumReached(),
+                    'adjustmentRules' => array_values(array_map(
+                        static fn ($rule): array => [
+                            'id' => $rule->getId(),
+                            'direction' => $rule->getDirection()->value,
+                            'triggerType' => $rule->getTriggerType(),
+                            'description' => $rule->getDescription(),
+                            'adjustmentLabel' => $rule->getAdjustmentLabel(),
+                            'displayOrder' => $rule->getDisplayOrder(),
+                        ],
+                        $definition->getAdjustmentRules()->filter(static fn ($rule): bool => $rule->isVisibleToPlayer())->toArray(),
+                    )),
                     'stages' => array_map(
                         static fn ($stage): array => [
                             'id' => $stage->getId(),

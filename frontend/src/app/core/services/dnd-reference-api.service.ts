@@ -169,6 +169,7 @@ export interface ProgressionAdjustmentRuleReference {
   triggerType: string | null;
   description: string;
   adjustmentLabel: string;
+  visibleToPlayer?: boolean;
   displayOrder: number;
 }
 

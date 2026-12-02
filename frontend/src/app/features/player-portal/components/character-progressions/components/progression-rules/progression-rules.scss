@@ -1,0 +1,119 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+.progression-rules {
+  margin-top: 1rem;
+  padding: 1rem;
+  border: 1px solid #a78b594d;
+  background: #101016;
+  color: #f4ead5;
+  min-width: 0;
+
+  h3 {
+    margin: 0 0 .75rem;
+    color: #dfbf80;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+    font-size: .85rem;
+  }
+
+  th,
+  td {
+    padding: .65rem .4rem;
+    text-align: left;
+    vertical-align: middle;
+    border-bottom: 1px solid rgba(201, 168, 95, .4);
+    overflow-wrap: break-word;
+    white-space: pre-wrap;
+  }
+
+  th {
+    color: var(--portal-accent);
+    font-weight: 500;
+  }
+
+  th:first-child {
+    width: 22%;
+  }
+
+  th:last-child {
+    width: 25%;
+  }
+
+  tbody tr:nth-child(even) {
+    background: rgba(201, 168, 95, .065);
+  }
+
+  tbody tr:last-child > * {
+    border-bottom: 0;
+  }
+
+  .rule-gain {
+    color: #8db99a;
+  }
+
+  .rule-loss {
+    color: #d48c87;
+  }
+}
+
+@media (max-width: 650px) {
+  .progression-rules {
+    table,
+    tbody {
+      display: block;
+      width: 100%;
+    }
+
+    thead {
+      display: none;
+    }
+
+    tbody tr {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas:
+        'trigger variation'
+        'description description';
+      gap: .5rem;
+      padding: .75rem .5rem;
+      border-bottom: 1px solid rgba(201, 168, 95, .4);
+    }
+
+    td {
+      padding: 0;
+      border: 0;
+      min-width: 0;
+    }
+
+    .rule-trigger {
+      grid-area: trigger;
+      font-weight: 600;
+    }
+
+    .rule-description {
+      grid-area: description;
+      line-height: 1.5;
+    }
+
+    .rule-variation {
+      grid-area: variation;
+      max-width: 8rem;
+      text-align: right;
+    }
+
+    tbody tr:last-child {
+      border-bottom: 0;
+    }
+  }
+}

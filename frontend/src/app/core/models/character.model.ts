@@ -34,7 +34,18 @@ export interface ProgressionLinkedResource {
   label: string;
 }
 
+export interface PlayerProgressionRule {
+  id: number;
+  direction: 'gain' | 'loss';
+  triggerType: string | null;
+  description: string;
+  adjustmentLabel: string;
+  displayOrder: number;
+}
+
 export interface CharacterProgression {
+    playerNotes?: string;
+  adjustmentRules?: PlayerProgressionRule[];
   id: string;
   definitionId?: number;
   name: string;

@@ -1,0 +1,46 @@
+@let powers = this.powers();
+@let spellEntries = this.spellEntries();
+@let reserves = this.reserves();
+            @if (powers.length || spellEntries.length || reserves.length) {
+              <section class="progression-tools stage-detail">
+                <h3>Pouvoirs de progression</h3>
+                <div class="power-list">
+                  @for (resource of powers; track resource.id) {
+                    <button type="button" class="power-card" [class.unavailable]="resource.consumptionType === 'spell-slot' ? !availableSlots().length : resource.consumptionType !== 'unlimited' && resource.currentValue <= 0" (click)="openAbility(powerDialog)">
+                      <span class="power-count">{{ resource.consumptionType === 'unlimited' ? '∞' : resource.consumptionType === 'spell-slot' ? 'Sort' : resource.currentValue + '/' + resource.maximumValue }}</span>
+                      <span class="power-symbol" aria-hidden="true">✦</span>
+                      <span>{{ resource.name }}</span>
+                    </button>
+                    <dialog #powerDialog class="ability-dialog" (click)="$event.target === powerDialog && powerDialog.close()">
+                      <div class="ability-dialog-content">
+                        <header><h3>{{ resource.name }}</h3><button type="button" aria-label="Fermer" (click)="powerDialog.close()">×</button></header>
+                        @if (resource.description) { <p>{{ resource.description }}</p> }
+                        @if (resource.consumptionType === 'spell-slot') {
+                          @for (slot of availableSlots(); track slot.id) {
+                            <button type="button" [disabled]="readonly() || castingBlocked()" (click)="useSlot(resource, slot.id, powerDialog)">{{ slot.name }} — {{ slot.currentValue }}/{{ slot.maximumValue }}</button>
+                          } @empty { <p>Aucun emplacement disponible.</p> }
+                        } @else if (resource.consumptionType !== 'unlimited') {
+                          <div class="linked-resource power-resource-row">
+                            <span class="linked-resource-label">Utilisations restantes</span>
+                            <div class="linked-resource-controls">
+                              <button type="button" [disabled]="readonly() || resource.currentValue <= 0" [attr.aria-label]="'Utiliser ' + resource.name" (click)="useAbility(resource, powerDialog)">−</button>
+                              <strong>{{ resource.currentValue }} / {{ resource.maximumValue }}</strong>
+                            </div>
+                          </div>
+                        }
+                      </div>
+                    </dialog>
+                  }
+                  @if (spellEntries.length) {
+                    <app-spell-quick-list [spells]="mutableSpellEntries()" mode="directory"
+                      [disabled]="readonly() || castingBlocked()" (selected)="spellRequested.emit($event)" />
+                  }
+                </div>
+                @for (resource of reserves; track resource.id) {
+                  <div class="reward-controls reserve-row">
+                    <span>{{ resource.name }} : {{ resource.consumptionType === 'unlimited' ? '∞' : resource.currentValue + ' / ' + resource.maximumValue }}</span>
+                    @if (resource.consumptionType !== 'unlimited') { <button type="button" [disabled]="readonly() || resource.currentValue <= 0" (click)="consumeLinkedResource(resource)">−1</button> }
+                  </div>
+                }
+              </section>
+            }

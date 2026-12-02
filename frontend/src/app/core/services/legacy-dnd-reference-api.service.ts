@@ -166,6 +166,7 @@ export interface SaveProgressionAdjustmentRulePayload {
   triggerType: string | null;
   description: string;
   adjustmentLabel: string;
+  visibleToPlayer?: boolean;
   displayOrder: number;
 }
 

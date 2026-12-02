@@ -37,6 +37,12 @@ class CharacterProgression
     #[ORM\Column(type: 'json', options: ['jsonb' => true, 'default' => '[]'])]
     private array $maximumCorrections = [];
 
+    #[ORM\Column(type: 'text', nullable: true)]
+    private ?string $playerNotes = null;
+
+    public function getPlayerNotes(): string { return $this->playerNotes ?? ''; }
+    public function setPlayerNotes(string $notes): void { $this->playerNotes = $notes; }
+
     public function getMaximumReached(): ?int { return $this->maximumReached; }
 
     public function recordReachedValue(int $value): void

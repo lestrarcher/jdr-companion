@@ -510,6 +510,7 @@
                 {{ rule.description }}
                 —
                 {{ rule.adjustmentLabel }}
+                <small class="rule-visibility">{{ rule.visibleToPlayer ? 'Visible par le joueur' : 'Masquée au joueur' }}</small>
               </button>
 
               <button
@@ -595,6 +596,10 @@
                   ruleForm.displayOrder
                 "
               />
+            </label>
+            <label class="checkbox-field">
+              <input type="checkbox" [(ngModel)]="ruleForm.visibleToPlayer" />
+              <span>Visible par le joueur</span>
             </label>
           </div>
 

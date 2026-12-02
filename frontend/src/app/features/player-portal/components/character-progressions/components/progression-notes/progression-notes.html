@@ -1,0 +1,8 @@
+<section class="notes">
+  <h3>Notes personnelles</h3>
+  <textarea aria-label="Notes personnelles" rows="5" [value]="draft()" [readOnly]="readonly() || saving()" (input)="draft.set($any($event.target).value)"></textarea>
+  @if (!readonly()) {
+    <button type="button" [disabled]="!dirty() || saving()" (click)="save()">{{ saving() ? 'Enregistrement…' : 'Enregistrer' }}</button>
+  }
+  @if (error()) { <p role="alert">{{ error() }}</p> }
+</section>

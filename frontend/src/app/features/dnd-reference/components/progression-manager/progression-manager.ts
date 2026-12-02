@@ -494,7 +494,7 @@ export class ProgressionManager {
 
   editRule(rule: ProgressionAdjustmentRuleReference): void {
     if (this.ruleSubmitting()) return;
-    this.ruleForm = { ...rule };
+    this.ruleForm = { ...rule, visibleToPlayer: rule.visibleToPlayer ?? false };
     this.clearMessages();
   }
 
@@ -551,6 +551,6 @@ export class ProgressionManager {
   }
 
   private emptyRuleForm(): SaveProgressionAdjustmentRulePayload & { id: number | null } {
-    return { id: null, direction: 'gain', triggerType: null, description: '', adjustmentLabel: '', displayOrder: 0 };
+    return { id: null, direction: 'gain', triggerType: null, description: '', adjustmentLabel: '', displayOrder: 0, visibleToPlayer: false };
   }
 }

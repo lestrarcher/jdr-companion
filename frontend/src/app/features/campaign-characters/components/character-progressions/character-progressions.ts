@@ -1,3 +1,4 @@
+import { ProgressionNotes } from '../../../player-portal/components/character-progressions/components/progression-notes/progression-notes';
 import { Component, input, output, signal } from '@angular/core';
 import {
   CharacterProgressionSummary,
@@ -9,6 +10,7 @@ import {
 @Component({
   selector: 'app-character-progressions',
   standalone: true,
+  imports: [ProgressionNotes],
   templateUrl: './character-progressions.html',
   styleUrl: './character-progressions.scss',
 })

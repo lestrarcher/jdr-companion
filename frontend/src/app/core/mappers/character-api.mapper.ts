@@ -22,6 +22,7 @@ export interface CharacterSessionStatePayload {
   }>;
 
   progressions: Array<{
+    playerNotes?: string;
     id: string;
     currentValue: number;
   }>;
@@ -54,6 +55,8 @@ export interface CharacterProfilePayload {
   }>;
 
   progressions: Array<{
+    adjustmentRules?: import('@core/models/character.model').PlayerProgressionRule[];
+    playerNotes?: string | null;
     definitionId: number;
     slug: string;
     name: string;
@@ -200,6 +203,8 @@ export function characterProfileToCharacter(
         description: progression.description,
         irreversible: progression.irreversible,
         maximumReached: progression.maximumReached,
+        playerNotes: progression.playerNotes ?? '',
+        adjustmentRules: progression.adjustmentRules ?? [],
         stages: [...progression.stages].sort((a, b) => a.minimumValue - b.minimumValue || a.displayOrder - b.displayOrder),
         minimumValue:
           progression.minimumValue,
