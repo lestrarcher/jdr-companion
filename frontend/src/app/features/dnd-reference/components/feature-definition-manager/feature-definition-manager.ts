@@ -1,14 +1,19 @@
+import { FeatureDetails } from './components/feature-details/feature-details';
+import { FeatureAttacks } from './components/feature-attacks/feature-attacks';
+import { FeatureSpells } from './components/feature-spells/feature-spells';
+import { FeatureProficiencies } from './components/feature-proficiencies/feature-proficiencies';
+import { FeatureDirectAssignments } from './components/feature-direct-assignments/feature-direct-assignments';
+import { FeatureChoices } from './components/feature-choices/feature-choices';
 import { FeatureProficiencyEditorApiService, ProficiencyDefinition, FeatureProficiencyRule } from '@core/services/feature-proficiency-editor-api.service';
 import { CampaignApiService, CampaignApiResponse } from '@core/services/campaign-api.service';
 import { CharacterApiService, CharacterApiResponse } from '@core/services/character-api.service';
 import { CharacterFeatureAssignmentApiService, FeatureAssignment } from '@core/services/character-feature-assignment-api.service';
-import { ReferencePicker } from '../reference-picker/reference-picker';
 import { REFERENCE_VIEW_ORIGIN, REFERENCE_READ_ONLY, matchesReferenceOrigin } from '@core/services/reference-editor-context';
-import { ReferenceFeatureEditorApiService, FeatureSpellGrant, FeatureSpellGrantPayload } from '@core/services/reference-feature-editor-api.service';
+import { ReferenceFeatureEditorApiService, FeatureAttackEffect, FeatureSpellGrant, FeatureSpellGrantPayload } from '@core/services/reference-feature-editor-api.service';
 import { ReferenceCatalogueEditorApiService } from '@core/services/reference-catalogue-editor-api.service';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { forkJoin } from 'rxjs';
+import { forkJoin, of, Subscription, switchMap } from 'rxjs';
 import { FeatureChoiceEditorApiService, CustomChoiceRow } from '@core/services/feature-choice-editor-api.service';
 import {
   CharacterFeatureApiService,
@@ -32,32 +37,35 @@ interface FeatureForm {
 @Component({
   selector: 'app-feature-definition-manager',
   standalone: true,
-  imports: [FormsModule, ReferencePicker],
+  imports: [FormsModule, FeatureDetails, FeatureAttacks, FeatureSpells, FeatureProficiencies, FeatureDirectAssignments, FeatureChoices],
   providers: [ReferenceFeatureEditorApiService, ReferenceCatalogueEditorApiService],
   templateUrl: './feature-definition-manager.html',
   styleUrl: './feature-definition-manager.scss',
 })
 export class FeatureDefinitionManager {
-  protected readonly contextReadOnly = inject(REFERENCE_READ_ONLY);
+  protected readonly editorContext = this;
+  public readonly contextReadOnly = inject(REFERENCE_READ_ONLY);
   protected readonly viewOrigin = inject(REFERENCE_VIEW_ORIGIN);
 
   private readonly api = inject(ReferenceFeatureEditorApiService);
   private readonly choicesApi = inject(FeatureChoiceEditorApiService);
   private readonly proficiencyApi = inject(FeatureProficiencyEditorApiService);
   protected readonly proficiencyDefinitions = signal<ProficiencyDefinition[]>([]);
-  protected readonly proficiencyRules = signal<FeatureProficiencyRule[]>([]);
-  protected readonly proficiencyBusy = signal(false);
-  protected readonly proficiencyMessage = signal('');
-  protected proficiencyFeatureId: number | null = null;
-  protected proficiencyRuleId: number | null = null;
-  protected proficiencyLabel = '';
-  protected proficiencyCount = 1;
-  protected proficiencyOptionIds: number[] = [];
-  protected readonly proficiencyType = signal('skill');
-  protected readonly proficiencyTypes = computed(() => [...new Set(this.proficiencyDefinitions().map(d => d.type))]);
-  protected readonly filteredProficiencies = computed(() => this.proficiencyDefinitions().filter(d => d.type === this.proficiencyType()));
+  public readonly proficiencyRules = signal<FeatureProficiencyRule[]>([]);
+  public readonly proficiencyBusy = signal(false);
+  public readonly proficiencyMessage = signal('');
+  public proficiencyFeatureId: number | null = null;
+  public proficiencyRuleId: number | null = null;
+  public proficiencyLabel = '';
+  public proficiencyCount = 1;
+  public proficiencyOptionIds: number[] = [];
+  public readonly proficiencyType = signal('SKILL');
+  private proficiencyLoad?: Subscription;
+  public readonly proficiencyTypes = computed(() => [...new Set(this.proficiencyDefinitions().map(d => d.type))]);
+  public readonly filteredProficiencies = computed(() => this.proficiencyDefinitions().filter(d => d.type === this.proficiencyType()));
 
   protected editProficiencies(featureId: number): void {
+    this.proficiencyLoad?.unsubscribe();
     this.proficiencyFeatureId = featureId;
     this.proficiencyRuleId = null;
     this.proficiencyLabel = '';
@@ -65,71 +73,94 @@ export class FeatureDefinitionManager {
     this.proficiencyOptionIds = [];
     this.proficiencyMessage.set('');
     this.proficiencyBusy.set(true);
-    forkJoin({definitions: this.proficiencyApi.definitions(), rules: this.proficiencyApi.rules(featureId)}).subscribe({
+    this.proficiencyLoad = forkJoin({definitions: this.proficiencyDefinitions().length ? of(this.proficiencyDefinitions()) : this.proficiencyApi.definitions(), rules: this.proficiencyApi.rules(featureId)}).subscribe({
       next: ({definitions, rules}) => {
         if (this.proficiencyFeatureId !== featureId) return;
         this.proficiencyDefinitions.set(definitions);
         this.proficiencyRules.set(rules);
-        this.proficiencyType.set(definitions.find(d => d.type === 'skill')?.type ?? definitions[0]?.type ?? 'skill');
+        this.proficiencyType.set(definitions.find(d => d.type === 'SKILL')?.type ?? definitions[0]?.type ?? 'SKILL');
         this.proficiencyBusy.set(false);
       },
-      error: e => { this.proficiencyBusy.set(false); this.proficiencyMessage.set(e.error?.detail ?? 'Impossible de charger les maîtrises.'); },
+      error: e => { if (this.proficiencyFeatureId !== featureId) return; this.proficiencyBusy.set(false); this.proficiencyMessage.set(e.error?.detail ?? 'Impossible de charger les maîtrises.'); },
     });
   }
 
-  protected loadProficiencyRule(id: number | null): void {
+  public loadProficiencyRule(id: number | null): void {
     const rule = this.proficiencyRules().find(r => r.id === id);
     this.proficiencyRuleId = rule?.id ?? null;
     this.proficiencyLabel = rule?.label ?? '';
     this.proficiencyCount = rule?.choiceCount ?? 1;
     this.proficiencyOptionIds = rule?.options.map(o => Number(o.id)) ?? [];
+    if (rule?.options[0]) this.proficiencyType.set(rule.options[0].type);
     this.proficiencyMessage.set('');
   }
 
-  protected setProficiencyType(type: string): void { this.proficiencyType.set(type); }
+  public setProficiencyType(type: string): void { this.proficiencyType.set(type); }
 
-  protected toggleProficiency(id: number, checked: boolean): void {
+  public toggleProficiency(id: number, checked: boolean): void {
     this.proficiencyOptionIds = checked
       ? [...new Set([...this.proficiencyOptionIds, id])]
       : this.proficiencyOptionIds.filter(value => value !== id);
   }
 
-  protected saveProficiency(): void {
+  public saveProficiency(onSaved?: () => void): void {
     const featureId = this.proficiencyFeatureId;
-    if (featureId === null || !this.proficiencyLabel.trim() || !this.proficiencyOptionIds.length || this.proficiencyCount > this.proficiencyOptionIds.length || this.proficiencyBusy()) return;
+    if (featureId === null || this.contextReadOnly || !this.proficiencyLabel.trim() || !this.proficiencyOptionIds.length || this.proficiencyCount < 0 || this.proficiencyCount > this.proficiencyOptionIds.length || this.proficiencyBusy()) return;
     this.proficiencyBusy.set(true);
     this.proficiencyApi.save(featureId, {
       ...(this.proficiencyRuleId === null ? {} : {id: this.proficiencyRuleId}),
       label: this.proficiencyLabel.trim(), choiceCount: Number(this.proficiencyCount), optionIds: this.proficiencyOptionIds,
-    }).subscribe({
-      next: () => {
+    }).pipe(switchMap(() => this.proficiencyApi.rules(featureId))).subscribe({
+      next: rules => {
+        if (this.proficiencyFeatureId !== featureId) return;
+        this.proficiencyRules.set(rules);
+        this.loadProficiencyRule(null);
         this.proficiencyBusy.set(false);
-        this.editProficiencies(featureId);
         this.proficiencyMessage.set('Règle de maîtrise enregistrée.');
+        onSaved?.();
       },
-      error: e => { this.proficiencyBusy.set(false); this.proficiencyMessage.set(e.error?.detail ?? e.error?.message ?? 'Enregistrement impossible.'); },
+      error: e => { if (this.proficiencyFeatureId !== featureId) return; this.proficiencyBusy.set(false); this.proficiencyMessage.set(e.error?.detail ?? e.error?.message ?? 'Enregistrement ou actualisation impossible.'); },
     });
   }
 
-  protected readonly activeEditorTab = signal<'general' | 'choices'>('general');
-  protected readonly choiceRows = signal<CustomChoiceRow[]>([]);
-  protected readonly choiceRules = signal<{ id: number; sourceName: string; unlockLevel: number }[]>([]);
-  protected readonly choiceBusy = signal(false);
-  protected readonly choiceError = signal<string | null>(null);
-  protected readonly choiceSuccess = signal<string | null>(null);
-  protected choiceRuleId: number | null = null;
-  protected choiceName = '';
-  protected choiceCount = 1;
-  protected choiceUniqueness: 'group' | 'character' | 'none' = 'group';
-  protected choiceReplacement: 'none' | 'class-level' | 'grant-level' = 'none';
-  protected choiceOptionIds: number[] = [];
-  protected choiceAddId: number | null = null;
-  protected newChoiceName = '';
-  protected newChoiceDescription = '';
-  protected newChoiceActivation: FeatureActivationType = 'passive';
-  protected readonly creatingChoiceOption = signal(false);
+  public deleteProficiency(): void {
+    const featureId = this.proficiencyFeatureId;
+    const ruleId = this.proficiencyRuleId;
+    if (featureId === null || ruleId === null || this.contextReadOnly || this.proficiencyBusy()) return;
+    this.proficiencyBusy.set(true);
+    this.proficiencyMessage.set('');
+    this.proficiencyApi.delete(featureId, ruleId).subscribe({
+      next: () => {
+        if (this.proficiencyFeatureId !== featureId) return;
+        this.proficiencyRules.update(rules => rules.filter(rule => rule.id !== ruleId));
+        this.loadProficiencyRule(null);
+        this.proficiencyBusy.set(false);
+        this.proficiencyMessage.set('Règle supprimée.');
+      },
+      error: e => { if (this.proficiencyFeatureId !== featureId) return; this.proficiencyBusy.set(false); this.proficiencyMessage.set(e.error?.detail ?? e.error?.message ?? 'Suppression impossible.'); },
+    });
+  }
 
-  protected createChoiceOption(): void {
+  protected readonly activeEditorTab = signal<'general' | 'attacks' | 'spells' | 'proficiencies' | 'assignments' | 'choices'>('general');
+  public readonly choicesOpened = signal(false);
+  protected readonly choiceRows = signal<CustomChoiceRow[]>([]);
+  public readonly choiceRules = signal<{ id: number; sourceName: string; unlockLevel: number }[]>([]);
+  public readonly choiceBusy = signal(false);
+  public readonly choiceError = signal<string | null>(null);
+  public readonly choiceSuccess = signal<string | null>(null);
+  public choiceRuleId: number | null = null;
+  public choiceName = '';
+  public choiceCount = 1;
+  public choiceUniqueness: 'group' | 'character' | 'none' = 'group';
+  public choiceReplacement: 'none' | 'class-level' | 'grant-level' = 'none';
+  public choiceOptionIds: number[] = [];
+  public choiceAddId: number | null = null;
+  public newChoiceName = '';
+  public newChoiceDescription = '';
+  public newChoiceActivation: FeatureActivationType = 'passive';
+  public readonly creatingChoiceOption = signal(false);
+
+  public createChoiceOption(): void {
     const name = this.newChoiceName.trim();
     if (!name || this.selectedFeatureId() === null || this.contextReadOnly || this.creatingChoiceOption()) return;
     const slug = `choice-${this.selectedFeatureId()}-${name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}-${Date.now().toString(36)}`;
@@ -161,6 +192,8 @@ export class FeatureDefinitionManager {
     const id = this.selectedFeatureId();
     if (id === null || this.contextReadOnly) return;
     this.activeEditorTab.set('choices');
+    if (this.choicesOpened() && !this.choiceSuccess()) return;
+    this.choicesOpened.set(true);
     this.choiceBusy.set(true);
     this.choiceError.set(null);
     forkJoin({ choices: this.choicesApi.get(id), rules: this.api.getRules() }).subscribe({
@@ -177,7 +210,7 @@ export class FeatureDefinitionManager {
 
   protected choiceRowForRule(ruleId: number): CustomChoiceRow | null { return this.choiceRows().find(row => row.rule_id === ruleId) ?? null; }
 
-  protected changeChoiceRule(ruleId: number): void { this.loadChoiceRow(this.choiceRowForRule(ruleId)); this.choiceRuleId = ruleId; }
+  public changeChoiceRule(ruleId: number): void { this.loadChoiceRow(this.choiceRowForRule(ruleId)); this.choiceRuleId = ruleId; }
 
   protected loadChoiceRow(row: CustomChoiceRow | null): void {
     this.choiceRuleId = row?.rule_id ?? this.choiceRules()[0]?.id ?? null;
@@ -189,17 +222,17 @@ export class FeatureDefinitionManager {
     this.choiceAddId = null;
   }
 
-  protected choiceOptionName(id: number): string { return this.features().find(f => f.id === id)?.name ?? `Capacité #${id}`; }
+  public choiceOptionName(id: number): string { return this.features().find(f => f.id === id)?.name ?? `Capacité #${id}`; }
 
-  protected removeChoiceOption(id: number): void { this.choiceOptionIds = this.choiceOptionIds.filter(value => value !== id); }
+  public removeChoiceOption(id: number): void { this.choiceOptionIds = this.choiceOptionIds.filter(value => value !== id); }
 
-  protected addChoiceOption(): void {
+  public addChoiceOption(): void {
     if (this.choiceAddId === null || this.choiceAddId === this.selectedFeatureId() || this.choiceOptionIds.includes(this.choiceAddId)) return;
     this.choiceOptionIds = [...this.choiceOptionIds, this.choiceAddId];
     this.choiceAddId = null;
   }
 
-  protected saveChoices(): void {
+  public saveChoices(): void {
     const id = this.selectedFeatureId();
     if (id === null || this.choiceRuleId === null || this.choiceBusy() || this.contextReadOnly) return;
     this.choiceBusy.set(true); this.choiceError.set(null); this.choiceSuccess.set(null);
@@ -215,13 +248,13 @@ export class FeatureDefinitionManager {
   private readonly campaignApi = inject(CampaignApiService);
   private readonly characterApi = inject(CharacterApiService);
   private readonly assignmentApi = inject(CharacterFeatureAssignmentApiService);
-  protected readonly assignmentCampaigns = signal<CampaignApiResponse[]>([]);
-  protected readonly assignmentCharacters = signal<CharacterApiResponse[]>([]);
-  protected readonly featureAssignments = signal<FeatureAssignment[]>([]);
-  protected readonly assignmentBusy = signal(false);
-  protected readonly assignmentMessage = signal<string | null>(null);
-  protected assignmentCampaignId: number | null = null;
-  protected assignmentCharacterId: number | null = null;
+  public readonly assignmentCampaigns = signal<CampaignApiResponse[]>([]);
+  public readonly assignmentCharacters = signal<CharacterApiResponse[]>([]);
+  public readonly featureAssignments = signal<FeatureAssignment[]>([]);
+  public readonly assignmentBusy = signal(false);
+  public readonly assignmentMessage = signal<string | null>(null);
+  public assignmentCampaignId: number | null = null;
+  public assignmentCharacterId: number | null = null;
 
   protected loadAssignmentCampaigns(): void {
     this.campaignApi.list().subscribe({
@@ -236,7 +269,7 @@ export class FeatureDefinitionManager {
     });
   }
 
-  protected loadAssignmentCharacters(): void {
+  public loadAssignmentCharacters(): void {
     this.assignmentCharacterId = null;
     this.assignmentCharacters.set([]);
     if (this.assignmentCampaignId === null) return;
@@ -255,7 +288,7 @@ export class FeatureDefinitionManager {
     });
   }
 
-  protected assignFeatureToCharacter(): void {
+  public assignFeatureToCharacter(): void {
     const featureId = this.selectedFeatureId();
     const characterId = this.assignmentCharacterId;
     if (featureId === null || characterId === null || this.assignmentBusy()) return;
@@ -266,7 +299,7 @@ export class FeatureDefinitionManager {
     });
   }
 
-  protected removeFeatureFromCharacter(characterId: number): void {
+  public removeFeatureFromCharacter(characterId: number): void {
     const featureId = this.selectedFeatureId();
     if (featureId === null || this.assignmentBusy()) return;
     this.assignmentBusy.set(true);
@@ -277,12 +310,12 @@ export class FeatureDefinitionManager {
   }
 
 
-  protected readonly features = signal<CharacterFeatureDefinition[]>([]);
-  protected readonly resources = signal<TrackableResourceDefinition[]>([]);
-  protected readonly activationTypes =
+  public readonly features = signal<CharacterFeatureDefinition[]>([]);
+  public readonly resources = signal<TrackableResourceDefinition[]>([]);
+  public readonly activationTypes =
     signal<EnumChoice<FeatureActivationType>[]>([]);
 
-  protected readonly selectedFeatureId = signal<number | null>(null);
+  public readonly selectedFeatureId = signal<number | null>(null);
   protected readonly search = signal('');
   protected readonly activationFilter =
     signal<FeatureActivationType | 'all'>('all');
@@ -291,40 +324,40 @@ export class FeatureDefinitionManager {
   protected readonly error = signal<string | null>(null);
   protected readonly success = signal<string | null>(null);
 
-  protected readonly grantClasses = signal<{ id: number; name: string }[]>([]);
-  protected readonly grantSpells = signal<{ id: number; name: string; level: number }[]>([]);
-  protected grantCastingAbility = '';
-  protected readonly abilityLabels: Record<string,string> = { INT:'Intelligence', WIS:'Sagesse', CHA:'Charisme', STR:'Force', DEX:'Dextérité', CON:'Constitution', CHOICE:'Au choix du personnage' };
-  protected readonly spellGrants = signal<FeatureSpellGrant[]>([]);
-  protected readonly spellGrantLoading = signal(false);
-  protected readonly spellGrantEditing = signal(false);
-  protected readonly spellGrantError = signal<string | null>(null);
-  protected readonly choiceAllowed = signal(false);
-  protected grantMode: 'fixed' | 'choice' = 'fixed';
-  protected grantSpellId: number | null = null;
-  protected grantSpellLevel = 0;
-  protected grantClassId: number | null = null;
-  protected grantSchool = '';
-  protected grantUnlockLevel = 1;
-  protected editingGrantId: number | null = null;
+  public readonly grantClasses = signal<{ id: number; name: string }[]>([]);
+  public readonly grantSpells = signal<{ id: number; name: string; level: number }[]>([]);
+  public grantCastingAbility = '';
+  public readonly abilityLabels: Record<string,string> = { INT:'Intelligence', WIS:'Sagesse', CHA:'Charisme', STR:'Force', DEX:'Dextérité', CON:'Constitution', CHOICE:'Au choix du personnage' };
+  public readonly spellGrants = signal<FeatureSpellGrant[]>([]);
+  public readonly spellGrantLoading = signal(false);
+  public readonly spellGrantEditing = signal(false);
+  public readonly spellGrantError = signal<string | null>(null);
+  public readonly choiceAllowed = signal(false);
+  public grantMode: 'fixed' | 'choice' = 'fixed';
+  public grantSpellId: number | null = null;
+  public grantSpellLevel = 0;
+  public grantClassId: number | null = null;
+  public grantSchool = '';
+  public grantUnlockLevel = 1;
+  public editingGrantId: number | null = null;
   private editedGrant: FeatureSpellGrant | null = null;
-  protected configureCasting = false;
-  protected freeCasting = false;
-  protected freeUses = 1;
-  protected freeMaximumType: 'fixed' | 'proficiency-bonus' | 'ability-modifier' = 'fixed';
-  protected freeScalingAbility = 'wisdom';
-  protected freeMinimumMaximum = 0;
-  protected freeRecharge: 'short-rest' | 'long-rest' = 'long-rest';
-  protected freeLevel: number | null = null;
-  protected standardCasting = true;
-  protected progressionCasting = false;
-  protected progressionCostMode: 'fixed' | 'variable' = 'variable';
-  protected progressionCost = 1;
-  protected progressionLevel: number | null = null;
-  protected progressionOverdraft = false;
-  protected progressionInputLabel = 'Résultat des dés de dégâts';
+  public configureCasting = false;
+  public freeCasting = false;
+  public freeUses = 1;
+  public freeMaximumType: 'fixed' | 'proficiency-bonus' | 'ability-modifier' = 'fixed';
+  public freeScalingAbility = 'wisdom';
+  public freeMinimumMaximum = 0;
+  public freeRecharge: 'short-rest' | 'long-rest' = 'long-rest';
+  public freeLevel: number | null = null;
+  public standardCasting = true;
+  public progressionCasting = false;
+  public progressionCostMode: 'fixed' | 'variable' = 'variable';
+  public progressionCost = 1;
+  public progressionLevel: number | null = null;
+  public progressionOverdraft = false;
+  public progressionInputLabel = 'Résultat des dés de dégâts';
 
-  protected startSpellGrant(): void {
+  public startSpellGrant(): void {
     this.editedGrant = null;
     this.grantMode = 'fixed'; this.grantSpellId = null; this.grantUnlockLevel = 1;
     this.grantSpellLevel = 0; this.grantClassId = null; this.grantSchool = '';
@@ -336,7 +369,7 @@ export class FeatureDefinitionManager {
     this.spellGrantEditing.set(true);
   }
 
-  protected editSpellGrant(grant: FeatureSpellGrant): void {
+  public editSpellGrant(grant: FeatureSpellGrant): void {
     this.editedGrant = grant;
     this.editingGrantId = grant.id; this.grantMode = grant.mode;
     this.grantSpellId = grant.spellId; this.grantSpellLevel = grant.spellLevel ?? 0;
@@ -361,7 +394,7 @@ export class FeatureDefinitionManager {
     this.spellGrantEditing.set(true);
   }
 
-  protected enableSpellGrant(grant: FeatureSpellGrant): void {
+  public enableSpellGrant(grant: FeatureSpellGrant): void {
     const id = this.selectedFeatureId();
     if (id === null || this.readOnly() || this.spellGrantLoading()) return;
     this.spellGrantLoading.set(true);
@@ -385,7 +418,7 @@ export class FeatureDefinitionManager {
     });
   }
 
-  protected addSpellGrant(): void {
+  public addSpellGrant(): void {
     const featureId = this.selectedFeatureId();
     if (featureId === null || this.readOnly() || this.spellGrantLoading()) return;
     if (this.grantMode === 'choice' && !this.choiceAllowed()) {
@@ -425,7 +458,7 @@ console.log('Casting payload:', casting);
     });
   }
 
-  protected removeSpellGrant(grantId: number): void {
+  public removeSpellGrant(grantId: number): void {
     const featureId = this.selectedFeatureId();
     if (featureId === null || this.readOnly() || this.spellGrantLoading() || !window.confirm('Retirer ce sort de la capacité ?')) return;
     this.spellGrantLoading.set(true); this.spellGrantError.set(null);
@@ -435,9 +468,20 @@ console.log('Casting payload:', casting);
     });
   }
 
-  protected form: FeatureForm = this.emptyForm();
+  public attackEffects: FeatureAttackEffect[] = [];
+  public attackEffectsEdited = false;
+  public readonly damageTypes = Object.entries({ acid: 'Acide', bludgeoning: 'Contondants', cold: 'Froid', fire: 'Feu', force: 'Force', lightning: 'Foudre', necrotic: 'Nécrotiques', piercing: 'Perforants', poison: 'Poison', psychic: 'Psychiques', radiant: 'Radiants', slashing: 'Tranchants', thunder: 'Tonnerre' });
+  public addNaturalAttack(): void {
+    let index = 1;
+    while (this.attackEffects.some(effect => effect.key === `attack-${index}`)) index++;
+    this.attackEffects.push({ key: `attack-${index}`, type: 'natural-attack', name: '', dice: '1d6', damageType: 'piercing', ability: 'strength', proficient: true, additionalDamage: [], notes: [] });
+    this.attackEffectsEdited = true;
+  }
+  public removeNaturalAttack(index: number): void { this.attackEffects.splice(index, 1); this.attackEffectsEdited = true; }
+  public setAttackNotes(effect: FeatureAttackEffect, value: string): void { effect.notes = value.split('\n').map(note => note.trim()).filter(Boolean); this.attackEffectsEdited = true; }
+  public form: FeatureForm = this.emptyForm();
 
-  protected readonly selectedFeature = computed(() => {
+  public readonly selectedFeature = computed(() => {
     const selectedId = this.selectedFeatureId();
     return this.features().find(feature => feature.id === selectedId) ?? null;
   });
@@ -467,11 +511,14 @@ console.log('Casting payload:', casting);
 
   protected selectFeature(feature: CharacterFeatureDefinition): void {
     this.activeEditorTab.set('general');
+    this.choicesOpened.set(false);
     this.proficiencyFeatureId = null;
     this.selectedFeatureId.set(feature.id);
     this.editProficiencies(feature.id);
     this.loadFeatureAssignments(feature.id);
     this.spellGrants.set([]); this.spellGrantEditing.set(false); this.loadSpellGrants(feature.id);
+    this.attackEffects = structuredClone((feature as CharacterFeatureDefinition & { attackEffects?: FeatureAttackEffect[] }).attackEffects ?? []);
+    this.attackEffectsEdited = false;
     this.form = {
       slug: feature.slug,
       name: feature.name,
@@ -495,14 +542,17 @@ console.log('Casting payload:', casting);
   }
   protected startCreation(): void {
     this.activeEditorTab.set('general');
+    this.choicesOpened.set(false);
     this.selectedFeatureId.set(null);
     this.featureAssignments.set([]);
     this.spellGrants.set([]); this.spellGrantEditing.set(false);
+    this.attackEffects = [];
+    this.attackEffectsEdited = false;
     this.form = this.emptyForm();
     this.clearMessages();
   }
 
-  protected readonly readOnly = computed(() => this.contextReadOnly || this.selectedFeatureId() !== null && this.selectedFeature()?.editable !== true);
+  public readonly readOnly = computed(() => this.contextReadOnly || this.selectedFeatureId() !== null && this.selectedFeature()?.editable !== true);
   protected save(): void {
     if (this.readOnly() || this.submitting()) return;
     if (this.submitting()) {
@@ -514,7 +564,12 @@ console.log('Casting payload:', casting);
       return;
     }
 
-    const payload: SaveFeaturePayload = {
+    const payload: SaveFeaturePayload & { attackEffects?: FeatureAttackEffect[] } = {
+      ...(this.attackEffectsEdited ? { attackEffects: this.attackEffects.map(effect => {
+        const copy = { ...effect };
+        if (!copy.profileKey) { delete copy.profileKey; delete copy.rank; }
+        return copy;
+      }) } : {}),
       slug: this.form.slug.trim(),
       name: this.form.name.trim(),
       description: this.form.description.trim() || null,
@@ -556,7 +611,7 @@ console.log('Casting payload:', casting);
     });
   }
 
-  protected generateSlug(): void {
+  public generateSlug(): void {
     this.form.slug = this.slugify(this.form.name);
   }
 
@@ -570,7 +625,7 @@ console.log('Casting payload:', casting);
     this.activationFilter.set(value);
   }
 
-  protected activationLabel(feature: CharacterFeatureDefinition): string {
+  public activationLabel(feature: CharacterFeatureDefinition): string {
     return feature.activationLabel ??
       this.activationTypes().find(
         activation => activation.value === feature.activationType,

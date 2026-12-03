@@ -1,0 +1,50 @@
+      @if (choicesOpened()) {
+      <section class="feature-choice-editor" aria-label="Configuration des choix">
+        <h3>Capacités proposées</h3>
+        <p>La capacité mère doit être rattachée à une classe, une sous-classe, une race ou un don avant de configurer ses choix.</p>
+        @if (choiceError()) { <p class="message message--error" role="alert">{{ choiceError() }}</p> }
+        @if (choiceSuccess()) { <p class="message message--success">{{ choiceSuccess() }}</p> }
+        @if (choiceBusy()) { <p>Chargement…</p> }
+        @if (!choiceRules().length && !choiceBusy()) {
+          <p>Aucune attribution de classe, de sous-classe, de race ou de don trouvée pour cette capacité.</p>
+        } @else {
+          <div class="form-grid">
+            <label class="field field--wide"><span>Attribution de la capacité mère</span>
+              <select [ngModel]="choiceRuleId" (ngModelChange)="changeChoiceRule($event)">
+                @for (rule of choiceRules(); track rule.id) { <option [ngValue]="rule.id">{{ rule.sourceName }} — niveau {{ rule.unlockLevel }}</option> }
+              </select>
+            </label>
+            <label class="field"><span>Nom du groupe</span><input [(ngModel)]="choiceName" [disabled]="contextReadOnly" /></label>
+            <label class="field"><span>Nombre de choix</span><input type="number" min="1" max="20" [(ngModel)]="choiceCount" [disabled]="contextReadOnly" /></label>
+            <label class="field"><span>Unicité</span><select [(ngModel)]="choiceUniqueness" [disabled]="contextReadOnly"><option value="group">Dans le groupe</option><option value="character">Par personnage</option><option value="none">Aucune</option></select></label>
+            <label class="field"><span>Remplacement</span><select [(ngModel)]="choiceReplacement" [disabled]="contextReadOnly"><option value="none">Aucun</option><option value="class-level">Niveau de classe</option><option value="grant-level">Niveau d'octroi</option></select></label>
+          </div>
+          <h4>Options rattachées</h4>
+          @for (id of choiceOptionIds; track id) {
+            <div class="feature-choice-editor__option"><span>{{ choiceOptionName(id) }}</span><button type="button" [disabled]="contextReadOnly" (click)="removeChoiceOption(id)">Retirer</button></div>
+          }
+          <div class="feature-choice-editor__add">
+            <select [(ngModel)]="choiceAddId" [disabled]="contextReadOnly">
+              <option [ngValue]="null">Sélectionner une capacité existante…</option>
+              @for (feature of features(); track feature.id) {
+                @if (feature.id !== selectedFeatureId() && !choiceOptionIds.includes(feature.id)) { <option [ngValue]="feature.id">{{ feature.name }}</option> }
+              }
+            </select>
+            <button type="button" [disabled]="contextReadOnly || choiceAddId === null" (click)="addChoiceOption()">Rattacher</button>
+          </div>
+          <fieldset [disabled]="contextReadOnly || creatingChoiceOption()" class="feature-choice-editor__create">
+            <legend>Créer une sous-capacité</legend>
+            <div class="form-grid">
+              <label class="field"><span>Nom</span><input [(ngModel)]="newChoiceName" placeholder="Ex. Défense" /></label>
+              <label class="field"><span>Activation</span><select [(ngModel)]="newChoiceActivation">
+                @for (activation of activationTypes(); track activation.value) { <option [ngValue]="activation.value">{{ activation.label }}</option> }
+              </select></label>
+              <label class="field field--wide"><span>Description</span><textarea rows="3" [(ngModel)]="newChoiceDescription"></textarea></label>
+            </div>
+            <button type="button" [disabled]="!newChoiceName.trim() || creatingChoiceOption()" (click)="createChoiceOption()">Créer et ajouter cette option</button>
+            <p>Après création, sélectionne cette sous-capacité dans la bibliothèque pour configurer ses sorts, ressources et autres effets disponibles.</p>
+          </fieldset>
+          <button type="button" class="primary-button" [disabled]="contextReadOnly || choiceBusy() || !choiceRuleId || choiceOptionIds.length < choiceCount" (click)="saveChoices()">Enregistrer les choix</button>
+        }
+      </section>
+      }

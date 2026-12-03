@@ -1,0 +1,59 @@
+@if (selectedFeatureId() !== null) {
+  <section class="feature-proficiency-panel">
+    <header class="feature-proficiency-panel__header">
+      <h4>Maîtrises octroyées par cette capacité</h4>
+      <p>Attribue des maîtrises ou des langues automatiquement, ou laisse le personnage choisir parmi les options autorisées.</p>
+    </header>
+    @if (busy) { <p class="feature-proficiency-panel__status">Chargement…</p> }
+    @if (languageMessage()) { <p role="status">{{ languageMessage() }}</p> }
+    @if (proficiencyMessage()) { <p role="status">{{ proficiencyMessage() }}</p> }
+    @for (rule of cards; track rule.key) {
+      <article class="proficiency-card">
+        <header class="card-header">
+          <div><h4>{{ rule.label }}</h4><small>{{ rule.category }} · {{ rule.choiceCount === 0 ? 'Automatique' : rule.choiceCount + ' choix' }}</small></div>
+          <div class="card-actions">
+            <button type="button" class="grant-button" [disabled]="contextReadOnly || busy" (click)="openRule(ruleDialog, rule.key)">Modifier</button>
+            <button type="button" class="grant-button grant-button--danger" [disabled]="contextReadOnly || busy" (click)="removeCard(rule.key)">Supprimer</button>
+          </div>
+        </header>
+        <div><small>{{ rule.choiceCount === 0 ? 'Options octroyées' : 'Options au choix' }}</small>
+          <ul>@for (option of rule.options; track option.id) { <li>{{ option.name }}</li> }</ul>
+        </div>
+      </article>
+    } @empty { @if (!busy) { <p>Aucune règle enregistrée.</p> } }
+    <button type="button" class="grant-button" [disabled]="contextReadOnly || busy || proficiencyFeatureId === null" (click)="openRule(ruleDialog)">+ Ajouter une règle</button>
+  </section>
+} @else { <p class="hint">Enregistre d’abord la capacité pour configurer ses maîtrises.</p> }
+<dialog #ruleDialog class="proficiency-dialog" aria-labelledby="proficiency-dialog-title" (cancel)="busy ? $event.preventDefault() : closeRule()" (keydown.enter)="$event.stopPropagation()">
+  <h3 id="proficiency-dialog-title">{{ editing ? 'Modifier une règle' : 'Ajouter une règle' }}</h3>
+              <fieldset class="feature-proficiency-panel__fieldset" [disabled]="contextReadOnly || busy">
+                @if (languageMode() ? languageBusy() : proficiencyBusy()) { <p class="feature-proficiency-panel__status">Chargement…</p> }
+                @if (languageMessage()) { <p class="feature-proficiency-panel__status" role="status">{{ languageMessage() }}</p> }
+                @if (proficiencyMessage()) { <p class="feature-proficiency-panel__status" role="status">{{ proficiencyMessage() }}</p> }
+                <div class="feature-proficiency-panel__fields">
+                  <label class="field"><span>Libellé</span><input [ngModelOptions]="{standalone: true}" [(ngModel)]="label" placeholder="Ex. Habileté kobold" /></label>
+                  <label class="field"><span>Nombre de choix (0 = automatique)</span><input type="number" min="0" [ngModelOptions]="{standalone: true}" [(ngModel)]="count" /></label>
+                </div>
+                <div class="feature-proficiency-panel__options-header">
+                  <label class="field"><span>Catégorie</span>
+                    <select [disabled]="editing && languageMode()" [ngModelOptions]="{standalone: true}" [ngModel]="category" (ngModelChange)="changeCategory($event)">
+                      @for (type of (editing && languageMode() ? [] : proficiencyTypes()); track type) { <option [ngValue]="type">{{ categoryLabel(type) }}</option> }
+                      @if (!editing || languageMode()) { <option [ngValue]="'LANGUAGE'">Langues</option> }
+                    </select>
+                  </label>
+                  <span class="feature-proficiency-panel__count">{{ optionIds.length }} sélectionnée(s)</span>
+                </div>
+                <div class="feature-proficiency-panel__options">
+                  @for (definition of options; track definition.id) {
+                    <label class="feature-proficiency-panel__option" [class.feature-proficiency-panel__option--checked]="optionIds.includes(definition.id)">
+                      <input type="checkbox" [ngModelOptions]="{standalone: true}" [ngModel]="optionIds.includes(definition.id)" (ngModelChange)="toggleOption(definition.id, $event)" />
+                      <span>{{ definition.name }}</span>
+                    </label>
+                  } @empty { <p>Aucune maîtrise disponible pour cette catégorie.</p> }
+                </div>
+                <div class="feature-proficiency-panel__actions">
+                  <button type="button" class="grant-button grant-button--primary" [disabled]="!label.trim() || !optionIds.length || count < 0 || count > optionIds.length" (click)="saveRule()">Enregistrer la règle</button>
+                  <button type="button" class="grant-button" (click)="closeRule()">Annuler</button>
+                </div>
+              </fieldset>
+</dialog>

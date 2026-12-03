@@ -103,13 +103,13 @@ final readonly class CharacterTrainingService
         foreach ($character->getManualGrants() as $grant) {
             if ($grant->getKind() === 'EXPERTISE' && !isset($effective[$grant->getProficiencyDefinition()->getSlug()])) throw new \DomainException('Une expertise exige une maîtrise préalable.');
         }
-        $requirements = $this->resolver->languageRequirements($character, $refs);
+        $requirements = $this->resolver->languageRequirements($character, $refs, previewFeatureIds: $previewFeatureIds, forAcquisition: true);
         $known = $seen = [];
         foreach ($requirements as $r) foreach ($r['automatic'] as $l) $known[$l->getSlug()] = true;
         foreach ($character->getManualGrants() as $grant) if ($grant->getKind() === 'LANGUAGE') $known[$grant->getLanguage()->getSlug()] = true;
         $languageSelections = $this->list($payload, 'languageChoices');
         $editedSources = array_column($languageSelections, 'sourceKey');
-        foreach ($this->resolver->resolve($character, $refs)['languages'] as $slug => $entry) {
+        foreach ($this->resolver->resolve($character, $refs, forAcquisition: true)['languages'] as $slug => $entry) {
             if (array_diff($entry['sources'], $editedSources) !== []) $known[$slug] = true;
         }
         foreach ($languageSelections as $selection) {

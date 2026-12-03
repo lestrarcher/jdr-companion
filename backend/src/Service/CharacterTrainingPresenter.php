@@ -41,11 +41,11 @@ final readonly class CharacterTrainingPresenter
     public function options(Character $character, bool $includeManualGrantDetails = true, array $previewFeatureIds = []): array
     {
         $refs = $this->references->load($character);
-        $effective = $this->resolver->resolve($character, $refs);
+        $effective = $this->resolver->resolve($character, $refs, forAcquisition: true);
         $rules = [];
         foreach ($refs['proficiencyRules'] as $rule) if ($this->proficiencies->isApplicable($character, $rule, $previewFeatureIds)) $rules[] = $this->proficiencyRule($rule, $character);
         $languages = [];
-        foreach ($this->resolver->languageRequirements($character, $refs) as $requirement) {
+        foreach ($this->resolver->languageRequirements($character, $refs, previewFeatureIds: $previewFeatureIds, forAcquisition: true) as $requirement) {
             $languages[] = [
                 'sourceKey' => $requirement['sourceKey'], 'sourceType' => $requirement['sourceType'], 'sourceId' => $requirement['sourceId'],
                 'automaticSlugs' => array_map(static fn ($l) => $l->getSlug(), $requirement['automatic']),
@@ -100,7 +100,7 @@ final readonly class CharacterTrainingPresenter
     public function choices(Character $character): array
     {
         $refs = $this->references->load($character);
-        $effective = $this->resolver->resolve($character, $refs);
+        $effective = $this->resolver->resolve($character, $refs, forAcquisition: true);
         $result = [];
         foreach (['proficiency' => $refs['proficiencyRules'], 'expertise' => $refs['expertiseRules']] as $kind => $rules) {
             foreach ($rules as $rule) {
@@ -114,7 +114,7 @@ final readonly class CharacterTrainingPresenter
                 $result[] = $this->choiceState($kind.':'.$rule->getId(), $kind, $rule->getChoiceCount(), $selected, $count) + ['ruleId' => $rule->getId()];
             }
         }
-        foreach ($this->resolver->languageRequirements($character, $refs) as $key => $requirement) {
+        foreach ($this->resolver->languageRequirements($character, $refs, forAcquisition: true) as $key => $requirement) {
             if ($requirement['choiceCount'] === 0) continue;
             $selected = [];
             foreach ($character->getLanguageChoices() as $choice) if ($choice->getSourceKey() === $key) $selected[] = $choice->getLanguage()->getSlug();

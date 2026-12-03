@@ -12,11 +12,22 @@ final readonly class CharacterTrainingResolver
         private CharacterProficiencyResolver $proficiencies,
         private CharacterRaceMetadataResolver $raceMetadata,
         private CharacterTrainingReferences $references,
+        private CharacterFeatureResolver $features,
     ) {}
-    public function applicable(Character $character, LanguageGrantRule|ExpertiseGrantRule $rule): bool
+    public function applicable(Character $character, LanguageGrantRule|ExpertiseGrantRule $rule, array $progressionValues = [], ?CharacterFeatureReadContext $featureContext = null, array $previewFeatureIds = [], bool $forAcquisition = false): bool
     {
         $rule->validate();
         if (!ReferenceVisibility::allows($rule, $character->getCampaign()->getOwner())) return false;
+        if ($rule instanceof LanguageGrantRule && ($feature = $rule->getCharacterFeatureDefinition())) {
+            if ($character->getId() === null) return in_array($feature->getId(), $previewFeatureIds, true);
+            // Choices belong to the character; runtime effects depend on explicit session values.
+            $rules = $forAcquisition ? $this->features->acquisitionRules($character)
+                : ($featureContext?->rulesFor($character, $progressionValues) ?? $this->features->resolve($character, $progressionValues));
+            foreach ($rules as $featureRule) {
+                if ($featureRule->getFeatureDefinition()->getId() === $feature->getId()) return true;
+            }
+            return false;
+        }
         if ($class = $rule->getCharacterClass()) return $character->getLevelInClass($class) >= $rule->getUnlockLevel();
         if ($rule instanceof ExpertiseGrantRule && ($subclass = $rule->getCharacterSubclass())) {
             return $character->getSubclassFor($subclass->getCharacterClass()) === $subclass
@@ -31,7 +42,7 @@ final readonly class CharacterTrainingResolver
         return false;
     }
     /** Runtime requirements use racial metadata exclusively, never racial language rules. */
-    public function languageRequirements(Character $character, array $refs): array
+    public function languageRequirements(Character $character, array $refs, array $progressionValues = [], ?CharacterFeatureReadContext $featureContext = null, array $previewFeatureIds = [], bool $forAcquisition = false): array
     {
         $requirements = [];
         $languages = [];
@@ -50,24 +61,24 @@ final readonly class CharacterTrainingResolver
             ];
         }
         foreach ($refs['languageRules'] as $rule) {
-            if (!$this->applicable($character, $rule)) continue;
+            if (!$this->applicable($character, $rule, $progressionValues, $featureContext, $previewFeatureIds, $forAcquisition)) continue;
             $requirements[$rule->getImportKey()] = [
-                'sourceKey' => $rule->getImportKey(), 'sourceType' => $rule->getCharacterClass() ? 'class' : 'background',
-                'sourceId' => ($rule->getCharacterClass() ?? $rule->getCharacterBackground())->getId(),
+                'sourceKey' => $rule->getImportKey(), 'sourceType' => $rule->getCharacterFeatureDefinition() ? 'feature' : ($rule->getCharacterClass() ? 'class' : 'background'),
+                'sourceId' => ($rule->getCharacterFeatureDefinition() ?? $rule->getCharacterClass() ?? $rule->getCharacterBackground())->getId(),
                 'automatic' => $rule->getChoiceCount() === 0 ? $rule->getOptions()->toArray() : [],
                 'choiceCount' => $rule->getChoiceCount(),
-                'options' => array_values(array_filter($rule->getOptions()->toArray(), static fn ($language) => $rule->getCharacterClass() !== null || $language->getCategory() !== 'SECRET')),
+                'options' => array_values(array_filter($rule->getOptions()->toArray(), static fn ($language) => $rule->getCharacterBackground() === null || $language->getCategory() !== 'SECRET')),
             ];
         }
         return $requirements;
     }
-    public function resolve(Character $character, ?array $refs = null, array $progressionValues = [], ?CharacterFeatureReadContext $featureContext = null): array
+    public function resolve(Character $character, ?array $refs = null, array $progressionValues = [], ?CharacterFeatureReadContext $featureContext = null, bool $forAcquisition = false): array
     {
         // ProficiencyResolver loads its own rules; these two catalogues are editor-only here.
         $refs ??= $this->references->load($character, includeProficiencies: false);
         $proficiencies = $this->proficiencies->resolve($character, $progressionValues, $featureContext);
         $languages = $expertises = [];
-        foreach ($this->languageRequirements($character, $refs) as $key => $requirement) {
+        foreach ($this->languageRequirements($character, $refs, $progressionValues, $featureContext, forAcquisition: $forAcquisition) as $key => $requirement) {
             $selected = $requirement['automatic'];
             if ($requirement['choiceCount'] > 0) {
                 $selected = [];
@@ -81,7 +92,7 @@ final readonly class CharacterTrainingResolver
             }
             foreach ($selected as $language) {
                 $languages[$language->getSlug()] ??= ['definition' => $language, 'sources' => []];
-                $languages[$language->getSlug()]['sources'][] = $key;
+                if (!in_array($key, $languages[$language->getSlug()]['sources'], true)) $languages[$language->getSlug()]['sources'][] = $key;
             }
         }
         $rules = $refs['expertiseRules'];

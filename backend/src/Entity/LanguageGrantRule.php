@@ -22,6 +22,8 @@ class LanguageGrantRule
     private ?CharacterClass $characterClass = null;
     #[ORM\ManyToOne, ORM\JoinColumn(onDelete: 'CASCADE')]
     private ?CharacterBackground $characterBackground = null;
+    #[ORM\ManyToOne, ORM\JoinColumn(onDelete: 'CASCADE')]
+    private ?CharacterFeatureDefinition $characterFeatureDefinition = null;
     #[ORM\ManyToMany(targetEntity: LanguageDefinition::class)]
     private Collection $options;
     public function __construct(
@@ -52,7 +54,9 @@ class LanguageGrantRule
     public function setCharacterClass(?CharacterClass $source): static { $this->clearSources(); $this->characterClass = $source; return $this; }
     public function getCharacterBackground(): ?CharacterBackground { return $this->characterBackground; }
     public function setCharacterBackground(?CharacterBackground $source): static { $this->clearSources(); $this->characterBackground = $source; return $this; }
-    private function clearSources(): void { $this->characterClass = null; $this->characterBackground = null; }
+    public function getCharacterFeatureDefinition(): ?CharacterFeatureDefinition { return $this->characterFeatureDefinition; }
+    public function setCharacterFeatureDefinition(?CharacterFeatureDefinition $source): static { $this->clearSources(); $this->characterFeatureDefinition = $source; return $this; }
+    private function clearSources(): void { $this->characterClass = null; $this->characterBackground = null; $this->characterFeatureDefinition = null; }
     public function addOption(LanguageDefinition $option): static { if (!$this->options->contains($option)) $this->options->add($option); return $this; }
     public function setLabel(string $label): void {
         if (trim($label) === '' || mb_strlen($label) > 120) throw new \DomainException('Libellé invalide.');
@@ -62,7 +66,7 @@ class LanguageGrantRule
     public function validate(): void
     {
         if (($this->origin === ReferenceOrigin::Official) !== ($this->owner === null)) throw new \LogicException('Invalid reference origin/owner pair.');
-        if (count(array_filter([$this->characterClass, $this->characterBackground])) !== 1
+        if (count(array_filter([$this->characterClass, $this->characterBackground, $this->characterFeatureDefinition])) !== 1
             || $this->unlockLevel < 1 || $this->unlockLevel > 20 || $this->choiceCount < 0
             || $this->options->isEmpty() || $this->choiceCount > $this->options->count()
             || trim($this->label) === '' || mb_strlen($this->label) > 120) throw new \DomainException('Règle invalide.');

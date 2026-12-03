@@ -70,6 +70,82 @@ final class CustomFeatureEffectsTest extends TestCase
         $this->db->commit();
     }
 
+    public function testFeatureLanguagesKeepChoicesAcrossProgressionThresholdsAndMergeSources(): void
+    {
+        $owner = $this->character->getCampaign()->getOwner();
+        $fixed = new \App\Entity\LanguageDefinition('fixed-language', 'Fixed');
+        $chosen = new \App\Entity\LanguageDefinition('chosen-language', 'Chosen');
+        $automatic = \App\Entity\LanguageGrantRule::forOwner($owner, 'feature-fixed', 'Fixed')->setCharacterFeatureDefinition($this->feature)->addOption($fixed);
+        $choice = \App\Entity\LanguageGrantRule::forOwner($owner, 'feature-choice', 'Choice', count: 1)->setCharacterFeatureDefinition($this->feature)->addOption($chosen);
+        $other = (new \App\Entity\LanguageGrantRule('class-fixed', 'Class'))->setCharacterClass($this->class)->addOption($fixed);
+        foreach ([$fixed, $chosen, $automatic, $choice, $other] as $entity) $this->em->persist($entity);
+        $this->em->flush();
+        $presenter = $this->service(\App\Service\CharacterTrainingPresenter::class);
+        $training = $this->service(\App\Service\CharacterTrainingService::class);
+        self::assertContains('feature-choice', array_column($presenter->options($this->character)['languageRules'], 'sourceKey'));
+        $training->applyChoices($this->character, ['languageChoices' => [['sourceKey' => 'feature-choice', 'languageSlugs' => ['chosen-language']]]]);
+        $this->em->flush();
+        $choiceId = $this->character->getLanguageChoices()->first()->getId();
+        foreach ([[], ['story'=>1], ['story'=>2], ['story'=>3], ['story'=>1], ['story'=>2]] as $values) {
+            $languages = array_column($presenter->resolved($this->character, progressionValues: $values)['languages'], null, 'slug');
+            $active = ($values['story'] ?? 0) >= 2;
+            self::assertSame($active, isset($languages['chosen-language']));
+            self::assertCount($active ? 2 : 1, $languages['fixed-language']['sources']);
+            self::assertSame($choiceId, $this->character->getLanguageChoices()->first()->getId());
+        }
+        $training->applyChoices($this->character, ['languageChoices' => [['sourceKey' => 'feature-choice', 'languageSlugs' => ['chosen-language']]]]);
+        $this->em->flush();
+        self::assertCount(1, $this->character->getLanguageChoices());
+        self::assertSame($choiceId, $this->character->getLanguageChoices()->first()->getId());
+    }
+
+    public function testLanguageEditorCrudOwnershipAndUsedRuleProtection(): void
+    {
+        $owner = $this->character->getCampaign()->getOwner();
+        $language = new \App\Entity\LanguageDefinition('editor-language', 'Editor language');
+        $this->em->persist($language); $this->em->flush();
+        $editor = $this->service(\App\Service\FeatureLanguageEditorService::class);
+        $payload = ['label'=>'Language', 'choiceCount'=>1, 'optionIds'=>[$language->getId()]];
+        $saved = $editor->save($this->feature->getId(), $owner, $payload);
+        self::assertSame($saved['id'], $editor->get($this->feature->getId(), $owner)[0]['id']);
+        $editor->save($this->feature->getId(), $owner, ['id'=>$saved['id'], ...$payload, 'label'=>'Updated']);
+        self::assertSame('Updated', $editor->get($this->feature->getId(), $owner)[0]['label']);
+        $foreign = (new User())->setEmail('foreign-language@example.invalid')->setPassword('unused');
+        $this->em->persist($foreign); $this->em->flush();
+        try { $editor->delete($this->feature->getId(), $saved['id'], $foreign); self::fail('Foreign deletion accepted'); }
+        catch (\Symfony\Component\HttpKernel\Exception\NotFoundHttpException) {}
+        $key = $this->db->fetchOne('SELECT import_key FROM language_grant_rule WHERE id=?', [$saved['id']]);
+        $selection = new \App\Entity\CharacterLanguageChoice($this->character, $key, $language);
+        $this->character->addLanguageChoice($selection); $this->em->persist($selection); $this->em->flush();
+        foreach (['save', 'delete'] as $operation) {
+            try {
+                if ($operation === 'save') $editor->save($this->feature->getId(), $owner, ['id'=>$saved['id'], ...$payload]);
+                else $editor->delete($this->feature->getId(), $saved['id'], $owner);
+                self::fail('Used rule mutation accepted');
+            } catch (\Symfony\Component\HttpKernel\Exception\ConflictHttpException) {}
+        }
+        $this->character->getLanguageChoices()->removeElement($selection); $this->em->remove($selection); $this->em->flush();
+        $editor->delete($this->feature->getId(), $saved['id'], $owner);
+        self::assertSame([], $editor->get($this->feature->getId(), $owner));
+    }
+
+    public function testProficiencyEditorDeletesOnlyUnusedOwnedRules(): void
+    {
+        $owner = $this->character->getCampaign()->getOwner();
+        $definition = new ProficiencyDefinition('editor-skill', 'Editor skill', \App\Enum\ProficiencyType::Skill);
+        $this->em->persist($definition); $this->em->flush();
+        $editor = $this->service(\App\Service\FeatureProficiencyEditorService::class);
+        $saved = $editor->save($this->feature->getId(), $owner, ['label'=>'Skill', 'choiceCount'=>1, 'optionIds'=>[$definition->getId()]]);
+        $rule = $this->em->find(ProficiencyGrantRule::class, $saved['id']);
+        $selection = new \App\Entity\CharacterProficiencyChoice($this->character, $rule, $definition);
+        $this->em->persist($selection); $this->em->flush();
+        try { $editor->delete($this->feature->getId(), $saved['id'], $owner); self::fail('Used rule deletion accepted'); }
+        catch (\Symfony\Component\HttpKernel\Exception\ConflictHttpException) {}
+        $this->em->remove($selection); $this->em->flush();
+        $editor->delete($this->feature->getId(), $saved['id'], $owner);
+        self::assertSame([], $editor->get($this->feature->getId(), $owner));
+    }
+
     private function custom(object $reference): void
     {
         (new \ReflectionProperty($reference, 'origin'))->setValue($reference, \App\Enum\ReferenceOrigin::Custom);

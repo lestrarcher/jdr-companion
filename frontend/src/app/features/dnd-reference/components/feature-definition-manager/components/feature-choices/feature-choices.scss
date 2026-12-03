@@ -1,0 +1,7 @@
+@use "../../feature-editor-fields";
+
+:host { display: block; min-width: 0; }
+:host([hidden]) { display: none !important; }
+.feature-choice-editor { display:grid; gap:1rem; }
+.feature-choice-editor__option, .feature-choice-editor__add { display:flex; gap:.75rem; align-items:center; justify-content:space-between; }
+.feature-choice-editor__add select { flex:1; min-width:0; }

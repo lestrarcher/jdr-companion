@@ -1,0 +1,108 @@
+.eyebrow,
+.field > span {
+  display: block;
+  margin-bottom: 0.35rem;
+  color: #d6b45e;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+input,
+select,
+textarea {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid rgba(202, 165, 86, 0.28);
+  border-radius: 0;
+  background: rgba(5, 5, 10, 0.8);
+  color: #f4efe7;
+  font: inherit;
+  outline: none;
+
+  &:focus {
+    border-color: #d6b45e;
+    box-shadow: 0 0 0 1px rgba(214, 180, 94, 0.22);
+  }
+}
+
+input,
+select {
+  min-height: 2.85rem;
+  padding: 0 0.8rem;
+}
+
+textarea {
+  min-height: 10rem;
+  padding: 0.8rem;
+  resize: vertical;
+  line-height: 1.5;
+}
+
+.field {
+  display: block;
+  min-width: 0;
+
+  small {
+    display: block;
+    margin-top: 0.35rem;
+    color: #8f888e;
+    line-height: 1.4;
+  }
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.field--wide {
+  grid-column: 1 / -1;
+}
+
+.message {
+  margin: 1rem 0 0;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid;
+}
+
+.message--error {
+  border-color: rgba(198, 76, 76, 0.55);
+  background: rgba(133, 37, 37, 0.12);
+  color: #ef9d9d;
+}
+
+.message--success {
+  border-color: rgba(83, 177, 112, 0.5);
+  background: rgba(39, 118, 65, 0.12);
+  color: #95d9a9;
+}
+
+.primary-button,
+.secondary-button {
+  min-height: 2.65rem;
+  padding: 0 1rem;
+  border: 1px solid rgba(202, 165, 86, 0.45);
+  font-weight: 700;
+  cursor: pointer;
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+}
+
+.primary-button {
+  background: #d6b45e;
+  color: #0b0a0e;
+}
+
+.secondary-button {
+  background: transparent;
+  color: #d6b45e;
+}
+
+
+@media (max-width: 900px) { .form-grid { grid-template-columns: 1fr; } .field--wide { grid-column: auto; } }

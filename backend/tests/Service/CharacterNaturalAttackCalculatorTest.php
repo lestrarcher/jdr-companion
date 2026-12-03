@@ -119,6 +119,38 @@ final class CharacterNaturalAttackCalculatorTest extends TestCase
         self::assertCount(2, $this->rows($c));
     }
 
+    public function testJsonObjectsAndNestedAdditionalDamageAreNormalized(): void
+    {
+        $json = '[{"key":"bite","type":"natural-attack","name":"Morsure","dice":"1d6","damageType":"piercing","additionalDamage":[{"dice":"2d6","damageType":"necrotic"},{"dice":"1d4","damageType":"fire"}]}]';
+        $effects = json_decode($json, false, 512, JSON_THROW_ON_ERROR);
+        self::assertInstanceOf(\stdClass::class, $effects[0]);
+        foreach ($effects[0]->additionalDamage as $extra) self::assertInstanceOf(\stdClass::class, $extra);
+
+        $expected = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame($expected, FeatureAttackEffectSchema::validate($effects));
+        $feature = (new CharacterFeatureDefinition('json-bite', 'Morsure'))->configureAttackEffects($effects);
+        self::assertSame($expected, $feature->getAttackEffects());
+
+        $character = $this->character();
+        $rows = $this->rows($character, [CharacterFeatureRule::forCharacter($feature, $character)]);
+        self::assertSame('1d6+2 perforant + 2d6 nécrotique + 1d4 feu', $rows['feature:json-bite:bite']['damage']);
+    }
+
+    public function testRankedNaturalAttackReplacesAndFallsBack(): void
+    {
+        $c = $this->character();
+        $base = ['key' => 'bite', 'type' => 'natural-attack', 'name' => 'Morsure', 'dice' => '1d6', 'damageType' => 'piercing', 'profileKey' => 'vampire-bite', 'rank' => 1];
+        $first = CharacterFeatureRule::forCharacter((new CharacterFeatureDefinition('bite-first', 'First'))->configureAttackEffects([$base]), $c);
+        $second = CharacterFeatureRule::forCharacter((new CharacterFeatureDefinition('bite-second', 'Second'))->configureAttackEffects([array_replace($base, ['rank' => 2, 'additionalDamage' => [['dice' => '2d6', 'damageType' => 'necrotic']]])]), $c);
+        foreach ([[$first, $second], [$second, $first]] as $features) {
+            $rows = $this->rows($c, $features);
+            self::assertCount(3, $rows);
+            self::assertSame('1d6+2 perforant + 2d6 nécrotique', $rows['natural:vampire-bite']['damage']);
+        }
+        self::assertSame('1d6+2 perforant', $this->rows($c, [$first])['natural:vampire-bite']['damage']);
+        self::assertCount(2, $this->rows($c));
+    }
+
     public static function invalidEffects(): array
     {
         $valid = ['key' => 'claws', 'type' => 'natural-attack', 'name' => 'Claws', 'dice' => '1d4', 'damageType' => 'slashing'];
