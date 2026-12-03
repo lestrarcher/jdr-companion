@@ -311,6 +311,9 @@ export class FeatureDefinitionManager {
   protected configureCasting = false;
   protected freeCasting = false;
   protected freeUses = 1;
+  protected freeMaximumType: 'fixed' | 'proficiency-bonus' | 'ability-modifier' = 'fixed';
+  protected freeScalingAbility = 'wisdom';
+  protected freeMinimumMaximum = 0;
   protected freeRecharge: 'short-rest' | 'long-rest' = 'long-rest';
   protected freeLevel: number | null = null;
   protected standardCasting = true;
@@ -326,7 +329,7 @@ export class FeatureDefinitionManager {
     this.grantMode = 'fixed'; this.grantSpellId = null; this.grantUnlockLevel = 1;
     this.grantSpellLevel = 0; this.grantClassId = null; this.grantSchool = '';
     this.editingGrantId = null; this.configureCasting = true;
-    this.freeCasting = false; this.freeUses = 1; this.freeRecharge = 'long-rest';
+    this.freeCasting = false; this.freeUses = 1; this.freeMaximumType = 'fixed'; this.freeScalingAbility = 'wisdom'; this.freeMinimumMaximum = 0; this.freeRecharge = 'long-rest';
     this.progressionCasting = false; this.progressionCostMode = 'variable'; this.progressionCost = 1;
     this.progressionLevel = null; this.progressionOverdraft = false; this.progressionInputLabel = 'Résultat des dés de dégâts';
     this.freeLevel = null; this.standardCasting = true; this.grantCastingAbility = '';
@@ -349,6 +352,9 @@ export class FeatureDefinitionManager {
     this.progressionInputLabel = progression?.inputLabel ?? 'Résultat des dés de dégâts';
     this.configureCasting = Array.isArray(grant.castingRules?.methods) && grant.castingRules.methods.length > 0;
     this.freeCasting = !!free; this.freeUses = grant.freeUses ?? 1;
+    this.freeMaximumType = grant.freeMaximumType ?? 'fixed';
+    this.freeScalingAbility = grant.freeScalingAbility ?? 'wisdom';
+    this.freeMinimumMaximum = grant.freeMinimumMaximum ?? 0;
     this.freeRecharge = grant.rechargeType === 'short-rest' ? 'short-rest' : 'long-rest';
     this.freeLevel = free?.kind === 'resource' ? free.castingLevel : null;
     this.standardCasting = grant.castingRules?.methods.some(method => method.kind === 'standard-slot') ?? true;
@@ -396,7 +402,9 @@ export class FeatureDefinitionManager {
     }
     this.spellGrantLoading.set(true); this.spellGrantError.set(null);
     const casting = this.configureCasting ? {
-      freeUses: this.freeCasting ? Number(this.freeUses) : 0, rechargeType: this.freeRecharge,
+      freeUses: this.freeCasting && this.freeMaximumType === 'fixed' ? Number(this.freeUses) : 0, rechargeType: this.freeRecharge,
+      ...(this.freeCasting && this.freeMaximumType !== 'fixed' ? { freeMaximumType: this.freeMaximumType,
+        ...(this.freeMaximumType === 'ability-modifier' ? { freeScalingAbility: this.freeScalingAbility, freeMinimumMaximum: Number(this.freeMinimumMaximum) } : {}) } : {}),
       castingLevel: this.freeLevel === null ? (this.grantMode === 'fixed' ? this.grantSpells().find(spell => spell.id === this.grantSpellId)?.level ?? 0 : this.grantSpellLevel) : Number(this.freeLevel),
       standardSlot: this.standardCasting,
       ...(this.progressionCasting ? { progression: {

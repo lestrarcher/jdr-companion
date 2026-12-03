@@ -202,6 +202,9 @@ export class SpellCastDialog implements AfterViewInit, OnDestroy {
         : this.selectedMetamagic() ? { metamagic: this.selectedMetamagic()!.key } : {}),
     });
   }
+  componentsLabel(details: NonNullable<PlayerSpell['details']>): string {
+    return [details.verbal ? 'V' : '', details.somatic ? 'S' : '', details.material ? 'M' : ''].filter(Boolean).join(', ') || '—';
+  }
   levelLabel(level: number | null): string { return ['0', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX'][level ?? -1] ?? '?'; }
   remaining(option: CastOption): number | null {
     if (!option.method.poolSlug) return null;

@@ -1,0 +1,14 @@
+<dialog #dialog aria-labelledby="resource-slot-title" (cancel)="$event.preventDefault(); closed.emit()">
+  <header><div><h2 id="resource-slot-title">{{ resource().name }}</h2></div><button type="button" class="close" aria-label="Fermer" (click)="closed.emit()">×</button></header>
+  @if (resource().description) { <p class="spell-description">{{ resource().description }}</p> }
+  <fieldset [disabled]="blocked()">
+    <legend>Emplacements de sorts disponibles</legend>
+    <div class="levels">
+      @for (slot of slots(); track slot.id) {
+        <button type="button" class="cast-option level-option" [class.selected]="chosen()?.id === slot.id" [attr.aria-pressed]="chosen()?.id === slot.id" [disabled]="(slot.current ?? 0) <= 0" (click)="selected.set(slot.id)"><strong>{{ levelLabel(slot.level) }}</strong><small>{{ slot.current ?? '?' }} rest.</small></button>
+      }
+    </div>
+  </fieldset>
+  @if (chosen(); as slot) { <p class="cast-cost">Consommer 1 emplacement de niveau {{ slot.level }}.</p> } @else { <p>Aucun emplacement disponible.</p> }
+  <footer><button type="button" (click)="closed.emit()">Annuler</button><button type="button" [disabled]="blocked() || !chosen()" (click)="confirm()">Dépenser l’emplacement</button></footer>
+</dialog>

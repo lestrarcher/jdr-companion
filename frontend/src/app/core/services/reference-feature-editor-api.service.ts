@@ -63,6 +63,9 @@ export interface FeatureSpellGrant {
   managedResourceId?: number | null;
   resourceDefinitionId?: number | null;
   freeUses?: number;
+  freeMaximumType?: 'fixed' | 'proficiency-bonus' | 'ability-modifier';
+  freeScalingAbility?: string | null;
+  freeMinimumMaximum?: number;
   rechargeType?: string;
   castingRules?: { version: number; methods: ({ kind: 'resource'; cost: number; castingLevel: number } | { kind: 'standard-slot' } | ProgressionCastingMethod)[] } | null;
   id: number;
@@ -78,6 +81,9 @@ export interface FeatureSpellGrant {
 }
 export interface GrantCastingConfiguration {
   freeUses: number;
+  freeMaximumType?: 'fixed' | 'proficiency-bonus' | 'ability-modifier';
+  freeScalingAbility?: string | null;
+  freeMinimumMaximum?: number;
   rechargeType: 'short-rest' | 'long-rest';
   castingLevel: number;
   standardSlot: boolean;

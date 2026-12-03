@@ -1,3 +1,4 @@
+import { ResourceCounterDialog } from '../resource-counter-dialog/resource-counter-dialog';
 import {
   Component,
   effect,
@@ -20,12 +21,29 @@ import { CharacterStateService } from '@core/services/character-state.service';
 
 @Component({
   selector: 'app-character-resources',
-  imports: [FormsModule, NgTemplateOutlet],
+  imports: [FormsModule, NgTemplateOutlet, ResourceCounterDialog],
   templateUrl: './character-resources.html',
   styleUrl: './character-resources.scss',
 })
 export class CharacterResources implements OnInit {
   readonly accessToken = input('');
+  protected readonly displayMode = signal<'counter' | 'card'>(this.readDisplayMode());
+  private readDisplayMode(): 'counter' | 'card' {
+    try { return localStorage.getItem('jdr.resource-display') === 'card' ? 'card' : 'counter'; }
+    catch { return 'counter'; }
+  }
+  protected setDisplayMode(mode: 'counter' | 'card'): void {
+    this.displayMode.set(mode);
+    try { localStorage.setItem('jdr.resource-display', mode); } catch { /* preference remains in memory */ }
+  }
+  protected readonly selectedResourceId = signal<string | null>(null);
+  protected readonly selectedResource = computed(() => this.standardResources().find(r => r.id === this.selectedResourceId()) ?? null);
+  protected openResourceCard(resource: CharacterResource): void {
+    if (resource.consumptionType === 'spell-slot' && !this.readonly()) { this.slotRequested.emit(resource); return; }
+    if (this.isWildResource(resource) && !this.readonly()) { this.openQuick(); return; }
+    this.selectedResourceId.set(resource.id);
+  }
+
   readonly druidLevel = input(0);
   readonly moonCircle = input(false);
   readonly wildShapeRestRefresh = input(0);
@@ -70,6 +88,8 @@ export class CharacterResources implements OnInit {
       });
   }
   readonly readonly = input(false);
+  readonly slotAvailable = input(false);
+  readonly slotRequested = output<CharacterResource>();
   readonly tinkeringNotes = input<TemplateRef<unknown> | null>(null);
   readonly hasSupplement = input(false);
   private readonly characterStateService =

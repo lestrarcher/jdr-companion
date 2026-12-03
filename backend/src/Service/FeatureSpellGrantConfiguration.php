@@ -3,6 +3,7 @@ declare(strict_types=1);
 namespace App\Service;
 
 use App\Entity\{CharacterSessionState, TrackableResourceDefinition};
+use App\Enum\Ability;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
@@ -21,17 +22,28 @@ final readonly class FeatureSpellGrantConfiguration
 
     public function configure(array $feature, array $grant, mixed $casting, int $baseLevel): array
     {
-        if (!is_array($casting) || array_is_list($casting) || array_diff(array_keys($casting), ['freeUses','rechargeType','castingLevel','standardSlot','progression'])
+        if (!is_array($casting) || array_is_list($casting) || array_diff(array_keys($casting), ['freeUses','rechargeType','castingLevel','standardSlot','progression','freeMaximumType','freeScalingAbility','freeMinimumMaximum'])
             || !is_int($casting['freeUses'] ?? null) || $casting['freeUses'] < 0 || $casting['freeUses'] > 1000
             || !is_bool($casting['standardSlot'] ?? null)) throw new BadRequestHttpException('Méthodes de lancement invalides.');
         $uses = $casting['freeUses']; $managedId = $grant['managed_resource_id'] ?? null;
+        $maximumType = $casting['freeMaximumType'] ?? 'fixed';
+        $ability = $casting['freeScalingAbility'] ?? null;
+        $minimum = $casting['freeMinimumMaximum'] ?? 0;
+        if (!in_array($maximumType, ['fixed','proficiency-bonus','ability-modifier'], true)
+            || !is_int($minimum) || $minimum < 0 || $minimum > 1000
+            || ($maximumType === 'ability-modifier' ? (!is_string($ability) || Ability::tryFrom($ability) === null) : $ability !== null)) {
+            throw new BadRequestHttpException('Calcul des utilisations gratuites invalide.');
+        }
+        $freeEnabled = $uses > 0 || $maximumType !== 'fixed';
+        $mechanics = ['maximum_type'=>$maximumType, 'base_maximum'=>$maximumType === 'fixed' ? $uses : 0,
+            'multiplier'=>1, 'minimum_maximum'=>$maximumType === 'ability-modifier' ? $minimum : 0, 'scaling_ability'=>$ability];
         $resourceId = null; $methods = [];
         $existingRules = $grant['casting_rules'] === null ? [] : json_decode($grant['casting_rules'], true, 512, JSON_THROW_ON_ERROR);
         $cost = 1;
-        if ($uses === 0 && $managedId === null && $grant['resource_definition_id'] !== null) {
+        if (!$freeEnabled && $managedId === null && $grant['resource_definition_id'] !== null) {
             throw new BadRequestHttpException('Ressource externe : conserver sa méthode gratuite ou désactiver l’octroi.');
         }
-        if ($uses > 0) {
+        if ($freeEnabled) {
             $recharge = $casting['rechargeType'] ?? null; $level = $casting['castingLevel'] ?? null;
             if (!in_array($recharge, ['short-rest','long-rest'], true) || !is_int($level)
                 || $level < $baseLevel || $level > 9 || ($baseLevel === 0 && $level !== 0)) throw new BadRequestHttpException('Utilisations gratuites invalides.');
@@ -40,7 +52,7 @@ final readonly class FeatureSpellGrantConfiguration
                 $resourceId = (int)$grant['resource_definition_id'];
                 foreach ($existingRules['methods'] ?? [] as $method) if ($method['kind'] === 'resource') $cost = $method['cost'];
                 $resource = $this->db->fetchAssociative('SELECT * FROM trackable_resource_definition WHERE id=?', [$resourceId]);
-                if (!$resource || $resource['maximum_type'] !== 'fixed' || (int)$resource['base_maximum'] !== $uses || $resource['recharge_type'] !== $recharge) {
+                if (!$resource || ($maximumType !== $resource['maximum_type'] || (int)$resource['base_maximum'] !== $mechanics['base_maximum'] || (int)$resource['multiplier'] !== 1 || (int)$resource['minimum_maximum'] !== $mechanics['minimum_maximum'] || $resource['scaling_ability'] !== $ability) || $resource['recharge_type'] !== $recharge) {
                     throw new BadRequestHttpException('Cette ressource existante est gérée séparément : ses utilisations et sa récupération doivent être conservées.');
                 }
             } else {
@@ -50,11 +62,11 @@ final readonly class FeatureSpellGrantConfiguration
                         : $this->db->fetchOne('SELECT name FROM spell_definition WHERE id=?', [$grant['spell_id']]);
                     $this->db->insert('trackable_resource_definition', ['slug'=>'spell-grant-'.$grant['id'], 'name'=>mb_substr('Lancement gratuit — '.$name,0,150),
                         'origin'=>$feature['origin'], 'owner_id'=>$feature['owner_id'], 'custom'=>$feature['origin']==='CUSTOM' ? 1 : 0,
-                        'maximum_type'=>'fixed', 'base_maximum'=>$uses, 'multiplier'=>1, 'minimum_maximum'=>0,
+                        ...$mechanics,
                         'recharge_type'=>$recharge, 'hidden_from_tracker'=>1, 'created_at'=>date('Y-m-d H:i:s'), 'updated_at'=>date('Y-m-d H:i:s')]);
                     $managedId = (int)$this->db->lastInsertId();
                 } else {
-                    $this->db->update('trackable_resource_definition', ['base_maximum'=>$uses, 'recharge_type'=>$recharge, 'updated_at'=>date('Y-m-d H:i:s')], ['id'=>$managedId]);
+                    $this->db->update('trackable_resource_definition', [...$mechanics, 'recharge_type'=>$recharge, 'updated_at'=>date('Y-m-d H:i:s')], ['id'=>$managedId]);
                     $definition = $this->em->find(TrackableResourceDefinition::class, (int)$managedId);
                     if ($definition) $this->em->refresh($definition);
                 }

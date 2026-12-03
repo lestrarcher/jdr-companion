@@ -1,3 +1,5 @@
+@use "../ability-dialog";
+
 :host {
   display: grid;
   gap: 1rem;
@@ -258,3 +260,22 @@ textarea {
 .quick-wild-dialog footer {display:flex;justify-content:flex-end;gap:.7rem;}
 .quick-wild-dialog button {padding:.6rem .8rem;background:#c9a85f;color:#17121b;border:1px solid #c9a85f;cursor:pointer;}
 .quick-wild-dialog button:disabled {opacity:.4;cursor:not-allowed;}
+
+.slot-cell { box-sizing:border-box; display:inline-block; width:1rem; height:1rem; border:1px solid rgba(193,167,113,.5); background:#17171e; }
+.slot-cell.full { border-color:#d2b978; background:radial-gradient(circle,#faf2d7,#b49a60); box-shadow:0 0 5px rgba(228,199,126,.24); }
+
+.resource-heading-row { display:flex; align-items:center; justify-content:space-between; gap:.65rem; flex-wrap:wrap; }
+.display-switch { display:flex; border:1px solid #716b8066; border-radius:.4rem; overflow:hidden; }
+.display-switch button { background:transparent; color:inherit; border:0; padding:.35rem .55rem; font-size:.75rem; cursor:pointer; }
+.display-switch button[aria-pressed=true] { background:#3d3540; color:#dfbf80; }
+.resources-list.card-mode { display:flex; flex-wrap:wrap; align-items:stretch; }
+.card-mode > :not(.resource-tile) { flex:1 0 100%; min-width:0; }
+.resource-tile { box-sizing:border-box; width:5rem; min-height:6.4rem; display:flex; flex-direction:column; align-items:center; gap:.35rem; padding:.45rem .3rem; border:1px solid #716b8066; border-radius:.65rem; background:#232837; color:inherit; font:inherit; cursor:pointer; }
+.resource-tile:hover { background:#32384a; }
+.resource-tile:focus-visible { outline:2px solid #e5c78e; outline-offset:3px; }
+.resource-tile.depleted { filter:grayscale(1); opacity:.65; }
+.tile-icon { display:grid; place-items:center; width:2.8rem; height:2.8rem; font-size:2rem; color:#dfbf80; background:radial-gradient(circle,#c9a85f33,transparent 70%); }
+.tile-name { font-size:.68rem; line-height:1.25; overflow-wrap:anywhere; text-align:center; max-width:100%; }
+.tile-count { margin-top:auto; font-size:.7rem; color:#dfbf80; text-align:center; }
+.resource-detail-overlay { background: #04050ad1; backdrop-filter: blur(4px); }
+.resource-detail { width: min(36rem, 100%); }

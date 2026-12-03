@@ -76,7 +76,7 @@
                 <app-character-progressions [detailed]="true" [notesBaseUrl]="'/api/public/characters/' + accessToken + '/progressions'" [readonly]="!canEdit()"
                   [features]="features()" [spells]="playerSpells()"
                   [castingBlocked]="!!activeBeast() || saveStatus() === 'saving' || saveStatus() === 'error' || !!pendingRestRequest() || preparationPending()"
-                  (spellRequested)="openQuickSpell($event)" (slotRequested)="useResourceSlot($event)"
+                  (spellRequested)="openQuickSpell($event)" (slotRequested)="openResourceSlot($event)"
                   [progressions]="currentCharacter.progressions ?? []" [resources]="currentCharacter.resources"
                   (progressionChanged)="handleProgressionChange($event)"
                   (resourceChanged)="handleProgressionResourceChange($event)" />
@@ -89,7 +89,7 @@
                   [spells]="playerSpells()" [wildShapeActive]="!!activeBeast()" [moonDruid]="isMoonDruid()" [warCaster]="hasWarCaster()"
                   [lunarHealing]="!!activeBeast() && isMoonDruid()" [lunarDisabled]="!canEdit() || saveStatus() === 'saving' || saveStatus() === 'error' || !!pendingRestRequest() || preparationPending()" (lunarSelected)="openLunarQuick()"
                   [castingDisabled]="!canEdit() || !!activeBeast() || saveStatus() === 'saving' || saveStatus() === 'error' || !!pendingRestRequest() || preparationPending()"
-                  (spellSelected)="openQuickSpell($event)" />
+                  (resourceChanged)="handleProgressionResourceChange($event)" (slotRequested)="openResourceSlot($event)" (spellSelected)="openQuickSpell($event)" />
               }
               @case ('wild-shapes') {
                 @if (druidLevel() > 0) { <app-druid-wild-shapes [token]="accessToken" [druidLevel]="druidLevel()" [moonCircle]="isMoonDruid()" (transformed)="refreshWildShapeSession()" /> }
@@ -187,7 +187,7 @@
                         [disabled]="!canEdit() || (!!activeBeast() && !isMoonDruid()) || saveStatus() === 'saving' || saveStatus() === 'error' || !!pendingRestRequest() || preparationPending()"
                         (selected)="openQuickSpell($event)" />
                     </section>
-                    <app-character-resources [accessToken]="accessToken" [druidLevel]="druidLevel()" [moonCircle]="isMoonDruid()" [wildShapeRestRefresh]="wildShapeRestRefresh()" (wildShapeChanged)="refreshWildShapeSession()" [readonly]="!canEdit()" [resources]="trackerResources()" [hasSupplement]="hasTinkering()" [tinkeringNotes]="tinkeringEditor">
+                    <app-character-resources [slotAvailable]="spellSlotGroups().some(hasAvailableStandardSlot)" (slotRequested)="openResourceSlot($event)" [accessToken]="accessToken" [druidLevel]="druidLevel()" [moonCircle]="isMoonDruid()" [wildShapeRestRefresh]="wildShapeRestRefresh()" (wildShapeChanged)="refreshWildShapeSession()" [readonly]="!canEdit()" [resources]="trackerResources()" [hasSupplement]="hasTinkering()" [tinkeringNotes]="tinkeringEditor">
                       @if (hasTinkering() && !tinkeringResources().length) {
                         <app-magical-tinkering-notes [notes]="tinkeringNotes()" [token]="accessToken" [revision]="serverRevision"
                           [editable]="sessionStatus() === 'live'" [busy]="saveStatus() === 'saving'" (refreshed)="refreshTinkering()" />
@@ -354,5 +354,8 @@
       (closed)="closeAction()"
       (confirmed)="useArcaneRecovery($event)"
     />
+  }
+  @if (selectedSlotResource(); as resource) {
+    <app-resource-slot-dialog [resource]="resource" [resources]="character()?.resources ?? []" [blocked]="resourceSlotBlocked()" (closed)="selectedSlotResource.set(null)" (confirmed)="confirmResourceSlot($event)" />
   }
 </main>

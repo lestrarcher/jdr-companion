@@ -12,7 +12,8 @@ import { CharacterMagicItems } from './components/character-magic-items/characte
 
 import { EMPTY, Subject, catchError, concatMap, map, takeUntil, exhaustMap, finalize, of, switchMap, tap, timer } from 'rxjs';
 
-import { Character } from '@core/models/character.model';
+import { Character, CharacterResource } from '@core/models/character.model';
+import { ResourceSlotDialog } from './components/resource-slot-dialog/resource-slot-dialog';
 import { CharacterClassSummary, CharacterArmorClass, CharacterAbilityScore, CharacterTraining, CharacterActionSummary, CharacterFeatSummary, CharacterFeatureSummary } from '@core/services/character-api.service';
 
 import { CharacterActionsState, CharacterSessionStatePayload, characterProfileToCharacter, toCharacterSessionStatePayload } from '@core/mappers/character-api.mapper';
@@ -62,6 +63,7 @@ type SaveStatus =
     MagicalTinkeringNotes,
     CharacterProgressions,
     CharacterResources,
+    ResourceSlotDialog,
     CharacterStoredValues,
     CharacterVitals,
     CharacterInspiration,
@@ -296,6 +298,8 @@ export class PlayerPortal {
       formula: null, reasons: [], contributions: [{ kind: 'base' as const, source: beast.beastName,
         label: 'Armure naturelle', value: beast.armorClass }] };
   });
+
+  protected readonly hasAvailableStandardSlot = (slot: {pact: boolean; level: number | null; current: number | null}): boolean => !slot.pact && slot.level !== null && (slot.current ?? 0) > 0;
 
   protected readonly trackerResources = computed(() => {
     const represented = new Set(this.spellSlotGroups().map(group => group.id));
@@ -547,6 +551,17 @@ export class PlayerPortal {
         event.progressionId,
         event.change,
       );
+  }
+
+  protected readonly selectedSlotResource = signal<CharacterResource | null>(null);
+  protected readonly resourceSlotBlocked = computed(() => !this.canEdit() || this.saveStatus() === 'saving' || this.saveStatus() === 'error' || !!this.pendingRestRequest() || this.preparationPending() || !!this.activeBeast());
+  protected openResourceSlot(resource: CharacterResource): void {
+    if (resource.consumptionType === 'spell-slot') this.selectedSlotResource.set(resource);
+  }
+  protected confirmResourceSlot(payload: {resourceId: string; slotId: string}): void {
+    if (this.resourceSlotBlocked()) return;
+    this.selectedSlotResource.set(null);
+    this.useResourceSlot(payload);
   }
 
   protected useResourceSlot(payload: {resourceId: string; slotId: string}): void {

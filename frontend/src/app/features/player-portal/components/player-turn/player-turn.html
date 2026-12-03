@@ -31,7 +31,7 @@
             }
             @for (feature of featuresBySection()[section.id] ?? []; track feature.id) {
               <button type="button" class="turn-card" (click)="openFeature(feature, section.id, detail)">
-                @if (resourceFor(feature); as resource) { <small class="turn-counter">{{ resource.consumptionType === 'unlimited' ? '∞' : resource.consumptionType === 'spell-slot' ? 'Emplacement de sort' : resource.currentValue + ' / ' + resource.maximumValue }}</small> }
+                @if (resourceFor(feature); as resource) { <small class="turn-counter">@if (resource.consumptionType === 'spell-slot') { <span class="turn-slot-cell" [class.full]="slotAvailable()" role="img" aria-label="Emplacement de sort" title="Emplacement de sort"></span> } @else { {{ resource.consumptionType === 'unlimited' ? '∞' : resource.currentValue + ' / ' + resource.maximumValue }} }</small> }
                 <i class="bi bi-stars" aria-hidden="true"></i><span>{{ feature.name }}</span>
               </button>
             }
@@ -101,3 +101,7 @@
     }
   </div>
 </dialog>
+
+@if (selectedResource(); as resource) {
+  <app-resource-counter-dialog [resource]="resource" [readonly]="readonly()" (closed)="selectedResourceFeatureId.set(null)" (changed)="resourceChanged.emit({resourceId: resource.id, change: $event})" />
+}

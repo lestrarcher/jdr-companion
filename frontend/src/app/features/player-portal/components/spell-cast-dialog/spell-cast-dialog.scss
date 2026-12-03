@@ -7,7 +7,7 @@ dialog {
 }
 dialog::backdrop { background: #04050ad1; backdrop-filter: blur(4px); }
 header { display: flex; gap: .75rem; justify-content: space-between; align-items: start; }
-h2 { margin: .3rem 0; font-family: Georgia, serif; font-size: 1.5rem; }
+h2 { margin: .3rem 0; font-family: Georgia, serif; font-size: 1.5rem; color: #dfbf80; }
 h3 { font-size: .9rem; margin: .4rem 0; }
 p { margin: .5rem 0; font-size: .85rem; line-height: 1.5; }
 small { color: #cdb482; font-size: .75rem; }
@@ -15,7 +15,7 @@ button, select { font: inherit; color: inherit; }
 button { min-height: 44px; padding: .5rem .75rem; border: 1px solid #a78b5980; border-radius: .5rem; background: #232837; cursor: pointer; }
 button:disabled { opacity: .55; cursor: default; }
 button:focus-visible, select:focus-visible { outline: 2px solid #e5c78e; outline-offset: 3px; }
-.close { min-width: 44px; font-size: 1.3rem; }
+.close { flex: 0 0 2.25rem; width: 2.25rem; height: 2.25rem; min-height: 0; padding: 0; display: grid; place-items: center; font-size: 1rem; }
 fieldset { min-width: 0; margin: .75rem 0; padding: 0; border: 0; }
 legend { font-size: .75rem; margin-bottom: .4rem; color: #cdb482; }
 .spell-meta { display: flex; flex-wrap: wrap; gap: .25rem .75rem; color: #cdb482; }
@@ -49,3 +49,30 @@ footer { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: flex-end; 
 .casting-stats > div { display: flex; align-items: baseline; gap: .45rem; padding: .4rem .65rem; border: 1px solid #a78b594d; border-radius: .45rem; background: #23283780; }
 .casting-stats dt { color: #cdb482; font-size: .75rem; }
 .casting-stats dd { margin: 0; font-weight: 700; font-size: .9rem; }
+
+header > div { min-width: 0; }
+.spell-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .85rem; margin: 1rem 0; padding: .85rem 0; border-block: 1px solid #c9a85f38; text-align: center; }
+.spell-facts dt { color: #cdb482; font-size: .75rem; }
+.spell-facts dd { margin: .25rem 0 0; font-size: .9rem; }
+.spell-description, .material-detail { color: #b9b5c1; white-space: pre-wrap; line-height: 1.5; }
+.spell-description { padding-bottom: 1rem; border-bottom: 1px solid #c9a85f38; }
+
+.spell-facts > div {
+  min-width: 0;
+  padding: .5rem .65rem;
+  border: 1px solid #c9a85f38;
+  border-radius: .35rem;
+  background: #23283740;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  overflow-wrap: anywhere;
+}
+.spell-facts > .spell-combat-fact:last-child:nth-child(odd) { grid-column: 1 / -1; }
+
+.progression-payment { display: grid; gap: .65rem; padding: .75rem; border: 1px solid #a78b5940; border-radius: .4rem; }
+.progression-payment-heading, .progression-payment-summary { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
+.progression-payment-heading { color: #dfbf80; flex-wrap: wrap; }
+.progression-payment-summary { font-size: .85rem; }
+.progression-payment .roll-input { justify-content: space-between; }
+.progression-payment .roll-input input { flex-shrink: 0; max-width: 35%; }

@@ -365,7 +365,25 @@
                 @if (configureCasting) {
                   <label><input type="checkbox" name="freeCasting" [(ngModel)]="freeCasting" />Lancement sans emplacement</label>
                   @if (freeCasting) {
-                    <label>Utilisations gratuites<input type="number" name="freeUses" min="1" max="1000" step="1" [(ngModel)]="freeUses" /></label>
+                    <label>Calcul des utilisations gratuites
+                      <select name="freeMaximumType" [(ngModel)]="freeMaximumType">
+                        <option value="fixed">Valeur fixe</option>
+                        <option value="proficiency-bonus">Bonus de maîtrise</option>
+                        <option value="ability-modifier">Modificateur de caractéristique</option>
+                      </select>
+                    </label>
+                    @if (freeMaximumType === 'fixed') {
+                      <label>Utilisations gratuites<input type="number" name="freeUses" min="1" max="1000" step="1" [(ngModel)]="freeUses" /></label>
+                    } @else if (freeMaximumType === 'ability-modifier') {
+                      <label>Caractéristique de calcul
+                        <select name="freeScalingAbility" [(ngModel)]="freeScalingAbility">
+                          <option value="strength">Force</option><option value="dexterity">Dextérité</option>
+                          <option value="constitution">Constitution</option><option value="intelligence">Intelligence</option>
+                          <option value="wisdom">Sagesse</option><option value="charisma">Charisme</option>
+                        </select>
+                      </label>
+                      <label>Minimum d’utilisations<input type="number" name="freeMinimumMaximum" min="0" max="1000" step="1" [(ngModel)]="freeMinimumMaximum" /></label>
+                    }
                     <label>Récupération<select name="freeRecharge" [(ngModel)]="freeRecharge"><option value="long-rest">Repos long</option><option value="short-rest">Repos court ou long</option></select></label>
                     <label>Niveau gratuit (vide : niveau de base du sort)<input type="number" name="freeLevel" min="0" max="9" step="1" [(ngModel)]="freeLevel" /></label>
                   }

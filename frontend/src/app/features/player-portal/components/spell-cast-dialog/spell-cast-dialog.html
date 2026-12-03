@@ -1,13 +1,13 @@
 <dialog #dialog aria-labelledby="spell-cast-title" (cancel)="cancel($event)" [attr.aria-busy]="saving()">
   @if (lunarHealing()) {
   <header>
-    <div><small>Capacité · Cercle de la Lune</small><h2 id="spell-cast-title">☾ Guérison lunaire</h2>
+    <div><h2 id="spell-cast-title">☾ Guérison lunaire</h2>
       <p class="spell-meta">Action bonus · Forme sauvage de combat</p>    </div>
     <button type="button" class="close" aria-label="Fermer le lancement" [disabled]="saving() || lunarBusy()" (click)="close()">×</button>
   </header>
   <p class="source-caption">Dépensez un emplacement de sort, lancez 1d8 par niveau d’emplacement, puis appliquez le total aux PV de votre forme animale dans État → Soins.</p>
   <fieldset [disabled]="lunarBusy() || blocked() || !!lunarSuccess()">
-    <legend>Emplacement · niveau</legend>
+    <legend>Emplacements de sorts disponibles</legend>
     <div class="levels">
       @for (slot of lunarSlots(); track slot.level) {
         <button type="button" class="cast-option level-option" [class.selected]="lunarChosen() === slot.level"
@@ -31,20 +31,32 @@
   </footer>
   } @else {
   <header>
-    <div><small>{{ divineSmite() ? 'Capacité de paladin' : 'Incantation' }} · {{ spell().level === 0 ? 'Tour de magie' : 'Niveau ' + (spell().level ?? '?') }}</small>
-      <h2 id="spell-cast-title">{{ spell().name }}</h2>
-      <p class="spell-meta">@if (spell().school) { <span>{{ school() }}</span> }
-        @if (spell().details?.castingTime) { <span>{{ spell().details!.castingTime }}</span> }</p>
+    <div><h2 id="spell-cast-title">{{ spell().name }}</h2>
+      <p class="spell-meta">@if (!divineSmite()) { @if (spell().school) { {{ school() }} · } {{ spell().level === 0 ? 'Sort mineur' : 'Niveau ' + (spell().level ?? '?') }} · } {{ (activeSource() ?? spell()).source }}</p>
     </div>
     <button type="button" class="close" aria-label="Fermer le lancement" [disabled]="saving()" (click)="close()">×</button>
   </header>
-  @if (!divineSmite()) {
-  @if (castingStats(); as stats) {
-    <dl class="casting-stats" aria-label="Statistiques d'incantation">
-      <div><dt>DD de sauvegarde</dt><dd>{{ stats.spellSaveDc ?? '—' }}</dd></div>
-      <div><dt>Attaque magique</dt><dd>{{ signedSpellAttackBonus(stats.spellAttackBonus) }}</dd></div>
+  @if ((activeSource() ?? spell()).details; as details) {
+    <dl class="spell-facts">
+      <div><dt>Incantation</dt><dd>{{ details.castingTime || '—' }}</dd></div>
+      <div><dt>Portée</dt><dd>{{ details.range || '—' }}</dd></div>
+      @if (!divineSmite()) {
+        <div><dt>Composantes</dt><dd>{{ componentsLabel(details) }}</dd></div>
+      }
+      <div><dt>Durée</dt><dd>{{ details.concentration && !details.duration?.toLowerCase()?.includes('concentration') ? 'Concentration · ' : '' }}{{ details.duration || '—' }}</dd></div>
+      @if (!divineSmite()) {
+        @if (castingStats(); as stats) {
+          @if (stats.spellAttackBonus != null) {
+            <div class="spell-combat-fact"><dt>Bonus d’attaque</dt><dd>{{ signedSpellAttackBonus(stats.spellAttackBonus) }}</dd></div>
+          }
+          @if (stats.spellSaveDc != null) {
+            <div class="spell-combat-fact"><dt>DD de sauvegarde</dt><dd>{{ stats.spellSaveDc }}</dd></div>
+          }
+        }
+      }
     </dl>
-  }
+    @if (details.material && details.materialDescription) { <p class="material-detail">{{ details.materialDescription }}</p> }
+    @if (details.description) { <p class="spell-description">{{ details.description }}</p> }
   }
   @if (pending(); as cast) {
     <p class="pending">{{ cast.name }} · {{ cast.source }} · {{ methodLabel(cast.command.method) }} · niveau {{ cast.command.castingLevel }}</p>
@@ -64,10 +76,10 @@
           }
         </select>
       </label>
-    } @else if (activeSource(); as source) { <p class="source-caption">{{ source.source }}</p> }
+    }
     @if (standardOptions().length) {
       <fieldset [disabled]="locked()">
-        <legend>Emplacement · niveau</legend>
+        <legend>Emplacements de sorts disponibles</legend>
         <div class="levels">
           @for (option of standardOptions(); track option.key) {
             <button type="button" class="cast-option level-option" [class.selected]="selected()?.key === option.key"
@@ -80,7 +92,7 @@
         </div>
       </fieldset>
     }
-    @if (otherOptions().length) {
+    @if (otherOptions().length && !(visibleOptions().length === 1 && progressionMethod())) {
       <fieldset [disabled]="locked()">
         <legend>Autres moyens</legend>
         <div class="methods">
@@ -105,7 +117,6 @@
         </div>
       </fieldset>
     }
-    @if (visibleOptions().length) { <p class="availability-note">Grisé : indisponible · ? : quantité inconnue</p> }
     @if (!options().length) { <p>Aucun moyen de lancement disponible pour ce sort.</p> }
     @if (hasMetamagics()) {
       <fieldset class="metamagic" [disabled]="locked()">
@@ -133,7 +144,9 @@
       </fieldset>
     }
     @if (selected(); as option) {
+      @if (option.method.kind !== 'progression') {
       <p class="cast-cost">{{ option.method.kind === 'arcanum' ? 'Consommer ' + costLabel(option) + '.' : isItemOption(option) ? 'Consommer ' + costLabel(option) + ', sans emplacement de sort.' : option.method.kind === 'resource' ? 'Consommer ' + costLabel(option) + ', sans emplacement.' : option.method.cost === 0 ? 'Aucun emplacement consommé.' : 'Consommer ' + option.method.cost + ' emplacement de ' + (option.method.kind === 'pact-slot' ? 'pacte de ' : '') + 'niveau ' + option.method.castingLevel + '.' }}</p>
+      }
       @if (divineSmite()) {
         <p class="cast-cost"><strong>{{ smiteDice(option.method.castingLevel ?? 1) }}d8 radiants</strong> · {{ smiteDice(option.method.castingLevel ?? 1) + 1 }}d8 contre un fiélon ou mort-vivant.</p>
       } @else if (upcasting()) {
@@ -151,8 +164,8 @@
   }
   @if (progressionMethod(); as method) {
     @if (!pending() && !success()) {
-      <section>
-        <p>{{ method.progressionSlug }} · {{ method.remaining ?? '?' }} charges disponibles</p>
+      <section class="progression-payment">
+        <div class="progression-payment-heading"><strong>Charges de progression</strong><span>{{ method.remaining ?? '?' }} disponibles</span></div>
         @if (method.costMode === 'variable') {
           <label class="roll-input" for="spell-progression-cost">{{ method.inputLabel || 'Coût' }}
             <input id="spell-progression-cost" type="number" min="1" max="2147483647" step="1" inputmode="numeric"
@@ -160,7 +173,10 @@
           </label>
         }
         @if (progressionAfter() !== null) {
-          <p>Charges restantes après lancement : {{ progressionAfter() }}</p>
+          <div class="progression-payment-summary"><span>Charges consommées</span><strong>{{ progressionRequested() }}</strong></div>
+          <div class="progression-payment-summary"><span>Charges restantes après lancement</span><strong>{{ progressionAfter() }}</strong></div>
+        } @else if (progressionRequested() !== null) {
+          <p class="availability-note">Coût non valide ou charges insuffisantes.</p>
         }
       </section>
     }
