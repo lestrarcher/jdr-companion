@@ -1,3 +1,10 @@
+export interface NaturalAttackDamage { dice: string; damageType: string; }
+export interface FeatureAttackEffect {
+  key: string; type: 'natural-attack' | 'unarmed-damage' | 'improvised-proficiency';
+  name?: string; dice?: string; damageType?: string; ability?: string; proficient?: boolean;
+  attackBonus?: number; damageBonus?: number; conditions?: string[]; notes?: string[]; unarmed?: boolean;
+  profileKey?: string; rank?: number; additionalDamage?: NaturalAttackDamage[];
+}
 import { inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { REFERENCE_EDITOR_SCOPE } from './reference-editor-context';
@@ -27,11 +34,11 @@ export class ReferenceFeatureEditorApiService {
   deletePersonalFeature(id: number) { return this.http.delete<void>(`/api/reference/custom/features/${id}`); }
   deletePersonalResource(id: number) { return this.http.delete<void>(`/api/reference/custom/resources/${id}`); }
   getResources() { return this.http.get<ResourceListResponse>(this.url('resources')); }
-  createFeature(payload: SaveFeaturePayload) {
+  createFeature(payload: SaveFeaturePayload & { attackEffects?: FeatureAttackEffect[] }) {
     const {custom: _origin,...data}=payload;
     return this.http.post<{feature: CharacterFeatureDefinition}>(this.url('features'),data);
   }
-  updateFeature(id: number,payload: Partial<SaveFeaturePayload>) {
+  updateFeature(id: number,payload: Partial<SaveFeaturePayload> & { attackEffects?: FeatureAttackEffect[] }) {
     const {custom: _origin,slug: _slug,...data}=payload;
     return this.http.patch<{feature: CharacterFeatureDefinition}>(`${this.url('features')}/${id}`,data);
   }

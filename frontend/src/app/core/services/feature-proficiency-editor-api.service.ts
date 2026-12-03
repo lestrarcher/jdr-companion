@@ -13,4 +13,5 @@ export class FeatureProficiencyEditorApiService {
   definitions() { return this.http.get<{definitions: ProficiencyDefinition[]}>(`${this.base}/definitions`).pipe(map(r => r.definitions)); }
   rules(featureId: number) { return this.http.get<{rules: FeatureProficiencyRule[]}>(`${this.base}/${featureId}`).pipe(map(r => r.rules)); }
   save(featureId: number, payload: FeatureProficiencyPayload) { return this.http.post<{rule: FeatureProficiencyRule}>(`${this.base}/${featureId}`, payload); }
+  delete(featureId: number, ruleId: number) { return this.http.delete<void>(`${this.base}/${featureId}/${ruleId}`); }
 }

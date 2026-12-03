@@ -1,0 +1,121 @@
+      <div class="form-grid">
+        <label class="field">
+          <span>Nom</span>
+          <input
+            type="text"
+            name="name"
+            placeholder="Ex. Présage"
+            required
+            [(ngModel)]="form.name"
+          />
+        </label>
+
+        <label class="field">
+          <span>Type d’activation</span>
+          <select
+            name="activationType"
+            [(ngModel)]="form.activationType"
+          >
+            @for (activation of activationTypes(); track activation.value) {
+              <option [ngValue]="activation.value">
+                {{ activation.label }}
+              </option>
+            }
+          </select>
+        </label>
+
+        <label class="field field--wide">
+          <span>Slug</span>
+
+          <div class="input-action">
+            <input
+              type="text"
+              name="slug" [disabled]="selectedFeatureId() !== null"
+              placeholder="presage"
+              required
+              [(ngModel)]="form.slug"
+            />
+
+            <button type="button" (click)="generateSlug()">
+              Générer
+            </button>
+          </div>
+        </label>
+
+        <label class="field field--wide">
+          <span>Ressource consommée</span>
+          <app-reference-picker name="resourceDefinitionId" label="Ressource liée" [options]="resources()" [(ngModel)]="form.resourceDefinitionId" [nullable]="true" [disabled]="false || readOnly()" />
+
+          <small>
+            La ressource doit déjà exister avant de pouvoir être liée à la
+            capacité.
+          </small>
+        </label>
+
+        <label class="field field--wide">
+          <span>Description</span>
+          <textarea
+            name="description"
+            rows="8"
+            placeholder="Effet et fonctionnement de la capacité…"
+            [(ngModel)]="form.description"
+          ></textarea>
+        </label>
+      </div>
+
+      <div class="checkbox-group">
+        <label class="checkbox-field">
+          <input
+            type="checkbox"
+            name="visible"
+            [(ngModel)]="form.visible"
+          />
+
+          <span>
+            <strong>Visible sur la fiche</strong>
+            <small>
+              La capacité sera présentée au joueur lorsqu’elle sera débloquée.
+            </small>
+          </span>
+        </label>
+
+        <label class="checkbox-field">
+          <input
+            type="checkbox"
+            name="custom" disabled
+            [(ngModel)]="form.custom"
+          />
+
+          <span>
+            <strong>Contenu personnalisé</strong>
+            <small>
+              Capacité maison ou adaptation différente des règles officielles.
+            </small>
+          </span>
+        </label>
+      </div>
+
+      @if (selectedFeature(); as feature) {
+        <section class="feature-summary">
+          <span class="eyebrow">Résumé</span>
+
+          <dl>
+            <div>
+              <dt>Activation</dt>
+              <dd>{{ activationLabel(feature) }}</dd>
+            </div>
+
+            <div>
+              <dt>Ressource</dt>
+              <dd>
+                {{ feature.resourceDefinition?.name ?? 'Aucune' }}
+              </dd>
+            </div>
+
+            <div>
+              <dt>Affichage</dt>
+              <dd>{{ feature.visible ? 'Visible' : 'Masquée' }}</dd>
+            </div>
+          </dl>
+        </section>
+      }

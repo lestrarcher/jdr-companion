@@ -63,7 +63,16 @@ final class CharacterNaturalAttackCalculator
                 $effect['notes'] = [$feature->getName(), ...($effect['notes'] ?? [])];
                 if ($effect['type'] === 'improvised-proficiency') $proficient = true;
                 elseif ($effect['type'] === 'unarmed-damage') $options[] = array_replace($base, $effect);
-                else $natural['feature:'.$feature->getSlug().':'.$effect['key']] = $effect;
+                else {
+                    $id = isset($effect['profileKey']) ? 'natural:'.$effect['profileKey'] : 'feature:'.$feature->getSlug().':'.$effect['key'];
+                    $source = $feature->getSlug().':'.$effect['key'];
+                    $effect['_source'] = $source;
+                    $previous = $natural[$id] ?? null;
+                    if ($previous === null || ($effect['rank'] ?? 1) > ($previous['rank'] ?? 1)
+                        || (($effect['rank'] ?? 1) === ($previous['rank'] ?? 1) && strcmp($source, $previous['_source']) < 0)) {
+                        $natural[$id] = $effect;
+                    }
+                }
             }
         }
         if ($martial) {
@@ -116,6 +125,17 @@ final class CharacterNaturalAttackCalculator
         return $count * ($sides + 1) / 2;
     }
 
+    private function damageType(string $type): string
+    {
+        return match ($type) {
+            'slashing' => 'tranchant', 'piercing' => 'perforant', 'bludgeoning' => 'contondant',
+            'acid' => 'acide', 'cold' => 'froid', 'fire' => 'feu', 'force' => 'force',
+            'lightning' => 'foudre', 'necrotic' => 'nécrotique', 'poison' => 'poison',
+            'psychic' => 'psychique', 'radiant' => 'radiant', 'thunder' => 'tonnerre',
+            default => '(type au choix du MJ)',
+        };
+    }
+
     private function row(string $id, string $name, array $profile, array $scores, Character $character): array
     {
         $ability = $this->ability($profile, $scores);
@@ -125,12 +145,15 @@ final class CharacterNaturalAttackCalculator
         $bonus = $modifier + ($profile['damageBonus'] ?? 0);
         $damage = $profile['dice'].($bonus === 0 ? '' : ($bonus > 0 ? '+' : '').$bonus);
         if (!str_contains($profile['dice'], 'd') && (int)$profile['dice'] + $bonus < 0) $damage = '0';
-        $type = match ($profile['damageType']) { 'slashing' => 'tranchant', 'piercing' => 'perforant', 'bludgeoning' => 'contondant', default => '(type au choix du MJ)' };
+        $damage .= ' '.$this->damageType($profile['damageType']);
+        foreach ($profile['additionalDamage'] ?? [] as $extra) {
+            $damage .= ' + '.$extra['dice'].' '.$this->damageType($extra['damageType']);
+        }
         $notes = $profile['notes'] ?? [];
         if (!$proficient) $notes[] = 'Maîtrise non acquise';
         if (!$complete) $notes[] = 'Caractéristique non renseignée.';
         if ($bonus < 0) $notes[] = 'Les dégâts ne peuvent pas être inférieurs à 0.';
         return ['id' => $id, 'name' => $name, 'equipped' => false, 'attackBonus' => $complete ? $modifier + ($proficient ? $character->getProficiencyBonus() : 0) + ($profile['attackBonus'] ?? 0) : null,
-            'damage' => $complete ? $damage.' '.$type : null, 'notes' => $notes, 'complete' => $complete, 'ability' => $ability, 'proficient' => $proficient];
+            'damage' => $complete ? $damage : null, 'notes' => $notes, 'complete' => $complete, 'ability' => $ability, 'proficient' => $proficient];
     }
 }

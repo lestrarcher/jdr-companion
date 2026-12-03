@@ -1,0 +1,51 @@
+<section class="natural-attack-editor">
+  <h3>Attaques naturelles</h3>
+  <p>Les attaques sont disponibles lorsque la capacité passive est acquise. Pour une attaque évolutive, utilisez le même identifiant de profil et un rang supérieur dans chaque palier.</p>
+  @if (form.activationType !== 'passive') { <p>Les attaques de cette capacité ne seront pas appliquées tant que son activation n’est pas passive.</p> }
+  @for (attack of attackEffects; track attack.key; let i = $index) {
+    @if (attack.type === 'natural-attack') {
+      <article class="natural-attack-profile">
+        <header class="attack-header"><div><h4>{{ attack.name }}</h4><small>Attaque naturelle @if (attack.profileKey) { · {{ attack.profileKey }} · Rang {{ attack.rank ?? 1 }} }</small></div><div class="attack-actions"><button type="button" class="grant-button" (click)="openAttack(attackDialog, i)">Modifier</button><button type="button" class="grant-button grant-button--danger" (click)="removeNaturalAttack(i)">Supprimer</button></div></header>
+        <div class="attack-facts">
+          <div><small>Dégâts principaux</small><strong>{{ attack.dice }} {{ damageLabel(attack.damageType) }}</strong></div>
+          @if (attack.additionalDamage?.length) { <div><small>Dégâts supplémentaires</small>@for (extra of attack.additionalDamage; track $index) { <strong>{{ extra.dice }} {{ damageLabel(extra.damageType) }}</strong> }</div> }
+          <div><small>Caractéristique</small><strong>{{ abilityLabel(attack.ability) }}</strong></div>
+          <div><small>Maîtrise</small><strong>{{ attack.proficient === false ? 'Non' : 'Oui' }}</strong></div>
+          @if (attack.attackBonus) { <div><small>Bonus au toucher</small><strong>{{ attack.attackBonus }}</strong></div> }
+          @if (attack.damageBonus) { <div><small>Bonus aux dégâts</small><strong>{{ attack.damageBonus }}</strong></div> }
+          @if (attack.unarmed) { <div><strong>Compatible arts martiaux</strong></div> }
+        </div>
+        @if (attack.notes?.length) { <div class="attack-notes"><small>Effets et allonge</small>@for (note of attack.notes; track $index) { <p>{{ note }}</p> }</div> }
+      </article>
+    } @else { <p>Effet existant conservé : {{ attack.type }} ({{ attack.key }})</p> }
+  }
+  <button type="button" class="grant-button" (click)="openAttack(attackDialog)" [disabled]="form.activationType !== 'passive' || attackEffects.length >= 20">+ Ajouter une attaque naturelle</button>
+</section>
+<dialog #attackDialog class="attack-dialog" (close)="cancelDraft()" (keydown.enter)="$event.stopPropagation()">
+  @if (draft; as attack) {
+    <h3>{{ editIndex < 0 ? 'Ajouter une attaque naturelle' : 'Modifier une attaque naturelle' }}</h3>
+              <div class="form-grid">
+                <label class="field"><span>Nom</span><input required [ngModelOptions]="{standalone: true}" [(ngModel)]="attack.name" /></label>
+                <label class="field"><span>Dés principaux</span><input required [ngModelOptions]="{standalone: true}" [(ngModel)]="attack.dice" /></label>
+                <label class="field"><span>Type de dégâts</span><select [ngModelOptions]="{standalone: true}" [(ngModel)]="attack.damageType">@for (type of damageTypes; track type[0]) { <option [value]="type[0]">{{ type[1] }}</option> }</select></label>
+                <label class="field"><span>Caractéristique</span><select [ngModelOptions]="{standalone: true}" [ngModel]="attack.ability ?? 'strength'" (ngModelChange)="attack.ability = $event"><option value="strength">Force</option><option value="dexterity">Dextérité</option><option value="best-strength-dexterity">Meilleure FOR/DEX</option></select></label>
+                <label class="field"><span>Identifiant du profil (facultatif)</span><input [ngModelOptions]="{standalone: true}" [(ngModel)]="attack.profileKey" placeholder="vampire-bite" /></label>
+                @if (attack.profileKey) { <label class="field"><span>Rang</span><input type="number" min="1" max="100" [ngModelOptions]="{standalone: true}" [ngModel]="attack.rank ?? 1" (ngModelChange)="attack.rank = $event" /></label> }
+                <label class="field"><span>Bonus au toucher</span><input type="number" min="-20" max="20" [ngModelOptions]="{standalone: true}" [ngModel]="attack.attackBonus ?? 0" (ngModelChange)="attack.attackBonus = $event" /></label>
+                <label class="field"><span>Bonus aux dégâts</span><input type="number" min="-20" max="20" [ngModelOptions]="{standalone: true}" [ngModel]="attack.damageBonus ?? 0" (ngModelChange)="attack.damageBonus = $event" /></label>
+                <label class="natural-attack-check"><input type="checkbox" [ngModelOptions]="{standalone: true}" [ngModel]="attack.proficient ?? true" (ngModelChange)="attack.proficient = $event" /> Maîtrise</label>
+                <label class="natural-attack-check"><input type="checkbox" [ngModelOptions]="{standalone: true}" [ngModel]="attack.unarmed ?? false" (ngModelChange)="attack.unarmed = $event" /> Compatible arts martiaux</label>
+              </div>
+              @for (extra of attack.additionalDamage ?? []; track extra; let j = $index) {
+                <div class="form-grid">
+                  <label class="field"><span>Dés supplémentaires</span><input required [ngModelOptions]="{standalone: true}" [(ngModel)]="extra.dice" /></label>
+                  <label class="field"><span>Type supplémentaire</span><select [ngModelOptions]="{standalone: true}" [(ngModel)]="extra.damageType">@for (type of damageTypes; track type[0]) { <option [value]="type[0]">{{ type[1] }}</option> }</select></label>
+                  <button type="button" class="grant-button" (click)="attack.additionalDamage?.splice(j, 1)">Retirer les dégâts</button>
+                </div>
+              }
+              <button type="button" class="grant-button" [disabled]="(attack.additionalDamage ?? []).length >= 10" (click)="attack.additionalDamage = [...(attack.additionalDamage ?? []), {dice: '1d6', damageType: 'necrotic'}]">+ Dégâts supplémentaires</button>
+              <label class="field"><span>Effets et allonge (notes, une par ligne)</span><textarea [ngModelOptions]="{standalone: true}" [ngModel]="(attack.notes ?? []).join('\n')" (ngModelChange)="setDraftNotes(attack, $event)"></textarea></label>
+    @if (error) { <p role="alert">{{ error }}</p> }
+    <footer class="attack-actions"><button type="button" class="grant-button" (click)="attackDialog.close(); cancelDraft()">Annuler</button><button type="button" class="grant-button grant-button--primary" (click)="validateDraft(attackDialog)">Valider</button></footer>
+  }
+</dialog>

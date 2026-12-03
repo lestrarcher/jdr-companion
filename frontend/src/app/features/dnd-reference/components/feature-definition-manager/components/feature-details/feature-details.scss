@@ -1,0 +1,91 @@
+@use "../../feature-editor-fields";
+
+:host { display: block; min-width: 0; }
+:host([hidden]) { display: none !important; }
+.input-action {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+
+  button {
+    min-width: 6rem;
+    border: 1px solid rgba(202, 165, 86, 0.4);
+    border-left: 0;
+    background: rgba(202, 165, 86, 0.1);
+    color: #d6b45e;
+    cursor: pointer;
+
+    &:hover {
+      background: rgba(202, 165, 86, 0.17);
+    }
+  }
+}
+
+.checkbox-group {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+.checkbox-field {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.9rem;
+  border: 1px solid rgba(202, 165, 86, 0.18);
+  cursor: pointer;
+
+  input {
+    width: auto;
+    min-height: 0;
+    margin-top: 0.2rem;
+  }
+
+  strong,
+  small {
+    display: block;
+  }
+
+  strong {
+    color: #eee7dd;
+  }
+
+  small {
+    margin-top: 0.2rem;
+    color: #918a90;
+  }
+}
+
+.feature-summary {
+  margin-top: 1rem;
+  padding: 1rem;
+  border: 1px solid rgba(202, 165, 86, 0.2);
+  background: rgba(5, 5, 10, 0.35);
+
+  dl {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.75rem;
+    margin: 0;
+  }
+
+  div {
+    padding: 0.75rem;
+    border: 1px solid rgba(202, 165, 86, 0.14);
+  }
+
+  dt {
+    color: #8f888e;
+    font-size: 0.68rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  dd {
+    margin: 0.3rem 0 0;
+    color: #eee7dd;
+  }
+}
+
+
+@media (max-width: 900px) { .checkbox-group, .feature-summary dl { grid-template-columns: 1fr; } }

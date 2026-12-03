@@ -61,6 +61,20 @@ final readonly class FeatureProficiencyEditorService
         });
     }
 
+    public function delete(int $featureId, int $ruleId, User $owner): void
+    {
+        $this->assertFeature($featureId, $owner);
+        $this->db->transactional(function () use ($featureId, $ruleId, $owner): void {
+            $row = $this->db->fetchAssociative('SELECT id FROM proficiency_grant_rule WHERE id=? AND character_feature_definition_id=? AND owner_id=? FOR UPDATE', [$ruleId, $featureId, $owner->getId()]);
+            if (!$row) throw new NotFoundHttpException('Règle introuvable.');
+            if ($this->db->fetchOne('SELECT 1 FROM character_proficiency_choice WHERE grant_rule_id=? LIMIT 1', [$ruleId])) {
+                throw new ConflictHttpException('Des personnages utilisent cette règle : suppression bloquée.');
+            }
+            $this->db->delete('proficiency_grant_rule_option', ['proficiency_grant_rule_id' => $ruleId]);
+            $this->db->delete('proficiency_grant_rule', ['id' => $ruleId]);
+        });
+    }
+
     private function assertFeature(int $id, User $owner): void
     {
         if (!$this->db->fetchOne("SELECT 1 FROM character_feature_definition WHERE id=? AND ((origin='OFFICIAL' AND owner_id IS NULL) OR (origin='CUSTOM' AND owner_id=?))", [$id,$owner->getId()])) throw new NotFoundHttpException('Capacité inaccessible.');

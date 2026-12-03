@@ -29,6 +29,13 @@ final class FeatureProficiencyEditorController extends AbstractController
         return $this->json(['rule'=>$this->editor->save($featureId,$this->owner(),$data)]);
     }
 
+    #[Route('/{featureId}/{ruleId}', name: 'delete', requirements: ['featureId'=>'\\d+', 'ruleId'=>'\\d+'], methods: ['DELETE'])]
+    public function delete(int $featureId, int $ruleId): JsonResponse
+    {
+        $this->editor->delete($featureId, $ruleId, $this->owner());
+        return new JsonResponse(null, 204);
+    }
+
     private function owner(): User
     {
         $user=$this->getUser();

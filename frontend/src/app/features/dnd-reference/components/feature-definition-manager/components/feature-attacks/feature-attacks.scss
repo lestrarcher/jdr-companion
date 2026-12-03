@@ -1,0 +1,29 @@
+@use "../../feature-editor-fields";
+
+:host { display: block; min-width: 0; }
+:host([hidden]) { display: none !important; }
+.grant-button { width: auto; padding: .65rem .95rem; border: 1px solid rgba(202,165,86,.5); color: #e6c56d; background: rgba(202,165,86,.08); cursor: pointer; font: inherit; }
+.grant-button:hover:not(:disabled) { background: rgba(202,165,86,.18); }
+.grant-button:disabled { opacity: .5; cursor: not-allowed; }
+.grant-button--primary { background: #d6b45e; color: #17120a; font-weight: 700; }
+.grant-button--danger { border-color: rgba(210,112,112,.5); color: #efaaaa; }
+.natural-attack-editor { display: grid; gap: .75rem; margin-block: 1rem; }
+.natural-attack-profile { display: grid; gap: .75rem; padding: 1rem; border: 1px solid currentColor; border-radius: .5rem; }
+
+.natural-attack-profile { border-color: rgba(202,165,86,.25); background: rgba(22,21,30,.5); }
+.natural-attack-check { display:flex; align-items:center; gap:.6rem; }
+.natural-attack-check input { width:1rem; height:1rem; min-height:0; padding:0; accent-color:#d6b45e; }
+.natural-attack-editor .grant-button { justify-self:start; }
+.natural-attack-editor textarea { min-height:5rem; }
+
+.attack-header, .attack-actions { display:flex; align-items:center; justify-content:space-between; gap:.6rem; flex-wrap:wrap; }
+.attack-header h4 { margin:0; color:#e6c56d; }
+.attack-facts { display:grid; grid-template-columns:repeat(auto-fit,minmax(9rem,1fr)); gap:.75rem; }
+.attack-facts div { display:grid; gap:.2rem; }
+.attack-facts small, .attack-notes small, .attack-header small { color:#b9a784; }
+.attack-notes { border-top:1px solid rgba(202,165,86,.25); padding-top:.6rem; }
+.attack-notes p { margin:.3rem 0; }
+.attack-dialog { width:min(48rem,90vw); max-height:85vh; overflow:auto; background:#14131a; color:#eee; border:1px solid #a98b4e; border-radius:.5rem; padding:1.2rem; }
+.attack-dialog::backdrop { background:rgba(0,0,0,.7); }
+.attack-dialog[open] { display:grid; gap:.75rem; }
+.attack-dialog .attack-actions { justify-content:flex-end; }
