@@ -41,14 +41,14 @@
   } @else {
     <div class="quickbar-shell">
       <p class="eyebrow" id="spell-quickbar-label">Répertoire rapide</p>
-      <app-spell-quick-list [spells]="displayed()" [showInactiveItemSpells]="showInactiveItemSpells()" [mode]="mode() === 'portal' ? 'play' : 'directory'" [levelFilter]="mode() === 'portal' ? levelFilter() : null" [selectedKey]="selectedSpell() ? spellKey(selectedSpell()!) : null" (selected)="selectQuickSpell($event)" />
+      <app-spell-quick-list [spells]="displayed()" [showInactiveItemSpells]="showInactiveItemSpells()" [mode]="mode() === 'portal' ? 'play' : 'directory'" [allowUnavailableReading]="mode() === 'portal'" [levelFilter]="mode() === 'portal' ? levelFilter() : null" [selectedKey]="selectedSpell() ? spellKey(selectedSpell()!) : null" (selected)="selectQuickSpell($event)" />
       <!-- Reserved for future functional metamagic controls; empty projection stays hidden. -->
       <div class="spell-modifiers"><ng-content select="[spell-modifiers]" /></div>
     </div>
 
   }
   }
-    @if (!wildShapeActive() && selectedSpell(); as spell) {
+    @if (mode() !== 'portal' && !wildShapeActive() && selectedSpell(); as spell) {
       <article id="selected-spell-details" class="spell-details" aria-live="polite">
         <div class="spell-summary">
         <header class="detail-heading">
@@ -93,11 +93,12 @@
   @if (mode() !== 'details' && displayed().length > 0) {
     <div class="spell-sections">
       @for (section of sections(); track section.key) {
-        <section class="spell-section" [attr.aria-labelledby]="'spells-' + section.key">
-          <h3 [id]="'spells-' + section.key">{{ section.title }} <span>{{ section.spells.length }}</span></h3>
+        @if (section.spells.length) {
+        <details class="spell-section" [open]="mode() !== 'portal'" [attr.aria-labelledby]="'spells-' + section.key">
+          <summary [id]="'spells-' + section.key">{{ section.title }} <span>{{ section.spells.length }}</span></summary>
           @if (section.description) { <p class="section-description">{{ section.description }}</p> }
           @for (spell of section.spells; track spellKey(spell)) {
-            <button type="button" class="spell-row" aria-controls="selected-spell-details" (click)="select(spell)"
+            <button type="button" class="spell-row" [attr.aria-controls]="mode() === 'portal' ? null : 'selected-spell-details'" (click)="selectQuickSpell(spell)"
               [attr.aria-pressed]="selectedSpell() && spellKey(selectedSpell()!) === spellKey(spell)">
               <span class="row-icon" aria-hidden="true">{{ schoolIcon(spell.school) }}</span>
               <span class="row-text"><strong>{{ spell.name }}</strong><small>{{ spell.source }} · {{ abilityLabel(spell.castingAbility) }}</small></span>
@@ -105,8 +106,9 @@
                 @if (spell.prepared) { <small>{{ spell.alwaysPrepared ? 'Permanent' : 'Préparé' }}</small> }
               </span>
             </button>
-          } @empty { <p class="section-empty">Aucun sort dans cette section.</p> }
-        </section>
+          }
+        </details>
+        }
       }
     </div>
   }

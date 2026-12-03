@@ -182,7 +182,7 @@
                         <h2 id="magic-section-title">Emplacements &amp; sorts</h2>
                       </div>
                       <app-spell-slot-bar [groups]="spellSlotGroups()" [showCantrips]="true" [selectedPool]="selectedSpellPool()" (filterSelected)="toggleSpellPool($event)" />
-                      <app-spell-quick-list [spells]="activeBeast() ? [] : combatSpellEntries()" mode="play" [levelFilter]="spellLevelFilter()"
+                      <app-spell-quick-list [spells]="activeBeast() ? [] : combatSpellEntries()" mode="play" [allowUnavailableReading]="true" [levelFilter]="spellLevelFilter()"
                         [lunarHealing]="!!activeBeast() && isMoonDruid()" (lunarSelected)="openLunarQuick()"
                         [disabled]="!canEdit() || (!!activeBeast() && !isMoonDruid()) || saveStatus() === 'saving' || saveStatus() === 'error' || !!pendingRestRequest() || preparationPending()"
                         (selected)="openQuickSpell($event)" />

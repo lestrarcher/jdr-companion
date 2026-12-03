@@ -195,8 +195,18 @@ describe('Shared casting dialog', () => {
     const { fixture, c } = setup([{ ...spell('feature:1', [resource]), sourceType: 'feature' }]);
     expect(c.standardOptions()).toEqual([]); expect(c.options()).toEqual([]);
     expect(fixture.nativeElement.querySelector('[data-method=resource]').disabled).toBe(true);
-    expect(fixture.nativeElement.textContent).toContain(reason === 'exhausted' ? 'Épuisé' : 'Ressource insuffisante');
+    expect(fixture.nativeElement.textContent).toContain(reason === 'exhausted' ? 'Aucune utilisation restante' : 'Ressource insuffisante');
     expect(fixture.nativeElement.querySelector('.cast-confirm').disabled).toBe(true);
+  });
+  it.each([
+    ['normal', 'spell_not_prepared', 'Ce sort n’est pas préparé.'],
+    ['normal', 'scroll_class_not_allowed', 'Ce parchemin est incompréhensible'],
+    ['standard-slot', 'exhausted', 'Aucun emplacement de sort restant'],
+  ] as const)('explains unavailable %s methods', (kind, reason, message) => {
+    const entry = spell('source', [{ ...method('standard-slot', 1), kind, status: 'unavailable', reason }]);
+    const { fixture, c } = setup([entry]);
+    expect(fixture.nativeElement.textContent).toContain(message);
+    expect(c.canConfirm()).toBe(false);
   });
   it('hides structurally absent slots and inapplicable ritual/pact methods, keeping exhausted slots', () => {
     const methods = Array.from({length:9}, (_, index) => method('standard-slot', index + 1));
@@ -303,7 +313,7 @@ describe('Shared casting dialog', () => {
     const { fixture, c } = setup(sources); const done = vi.fn(); c.confirmed.subscribe(done); c.confirm();
     expect(c.options()).toEqual([]); expect(done).not.toHaveBeenCalled();
     expect(fixture.nativeElement.querySelector('.cast-confirm').disabled).toBe(true);
-    expect(fixture.nativeElement.textContent).toContain('Aucun moyen');
+    expect(fixture.nativeElement.textContent).toContain('Disponibilité inconnue');
   });
   it.each(['ritual', 'cantrip'] as const)('offers %s with its server level and no slot', kind => {
     const entry = spell('free', [method(kind, kind === 'cantrip' ? 0 : 1)]);
@@ -313,38 +323,21 @@ describe('Shared casting dialog', () => {
     expect(fixture.nativeElement.textContent).toContain('Aucun emplacement consommé.');
     expect(fixture.nativeElement.querySelector('.higher-levels')).toBeNull();
   });
-  it.each([null, '', 'Un dé supplémentaire.', 'Aucun effet supplémentaire à un niveau supérieur'])('uses only supplied higher-level information: %s', text => {
-    const entry = spell('higher', [method('standard-slot', 3)]); entry.details!.higherLevels = text;
+  it('shows higher-level effects before selecting a slot', () => {
+    const entry = spell('higher', [method('standard-slot', 1), method('standard-slot', 3)]);
+    entry.details!.higherLevels = 'Un dé supplémentaire.';
     const { fixture } = setup([entry]);
-    expect(fixture.nativeElement.querySelector('.higher-levels').textContent)
-      .toContain(text || 'Effet à plus haut niveau non renseigné');
+    expect(fixture.nativeElement.querySelector('.higher-level-description').textContent).toContain('Un dé supplémentaire.');
+    fixture.nativeElement.querySelectorAll('.level-option')[1].click(); fixture.detectChanges();
+    expect(fixture.nativeElement.querySelectorAll('.higher-levels')).toHaveLength(1);
   });
-  it('keeps long upcasting text accessible behind a short literal preview', () => {
-    const entry = spell('higher', [method('standard-slot', 3)]);
-    const text = 'Description officielle.\nDeuxième paragraphe.\n'.repeat(20).trim(); entry.details!.higherLevels = text;
+  it.each([null, '', 'Aucun effet supplémentaire à un niveau supérieur'])('shows missing or absent higher-level effects only on upcasting: %s', text => {
+    const entry = spell('higher', [method('standard-slot', 1), method('standard-slot', 3)]);
+    entry.details!.higherLevels = text;
     const { fixture } = setup([entry]);
-    expect(fixture.nativeElement.querySelector('.higher-level-preview').textContent.trim()).toBe(text.trim().slice(0,180)+'…');
-    const button = fixture.nativeElement.querySelector('.higher-level-toggle') as HTMLButtonElement;
-    const paragraph = fixture.nativeElement.querySelector('.higher-level-preview') as HTMLParagraphElement;
-    expect(button.type).toBe('button');
-    expect(button.getAttribute('aria-controls')).toBe(paragraph.id);
-    expect(button.getAttribute('aria-expanded')).toBe('false');
-    expect(button.textContent!.trim()).toBe('Lire la suite');
-    button.focus(); button.click(); fixture.detectChanges();
-    expect(button.getAttribute('aria-expanded')).toBe('true');
-    expect(button.textContent!.trim()).toBe('Réduire le texte');
-    expect(fixture.nativeElement.querySelectorAll('.higher-levels p')).toHaveLength(1);
-    expect(fixture.nativeElement.querySelector('.higher-level-preview')).toBe(paragraph);
-    expect(paragraph.textContent).toBe(text);
-    expect(getComputedStyle(paragraph).whiteSpace).toBe('pre-wrap');
-    expect(document.activeElement).toBe(button);
-    button.click(); fixture.detectChanges();
-    expect(button.getAttribute('aria-expanded')).toBe('false');
-    expect(button.textContent!.trim()).toBe('Lire la suite');
-    expect(paragraph.textContent).toBe(text.slice(0,180)+'…');
-    expect(fixture.nativeElement.querySelectorAll('.higher-levels p')).toHaveLength(1);
-    expect(document.activeElement).toBe(button);
-    expect(entry.details!.higherLevels).toBe(text);
+    expect(fixture.nativeElement.querySelector('.higher-level-description')).toBeNull();
+    fixture.nativeElement.querySelectorAll('.level-option')[1].click(); fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain(text || 'Effet à plus haut niveau non renseigné');
   });
   it('cancels without emitting a selection and handles Escape', () => {
     const { fixture, c } = setup(); const done = vi.fn(); const closed = vi.fn();
