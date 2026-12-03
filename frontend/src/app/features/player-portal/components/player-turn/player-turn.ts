@@ -1,3 +1,4 @@
+import { ResourceCounterDialog } from '../resource-counter-dialog/resource-counter-dialog';
 import { divineSmiteSpell } from '../player-spells/divine-smite';
 import { spellSlotGroups } from '../spell-slot-bar/spell-slot-bar';
 import { athleticsBonus } from '../character-statistics/skill-bonus';
@@ -17,7 +18,7 @@ import { TURN_SECTIONS, MOVEMENT_RULES, TurnRule } from './turn-rules';
 @Component({
   selector: 'app-player-turn',
   standalone: true,
-  imports: [SpellQuickList, CharacterWeapons],
+  imports: [SpellQuickList, CharacterWeapons, ResourceCounterDialog],
   templateUrl: './player-turn.html',
   styleUrl: './player-turn.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -34,6 +35,15 @@ export class PlayerTurn {
   readonly accessToken = input('');
   readonly readonly = input(true);
   readonly chargesChanged = output<void>();
+  readonly resourceChanged = output<{resourceId: string; change: number}>();
+  readonly selectedResourceFeatureId = signal<number | null>(null);
+  readonly selectedResource = computed(() => {
+    const feature = this.features().find(f => f.id === this.selectedResourceFeatureId());
+    const resource = feature && this.resourceFor(feature);
+    return resource && feature ? {...resource, name: feature.name, description: feature.description || resource.description} : null;
+  });
+  readonly slotAvailable = computed(() => spellSlotGroups(this.resources()).some(s => !s.pact && s.level !== null && (s.current ?? 0) > 0));
+  readonly slotRequested = output<CharacterResource>();
   readonly attackCount = computed(() => attackCount(this.classSummary(), this.features()));
   readonly pactAttack = computed(() => hasThirstingBlade(this.features()));
   readonly abilities = input.required<CharacterAbilityScore[]>();
@@ -102,6 +112,16 @@ export class PlayerTurn {
     this.selected.set({ rule, kind }); dialog.showModal();
   }
   openFeature(feature: CharacterFeatureSummary, kind: string, dialog: HTMLDialogElement): void {
+    const resource = this.resourceFor(feature);
+    if (resource?.consumptionType === 'spell-slot') {
+      this.slotRequested.emit({...resource, description: feature.description || resource.description});
+      return;
+    }
+    // Special resources retain their existing dedicated handling rather than spending a generic charge.
+    if (resource && !resource.storedValuesConfig && !/^(wild.shape|forme.sauvage)$/i.test(feature.slug) && !/forme sauvage|wild shape/i.test(resource.name) && resource.id !== 'magical-tinkering') {
+      this.selectedResourceFeatureId.set(feature.id);
+      return;
+    }
     this.selected.set({ featureId: feature.id, kind }); dialog.showModal();
   }
   format(value: number): string { return value.toLocaleString('fr-FR', { maximumFractionDigits: 2 }) + ' m'; }

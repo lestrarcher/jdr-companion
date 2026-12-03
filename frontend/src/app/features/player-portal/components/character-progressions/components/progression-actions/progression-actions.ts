@@ -15,12 +15,7 @@ export class ProgressionActions {
   readonly availableSlots = input.required<readonly CharacterResource[]>();
   readonly spellRequested = output<PlayerSpell>();
   readonly resourceChanged = output<ProgressionResourceChange>();
-  readonly slotRequested = output<{resourceId: string; slotId: string}>();
-  protected useSlot(resource: CharacterResource, slotId: string, dialog: HTMLDialogElement): void {
-    if (this.readonly() || this.castingBlocked()) return;
-    this.slotRequested.emit({resourceId: resource.id, slotId});
-    dialog.close();
-  }
+  readonly slotRequested = output<CharacterResource>();
 
   protected openAbility(dialog: HTMLDialogElement): void {
     dialog.showModal();

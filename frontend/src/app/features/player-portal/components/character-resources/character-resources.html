@@ -1,12 +1,24 @@
 <section class="resources-section">
   <div class="section-heading">
     <span class="section-label">Capacités</span>
-    <h2>Ressources</h2>
+    <div class="resource-heading-row"><h2>Ressources</h2>
+      <div class="display-switch" role="group" aria-label="Affichage des ressources">
+        <button type="button" [attr.aria-pressed]="displayMode() === 'counter'" (click)="setDisplayMode('counter')">Compteurs</button>
+        <button type="button" [attr.aria-pressed]="displayMode() === 'card'" (click)="setDisplayMode('card')">Cartes</button>
+      </div>
+    </div>
   </div>
 
-  <div class="resources-list">
+  <div class="resources-list" [class.card-mode]="displayMode() === 'card'">
     <ng-content />
     @for (resource of standardResources(); track resource.id) {
+      @if (displayMode() === 'card' && !resource.notesEditable && resource.id !== 'magical-tinkering') {
+        <button type="button" class="resource-tile" [class.depleted]="(!resource.consumptionType || resource.consumptionType === 'counter') && resource.currentValue <= 0" (click)="openResourceCard(resource)">
+          <span class="tile-icon" aria-hidden="true">{{ isWildResource(resource) ? '🐾' : resource.consumptionType === 'spell-slot' ? '✧' : '✦' }}</span>
+          <span class="tile-name">{{ resource.shortName ?? resource.name }}</span>
+          <span class="tile-count">@if (resource.consumptionType === 'spell-slot') { <span class="slot-cell" [class.full]="slotAvailable()" title="Emplacement de sort" role="img" aria-label="Emplacement de sort"></span> } @else { {{ resource.consumptionType === 'unlimited' ? '∞' : (isWildResource(resource) ? (quickState()?.usesRemaining ?? resource.currentValue) : resource.currentValue) + ' / ' + resource.maximumValue }} }</span>
+        </button>
+      } @else {
       <article class="resource-card">
         <div class="resource-row">
           <div class="resource-information">
@@ -20,7 +32,7 @@
             </small> }
           </div>
 
-          @if (resource.consumptionType === 'unlimited') { <strong>∞</strong> } @else if (resource.consumptionType === 'spell-slot') { <strong>Emplacement de sort</strong> } @else {
+          @if (resource.consumptionType === 'unlimited') { <strong>∞</strong> } @else if (resource.consumptionType === 'spell-slot') { <div class="counter"><button type="button" class="resource-slot-button" [disabled]="readonly()" [attr.aria-label]="'Dépenser un emplacement de sort pour ' + resource.name" title="Emplacement de sort" (click)="slotRequested.emit(resource)"><span class="slot-cell" [class.full]="slotAvailable()" aria-hidden="true"></span></button></div> } @else {
           <div class="counter">
             @if (isWildResource(resource)) {
               <button type="button" aria-label="Gérer la Forme sauvage" (click)="openQuick()" [disabled]="readonly() || !quickState() || (!quickState()?.active && (quickState()?.usesRemaining ?? 0) < 1)">🐾</button>
@@ -86,6 +98,7 @@
           </label>
         }
       </article>
+      }
     } @empty {
       @if (!hasSupplement()) {
       <p class="empty-resources">
@@ -141,4 +154,8 @@
       </footer>
     </section>
   </div>
+}
+
+@if (selectedResource(); as resource) {
+  <app-resource-counter-dialog [resource]="resource" [readonly]="readonly()" (closed)="selectedResourceId.set(null)" (changed)="changeResource(resource, $event)" />
 }

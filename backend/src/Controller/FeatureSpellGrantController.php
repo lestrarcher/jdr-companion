@@ -35,8 +35,9 @@ final class FeatureSpellGrantController extends AbstractController
     {
         $rows=$this->db->fetchAllAssociative('SELECT g.*,s.name AS spell_name,c.name AS class_name FROM feature_spell_grant g LEFT JOIN spell_definition s ON s.id=g.spell_id LEFT JOIN character_class c ON c.id=g.class_id WHERE g.feature_id=? ORDER BY g.id',[$featureId]);
         return array_map(function(array $r):array {
-            $resource = $r['resource_definition_id'] === null ? false : $this->db->fetchAssociative('SELECT base_maximum,recharge_type FROM trackable_resource_definition WHERE id=?', [$r['resource_definition_id']]);
+            $resource = $r['resource_definition_id'] === null ? false : $this->db->fetchAssociative('SELECT base_maximum,recharge_type,maximum_type,scaling_ability,minimum_maximum FROM trackable_resource_definition WHERE id=?', [$r['resource_definition_id']]);
             return ['enabled'=>(bool)$r['enabled'], 'managedResourceId'=>$r['managed_resource_id'] === null ? null : (int)$r['managed_resource_id'],
+                'freeMaximumType'=>$resource ? $resource['maximum_type'] : 'fixed', 'freeScalingAbility'=>$resource ? $resource['scaling_ability'] : null, 'freeMinimumMaximum'=>$resource ? (int)$resource['minimum_maximum'] : 0,
                 'freeUses'=>$resource ? (int)$resource['base_maximum'] : 0, 'rechargeType'=>$resource ? $resource['recharge_type'] : 'long-rest',
                 'id'=>(int)$r['id'],'mode'=>$r['mode'],'spellId'=>$r['spell_id']===null?null:(int)$r['spell_id'],'spellName'=>$r['spell_name'],'spellLevel'=>$r['spell_level']===null?null:(int)$r['spell_level'],'classId'=>$r['class_id']===null?null:(int)$r['class_id'],'className'=>$r['class_name'],'schools'=>$r['schools']===null?[]:json_decode($r['schools'],true),'unlockLevel'=>(int)$r['unlock_level'],'castingAbility'=>$r['casting_ability'], 'castingRules'=>$r['casting_rules']===null?null:json_decode($r['casting_rules'],true,512,JSON_THROW_ON_ERROR), 'resourceDefinitionId'=>$r['resource_definition_id']===null?null:(int)$r['resource_definition_id']];},$rows);
     }

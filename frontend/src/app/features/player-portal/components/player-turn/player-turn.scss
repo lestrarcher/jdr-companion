@@ -58,3 +58,6 @@ p { margin: .25rem 0 .6rem; line-height: 1.5; color: var(--portal-muted, #ccc); 
 
 .turn-dialog.attack-dialog { width: min(880px, calc(100% - 24px)); }
 .attack-count strong { color: var(--turn-color); font-size: 1.35rem; }
+
+.turn-card .turn-slot-cell { box-sizing: border-box; display: inline-block; width: .8rem; height: .8rem; border: 1px solid var(--turn-color); background: #17171e; }
+.turn-card .turn-slot-cell.full { background: var(--turn-color); }

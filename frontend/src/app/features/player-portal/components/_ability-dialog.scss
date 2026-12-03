@@ -1,0 +1,129 @@
+.ability-dialog { --progression-accent: #c9a85f; width: min(36rem, calc(100% - 2rem)); max-height: 85dvh; padding: 0; color: #f4ead5; background: radial-gradient(circle at top, #78552022, transparent 50%), #090a10; border: 1px solid #be94428c; border-radius: .85rem; box-shadow: 0 24px 80px #000b; overflow: auto; }
+
+.ability-dialog::backdrop { background: #04050ad1; backdrop-filter: blur(4px); }
+
+.ability-dialog-content { padding: 1.25rem; }
+
+.ability-dialog header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+
+.ability-dialog header h3 { color: #dfbf80; margin: .3rem 0; font-size: 1.5rem; }
+
+.ability-dialog button { color: inherit; background: #232837; border: 1px solid #a78b5980; border-radius: .5rem; padding: .5rem .75rem; cursor: pointer; }
+
+
+
+.ability-dialog button:disabled { opacity: .5; cursor: default; }
+
+.ability-dialog .power-resource-row { text-align: left; }
+
+.ability-dialog .linked-resource-controls button { width: 2.5rem; height: 2.5rem; padding: 0; border-radius: 50%; }
+
+.ability-dialog p { color: #b9b5c1; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.linked-resource {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+
+  margin-top: 1rem;
+  padding-top: 1rem;
+
+  border-top:
+    1px solid
+    color-mix(
+      in srgb,
+      var(--progression-accent) 24%,
+      transparent
+    );
+
+  > div:first-child {
+    display: grid;
+    gap: 0.25rem;
+  }
+
+  small {
+    color: rgba(220, 198, 232, 0.55);
+    font-size: 0.7rem;
+  }
+}
+
+.linked-resource-label {
+  color:
+    color-mix(
+      in srgb,
+      var(--progression-accent) 20%,
+      #f1e8f4
+    );
+
+  font-family: Georgia, 'Times New Roman', serif;
+}
+
+.linked-resource-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+
+  button {
+    display: grid;
+    place-items: center;
+
+    width: 2.5rem;
+    height: 2.5rem;
+    padding: 0;
+
+    color:
+      color-mix(
+        in srgb,
+        var(--progression-accent) 55%,
+        white
+      );
+
+    border:
+      1px solid
+      color-mix(
+        in srgb,
+        var(--progression-accent) 60%,
+        transparent
+      );
+
+    border-radius: 50%;
+
+    background:
+      color-mix(
+        in srgb,
+        var(--progression-accent) 15%,
+        transparent
+      );
+
+    font: inherit;
+    font-size: 1.2rem;
+
+    cursor: pointer;
+    touch-action: manipulation;
+
+    transition:
+      background 160ms ease,
+      transform 160ms ease;
+
+    &:not(:disabled):active {
+      transform: scale(0.94);
+    }
+  }
+
+  strong {
+    min-width: 3.25rem;
+
+    color: #f1e8f4;
+    text-align: center;
+  }
+}
+
+
+.ability-dialog header h3 { min-width: 0; overflow-wrap: anywhere; }
+.ability-dialog header button { flex: 0 0 2.25rem; width: 2.25rem; height: 2.25rem; padding: 0; display: grid; place-items: center; font-size: 1rem; }
+.ability-dialog .linked-resource-controls { flex-shrink: 0; }
+@media (max-width: 430px) {
+  .ability-dialog .linked-resource { gap: .5rem; }
+  .ability-dialog .linked-resource-controls { gap: .4rem; }
+}

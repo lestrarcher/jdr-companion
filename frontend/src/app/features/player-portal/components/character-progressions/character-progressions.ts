@@ -83,7 +83,7 @@ export class CharacterProgressions {
     return this.progressionResources(progression).filter(resource => resource.presentationType !== 'power');
   }
 
-  readonly slotRequested = output<{resourceId: string; slotId: string}>();
+  readonly slotRequested = output<CharacterResource>();
   protected availableSlots() {
     return this.resources().filter(r => /^spell-slot-[1-9]$/.test(r.id) && r.currentValue > 0);
   }
