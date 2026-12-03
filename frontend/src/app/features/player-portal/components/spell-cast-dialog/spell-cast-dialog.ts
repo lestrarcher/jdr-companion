@@ -46,7 +46,6 @@ export class SpellCastDialog implements AfterViewInit, OnDestroy {
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
   private readonly choice = signal<string | null>(null);
   private readonly sourceChoice = signal<string | null>(null);
-  readonly higherLevelExpanded = signal(false);
   readonly hitPointEffect = computed(() => spellHitPointEffect(this.spell()));
   readonly maximumTargets = computed(() => this.hitPointEffect() === 'aid' ? 3 : 12);
   readonly targetIds = signal<number[]>([]);
@@ -174,10 +173,9 @@ export class SpellCastDialog implements AfterViewInit, OnDestroy {
     const option = this.selected();
     return option && option.source.level !== null && option.method.castingLevel !== null && option.method.castingLevel > option.source.level;
   });
-  readonly higherLevelText = computed(() => this.selected()?.source.details?.higherLevels?.trim()
-    || 'Effet à plus haut niveau non renseigné');
-  readonly higherLevelPreview = computed(() => this.higherLevelText().length > 180
-    ? this.higherLevelText().slice(0, 180) + '…' : this.higherLevelText());
+  readonly rawHigherLevelText = computed(() => (this.activeSource() ?? this.spell()).details?.higherLevels?.trim() ?? '');
+  readonly noHigherLevelEffect = computed(() => /^aucun(?: effet| avantage)/i.test(this.rawHigherLevelText()) ? this.rawHigherLevelText() : '');
+  readonly higherLevelText = computed(() => this.noHigherLevelEffect() ? '' : this.rawHigherLevelText());
   ngAfterViewInit(): void { this.dialog().nativeElement.showModal(); }
   ngOnDestroy(): void { this.dialog().nativeElement.close(); }
   selectSource(key: string): void {
@@ -219,12 +217,32 @@ export class SpellCastDialog implements AfterViewInit, OnDestroy {
   isItemOption(option: CastOption): boolean {
     return option.method.kind === 'item-charges' || option.method.kind === 'item-limited';
   }
+  readonly unavailableMessages = computed(() => {
+    if (this.options().length) return [];
+    const messages = this.sourceChoices().flatMap(({ source }) => {
+      const methods = source.castingAvailability?.sourceKey === source.key ? source.castingAvailability?.methods ?? [] : [];
+      const relevant = methods.filter(method => method.status !== 'available' &&
+        !['inactive_pool', 'slot_level_too_low', 'not_a_ritual', 'ritual_cast_not_allowed'].includes(method.reason ?? ''));
+      return relevant.map(method => this.reasonLabel(method.reason, method.kind, method.status))
+        .filter((message): message is string => message !== null);
+    });
+    const unique = [...new Set(messages)];
+    return unique.length > 1 ? unique.filter(message => message !== 'Disponibilité inconnue.') : unique;
+  });
+  private reasonLabel(reason: string | null | undefined, kind: string, status: string): string | null {
+    switch (reason) {
+      case 'spell_not_prepared': return 'Ce sort n’est pas préparé.';
+      case 'scroll_class_not_allowed': return 'Ce parchemin est incompréhensible pour votre personnage.';
+      case 'item_inactive': return 'Objet non équipé ou non harmonisé.';
+      case 'insufficient_item_uses': return 'Charges ou utilisations de l’objet insuffisantes.';
+      case 'insufficient_resource': return 'Ressource insuffisante.';
+      case 'exhausted': return kind === 'standard-slot' || kind === 'pact-slot'
+        ? 'Aucun emplacement de sort restant pour cette méthode.' : 'Aucune utilisation restante.';
+      default: return status === 'unknown' ? 'Disponibilité inconnue.' : null;
+    }
+  }
   unavailableLabel(option: CastOption): string {
-    if (option.method.status === 'unknown') return 'État inconnu';
-    if (option.method.reason === 'item_inactive') return 'Objet non équipé ou non harmonisé';
-    if (option.method.reason === 'insufficient_item_uses') return 'Charges ou utilisations insuffisantes';
-    if (option.method.reason === 'insufficient_resource') return 'Ressource insuffisante';
-    return option.method.reason === 'exhausted' ? 'Épuisé' : 'Indisponible';
+    return this.reasonLabel(option.method.reason, option.method.kind, option.method.status) ?? 'Indisponible';
   }
   costLabel(option: CastOption): string {
     if (option.method.kind === 'progression') return option.method.costMode === 'variable' ? 'variable' : `${option.method.cost} charge(s)`;
@@ -242,6 +260,6 @@ export class SpellCastDialog implements AfterViewInit, OnDestroy {
       + (option.method.status === 'available' ? '' : ` · ${this.unavailableLabel(option)}`);
   }
   methodLabel(kind: string): string {
-    return ({ arcanum: 'Arcanum mystique (sans emplacement)', progression: 'Charges de progression', resource: 'Utilisation de capacité (sans emplacement)', cantrip: 'Tour de magie', ritual: 'Rituel', 'standard-slot': 'Emplacement standard', 'pact-slot': 'Magie de pacte', 'item-charges': 'Charges d’objet', 'item-limited': 'Utilisations d’objet' } as Record<string, string>)[kind] ?? kind;
+    return ({ scroll: 'Parchemin', arcanum: 'Arcanum mystique (sans emplacement)', progression: 'Charges de progression', resource: 'Utilisation de capacité (sans emplacement)', cantrip: 'Tour de magie', ritual: 'Rituel', 'standard-slot': 'Emplacement standard', 'pact-slot': 'Magie de pacte', 'item-charges': 'Charges d’objet', 'item-limited': 'Utilisations d’objet' } as Record<string, string>)[kind] ?? kind;
   }
 }

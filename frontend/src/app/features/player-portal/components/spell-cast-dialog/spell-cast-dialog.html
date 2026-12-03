@@ -57,6 +57,11 @@
     </dl>
     @if (details.material && details.materialDescription) { <p class="material-detail">{{ details.materialDescription }}</p> }
     @if (details.description) { <p class="spell-description">{{ details.description }}</p> }
+    @if (!divineSmite() && higherLevelText()) {
+      <section class="higher-levels higher-level-description"><h3>À plus haut niveau</h3>
+        <p>{{ higherLevelText() }}</p>
+      </section>
+    }
   }
   @if (pending(); as cast) {
     <p class="pending">{{ cast.name }} · {{ cast.source }} · {{ methodLabel(cast.command.method) }} · niveau {{ cast.command.castingLevel }}</p>
@@ -117,7 +122,11 @@
         </div>
       </fieldset>
     }
-    @if (!options().length) { <p>Aucun moyen de lancement disponible pour ce sort.</p> }
+    @if (!options().length) {
+      @if (unavailableMessages().length) {
+        @for (message of unavailableMessages(); track message) { <p class="availability-note">{{ message }}</p> }
+      } @else { <p>Aucun moyen de lancement disponible pour ce sort.</p> }
+    }
     @if (hasMetamagics()) {
       <fieldset class="metamagic" [disabled]="locked()">
         <legend>Métamagie <span>· facultative</span></legend>
@@ -149,16 +158,8 @@
       }
       @if (divineSmite()) {
         <p class="cast-cost"><strong>{{ smiteDice(option.method.castingLevel ?? 1) }}d8 radiants</strong> · {{ smiteDice(option.method.castingLevel ?? 1) + 1 }}d8 contre un fiélon ou mort-vivant.</p>
-      } @else if (upcasting()) {
-        <section class="higher-levels"><h3>À plus haut niveau · {{ levelLabel(option.method.castingLevel) }}</h3>
-          <p id="spell-cast-higher-level-text" class="higher-level-preview">{{ higherLevelExpanded() ? higherLevelText() : higherLevelPreview() }}</p>
-          @if (higherLevelText().length > 180) {
-            <button type="button" class="higher-level-toggle" aria-controls="spell-cast-higher-level-text"
-              [attr.aria-expanded]="higherLevelExpanded()" (click)="higherLevelExpanded.set(!higherLevelExpanded())">
-              {{ higherLevelExpanded() ? 'Réduire le texte' : 'Lire la suite' }}
-            </button>
-          }
-        </section>
+       } @else if (upcasting() && !higherLevelText()) {
+        <p class="cast-cost">{{ noHigherLevelEffect() || 'Effet à plus haut niveau non renseigné' }}</p>
       }
     }
   }

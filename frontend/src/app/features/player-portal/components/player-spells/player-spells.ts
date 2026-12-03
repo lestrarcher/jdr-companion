@@ -50,7 +50,7 @@ export class PlayerSpells implements OnInit, OnChanges {
       ...spell.castingAvailability, methods: spell.castingAvailability.methods.filter(method => method.kind !== 'ritual'),
     } } : spell));
   openCastDialog(spell: PlayerSpell, combat = false): void {
-    if (this.mode() !== 'portal' || !this.accessToken() || this.readonly()) return;
+    if (this.mode() !== 'portal' || !this.accessToken()) return;
     if (!this.pendingCast()) {
       this.dialogCombat.set(combat);
       this.dialogSpell.set(spell); this.castError.set(''); this.castSuccess.set('');
@@ -59,8 +59,12 @@ export class PlayerSpells implements OnInit, OnChanges {
   }
   closeCastDialog(): void { if (!this.castSaving()) this.dialogOpen.set(false); }
   selectQuickSpell(spell: PlayerSpell): void {
-    this.select(spell);
-    this.openCastDialog(spell);
+    if (this.mode() === 'portal') {
+      this.selection.set(spell);
+      this.openCastDialog(spell);
+    } else {
+      this.select(spell);
+    }
   }
   confirmDialogSelection(choice: SpellCastSelection): void {
     if (!this.dialogOpen() || this.pendingCast() || this.castSuccess()) return;

@@ -216,14 +216,14 @@ describe('Player spell autonomy', () => {
     expect(buttons.length).toBe(2);
     buttons[1].click(); await fixture.whenStable();
     expect(buttons[1].getAttribute('aria-pressed')).toBe('true');
-    expect(fixture.nativeElement.querySelector('.spell-details').textContent).toContain('Description du sort sélectionné.');
+    expect(fixture.nativeElement.querySelector('app-spell-cast-dialog').textContent).toContain('Description du sort sélectionné.');
     expect(fixture.nativeElement.querySelector('.spell-modifiers').children.length).toBe(0);
     http.expectNone(request => request.method === 'POST');
   });
   it('keeps prepared spells on the portal and replaces the book list with a link', async () => {
     const data = view(); data.spells[0].prepared=true;
     const {fixture} = await setup(data);
-    expect(fixture.nativeElement.querySelector('[aria-labelledby=spells-known]').querySelectorAll('.spell-row').length).toBe(0);
+    expect(fixture.nativeElement.querySelector('[aria-labelledby=spells-known]')).toBeNull();
     expect(fixture.nativeElement.querySelector('[aria-labelledby=spells-prepared]').querySelectorAll('.spell-row').length).toBe(1);
     expect(fixture.nativeElement.querySelector('[aria-labelledby=spells-spellbook]')).toBeNull();
     expect(fixture.nativeElement.querySelector('a[aria-label="Ouvrir le grimoire"]')).not.toBeNull();
@@ -235,10 +235,9 @@ describe('Player spell autonomy', () => {
       verbal:true,somatic:true,material:true,materialDescription:'Objet témoin',concentration:false,ritual:false};
     const {fixture} = await setup(data);
     fixture.nativeElement.querySelector('.quick-spell').click(); await fixture.whenStable();
-    const summary = fixture.nativeElement.querySelector('.spell-summary');
-    for (const text of ['Bouclier','Abjuration','Niveau 1','Magicien','Intelligence','13','+5','1 réaction','Personnelle','1 round']) expect(summary.textContent).toContain(text);
-    expect(summary.textContent).not.toContain('Texte détaillé');
-    const body = fixture.nativeElement.querySelector('.spell-text');
+    const summary = fixture.nativeElement.querySelector('app-spell-cast-dialog');
+    for (const text of ['Bouclier','Abjuration','Niveau 1','Magicien','13','+5','1 réaction','Personnelle','1 round']) expect(summary.textContent).toContain(text);
+    const body = summary;
     expect(body.textContent).toContain('Texte détaillé');
     expect(body.textContent).toContain('Objet témoin');
   });
@@ -255,16 +254,17 @@ describe('Player spell autonomy', () => {
     const {fixture,http,component} = await setup(data);
     expect(fixture.nativeElement.querySelector('.spell-details')).toBeNull();
     fixture.nativeElement.querySelector(selector).click(); await fixture.whenStable();
-    expect(fixture.nativeElement.querySelector('.spell-details').textContent).toContain('Bouclier');
+    expect(fixture.nativeElement.querySelector('app-spell-cast-dialog').textContent).toContain('Bouclier');
     component.reload();
     http.expectOne(base).flush({...view(),revision:4}); await fixture.whenStable();
-    expect(fixture.nativeElement.querySelector('.quick-spell').disabled).toBe(true);
-    expect(fixture.nativeElement.querySelector('.spell-details').textContent).toContain('Bouclier');
+    expect(fixture.nativeElement.querySelector('.quick-spell').disabled).toBe(false);
+    expect(fixture.nativeElement.querySelector('.cast-confirm').disabled).toBe(true);
+    expect(fixture.nativeElement.querySelector('app-spell-cast-dialog').textContent).toContain('Bouclier');
     expect(component.selectedSpell()?.prepared).toBe(false);
     component.reload();
-    expect(fixture.nativeElement.querySelector('.spell-details').textContent).toContain('Bouclier');
+    expect(fixture.nativeElement.querySelector('app-spell-cast-dialog').textContent).toContain('Bouclier');
     http.expectOne(base).flush({...view(),revision:5,spells:[]}); await fixture.whenStable();
-    expect(fixture.nativeElement.querySelector('.spell-details').textContent).toContain('Bouclier');
+    expect(fixture.nativeElement.querySelector('app-spell-cast-dialog').textContent).toContain('Bouclier');
     expect(component.selectedSpell()?.spellId).toBe(1);
   });
   it('keeps all directory entries in the quickbar regardless of preparation', async () => {

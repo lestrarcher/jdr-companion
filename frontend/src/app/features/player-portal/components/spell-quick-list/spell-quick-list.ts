@@ -34,7 +34,7 @@ export function spellArtwork(spell: Pick<PlayerSpell, 'spellId' | 'school'>): st
       @for (spell of entries(); track key(spell)) {
         <button type="button" class="quick-spell" [class.is-selected]="selectedKey() === key(spell)"
           [attr.data-school]="spell.school" [title]="spell.name + ' · ' + spell.source + (spell.itemGrant ? ' · Objet magique (' + (spell.itemGrant.active ? 'actif' : 'inactif') + ')' : '')"
-          [class.is-unavailable]="!available(spell)" [disabled]="disabled() || !available(spell)"
+          [class.is-unavailable]="!available(spell)" [disabled]="disabled() || (!allowUnavailableReading() && !available(spell))"
           [attr.aria-pressed]="selectedKey() === key(spell)"
           [attr.aria-label]="spell.name + ' · ' + spell.source + (!available(spell) ? ' · Indisponible' : '')"
           (click)="choose(spell)">
@@ -75,7 +75,7 @@ export function spellArtwork(spell: Pick<PlayerSpell, 'spellId' | 'school'>): st
     .quick-spell.is-selected { border-color: #dfbf80; background: #3d3540; box-shadow: inset 0 0 0 1px #dfbf8055; }
     .quick-spell:focus-visible { outline: 2px solid #e5c78e; outline-offset: 3px; }
     .quick-spell:disabled { cursor: default; opacity: .55; }
-    .is-unavailable { filter: grayscale(1); }
+    .is-unavailable { filter: grayscale(1); opacity: .55; }
     .spell-icon { position: relative; display: grid; place-items: center; width: 2.8rem; height: 2.8rem; font-size: 2rem; line-height: 1; color: #bba9e2; background: radial-gradient(circle, #7561a344, transparent 70%); }
     .spell-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
     .spell-art:not([hidden]) + .school-glyph { visibility: hidden; }
@@ -111,6 +111,7 @@ export class SpellQuickList {
   readonly mode = input<'directory' | 'play'>('directory');
   readonly levelFilter = input<number | null>(null);
   readonly hideUnavailable = input(false);
+  readonly allowUnavailableReading = input(false);
   readonly showInactiveItemSpells = input(false);
   readonly disabled = input(false);
   readonly combatOnly = input(false);
@@ -120,7 +121,7 @@ export class SpellQuickList {
     .filter(spell => (this.showInactiveItemSpells() || spell.itemGrant?.active !== false) && (this.levelFilter() === null
       ? this.mode() === 'directory' || (spell.level !== null && spell.level >= 1)
       : spell.level !== null && (this.levelFilter() === 0 ? spell.level === 0 && spell.known
-        : spell.level >= 1 && spell.level <= this.levelFilter()! && (spell.prepared || spell.alwaysPrepared || spell.known && !spell.inSpellbook)))
+        : spell.level >= 1 && spell.level <= this.levelFilter()! && (this.allowUnavailableReading() || spell.prepared || spell.alwaysPrepared || spell.known && !spell.inSpellbook)))
       && (!this.hideUnavailable() || this.available(spell)))
     .sort((a, b) => (a.level ?? Infinity) - (b.level ?? Infinity) || a.name.localeCompare(b.name, 'fr')));
   key(spell: PlayerSpell): string { return spell.key ?? `${spell.sourceType}:${spell.source}:${spell.spellId}`; }
@@ -128,6 +129,6 @@ export class SpellQuickList {
     return availableSpellCastMethods(spell).some(method => !this.combatOnly() || method.kind !== 'ritual');
   }
   choose(spell: PlayerSpell): void {
-    if (!this.disabled() && this.available(spell)) this.selected.emit(spell);
+    if (!this.disabled() && (this.allowUnavailableReading() || this.available(spell))) this.selected.emit(spell);
   }
 }
