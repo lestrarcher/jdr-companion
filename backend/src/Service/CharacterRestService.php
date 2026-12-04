@@ -11,8 +11,6 @@ use App\Entity\CharacterSessionState;
 use App\Entity\RestRequest;
 use App\Entity\TrackableResourceDefinition;
 use App\Enum\ResourceMaximumType;
-use App\Entity\CharacterActiveEffect;
-use App\Repository\CharacterActiveEffectRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use App\Repository\TrackableResourceDefinitionRepository;
 
@@ -26,7 +24,6 @@ final readonly class CharacterRestService
         private CharacterSpellSlotCalculator $spellSlotCalculator,
         private TrackableResourceDefinitionRepository $resourceDefinitionRepository,
         private CharacterAbilityCalculator $abilityCalculator,
-        private CharacterActiveEffectRepository $activeEffectRepository,
         private CharacterActiveEffectService $activeEffectService,
         private EntityManagerInterface $entityManager,
         private MagicItemRechargeService $itemRechargeService,
@@ -47,10 +44,13 @@ final readonly class CharacterRestService
         );
 
         if ($restType === RestRequest::TYPE_SHORT_REST) {
+            $sessionState->setState($state);
+            $this->activeEffectService->removeOnEvent($sessionState, 'short-rest');
+            $state = $sessionState->getState();
             $state = $this->applyShortRest($character, $state);
         } elseif ($restType === RestRequest::TYPE_LONG_REST) {
             $sessionState->setState($state);
-            $this->endLongRestEffects($sessionState);
+            $this->activeEffectService->removeOnEvent($sessionState, 'long-rest');
             $state = $this->applyLongRest($character, $sessionState->getState());
             $state = $this->infusions->afterLongRest($character, $state);
         } else {
@@ -314,15 +314,4 @@ final readonly class CharacterRestService
         return array_values($states);
     }
 
-    private function endLongRestEffects(CharacterSessionState $sessionState): void
-    {
-        $effect = $this->activeEffectRepository->findEffectFor($sessionState->getCharacter(), CharacterActiveEffect::TYPE_AID);
-
-        if (!$effect instanceof CharacterActiveEffect) {
-            return;
-        }
-
-        $this->activeEffectService->terminate($sessionState, $effect);
-        $this->entityManager->remove($effect);
-    }
 }

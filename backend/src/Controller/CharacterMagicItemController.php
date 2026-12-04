@@ -24,7 +24,8 @@ use Symfony\Component\Routing\Attribute\Route;
 final class CharacterMagicItemController
     extends AbstractController
 {
-    public function __construct(private readonly \App\Service\CharacterSessionStateSynchronizer $states) {}
+    public function __construct(private readonly \App\Service\CharacterSessionStateSynchronizer $states,
+        private readonly \App\Service\CharacterActiveEffectService $activeEffects) {}
 
     #[Route('/characters/{characterId}/magic-items/{ownedItemId}/equipment', name: 'api_character_item_equipment', requirements: ['characterId' => '\d+', 'ownedItemId' => '\d+'], methods: ['PATCH'])]
     public function equip(int $characterId, int $ownedItemId, Request $request, CharacterRepository $characters, EntityManagerInterface $em, \App\Service\CharacterEquipmentService $equipment, CharacterAbilityCalculator $abilities): JsonResponse
@@ -50,6 +51,7 @@ final class CharacterMagicItemController
             catch (\InvalidArgumentException $error) {
                 throw new \Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException($error->getMessage(), $error);
             }
+            $this->activeEffects->onEquipmentChanged($character);
             $this->states->synchronizeHitPointsForCharacter($character);
             $em->flush();
             return $this->serializeInventory($character, $abilities);

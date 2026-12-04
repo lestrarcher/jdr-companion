@@ -15,6 +15,8 @@ final readonly class CharacterSessionStateSerializer
         private CharacterActiveEffectRepository $activeEffectRepository,
         private CharacterSpellSlotStateService $spellSlotStateService,
         private PlayerSpellDirectory $spellDirectory,
+        private CharacterActiveEffectSerializer $effectSerializer,
+        private CharacterAbilityCalculator $abilityCalculator,
     ) {
     }
 
@@ -74,6 +76,14 @@ final readonly class CharacterSessionStateSerializer
         $sessionState['hitPoints']['effectiveMaximum'] = $this->hitPointStateService->effectiveMaximum($character, $sessionState);
 
         $activeEffects = $this->activeEffectRepository->findBy(['targetCharacter' => $character]);
+        $modifiers = [];
+        if (array_filter($activeEffects, static fn ($effect) => $effect->getDefinitionVersion() !== null)) {
+            foreach (\App\Enum\Ability::cases() as $ability) {
+                $modifiers[$ability->value] = $this->abilityCalculator->calculate($character, $ability, progressionValues: $progressions)->modifier();
+            }
+        }
+        $effectProjection = $this->effectSerializer->serialize($activeEffects,
+            \App\Dto\TemporaryEffectContext::fromEquipment($character, $modifiers));
 
         $data = [
             'id' => $state->getId(),
@@ -89,20 +99,7 @@ final readonly class CharacterSessionStateSerializer
             ],
             'character' => $profile,
             ...($dashboard ? [] : ['spells' => $this->spellDirectory->forCharacter($character, $sessionState)]),
-            'activeEffects' => array_map(
-                static fn ($effect): array => [
-                    'id' => $effect->getId(),
-                    'type' => $effect->getType(),
-                    'amount' => $effect->getAmount(),
-                    'sourceCharacter' => $effect->getSourceCharacter() !== null
-                        ? [
-                            'id' => $effect->getSourceCharacter()->getId(),
-                            'name' => $effect->getSourceCharacter()->getName(),
-                        ]
-                        : null,
-                ],
-                $activeEffects,
-            ),
+            ...$effectProjection,
             'participating' => $state->isParticipating(),
             'levelUpAllowed' => $state->isLevelUpAllowed(),
             'state' => $sessionState,
