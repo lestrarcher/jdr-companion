@@ -47,13 +47,13 @@ export class SpellCastDialog implements AfterViewInit, OnDestroy {
   private readonly choice = signal<string | null>(null);
   private readonly sourceChoice = signal<string | null>(null);
   readonly hitPointEffect = computed(() => spellHitPointEffect(this.spell()));
-  readonly maximumTargets = computed(() => this.hitPointEffect() === 'aid' ? 3 : 12);
+  readonly maximumTargets = computed(() => this.hitPointEffect() === 'mage-armor' ? 1 : this.hitPointEffect() === 'aid' ? 3 : 12);
   readonly targetIds = signal<number[]>([]);
   readonly hitPointRoll = signal<number | null>(null);
   readonly hitPointBonus = computed(() => {
     const level = this.selected()?.method.castingLevel;
     return this.hitPointEffect() === 'aid' ? (level === null || level === undefined ? null : 5 * (level - 1))
-      : this.validRoll() ? this.hitPointRoll() : null;
+      : this.hitPointEffect() === 'feast' && this.validRoll() ? this.hitPointRoll() : null;
   });
   readonly validRoll = computed(() => {
     const roll = this.hitPointRoll();
@@ -97,7 +97,7 @@ export class SpellCastDialog implements AfterViewInit, OnDestroy {
       .map((method, index) => ({ source, method,
         key: JSON.stringify([source.key, source.policyId, method.kind, method.castingLevel, method.poolSlug, method.cost, index]) }))
       .filter(({ method }) => method.kind !== 'normal' && method.castingLevel !== null
-        && (!this.hitPointEffect() || method.castingLevel >= (this.hitPointEffect() === 'aid' ? 2 : 6))
+        && (!this.hitPointEffect() || method.castingLevel >= (this.hitPointEffect() === 'mage-armor' ? 1 : this.hitPointEffect() === 'aid' ? 2 : 6))
         // Only explicit server reasons establish structural inapplicability.
         // Missing/invalid counters (unknown) must remain visible and disabled.
         && !(method.status === 'unavailable' && [

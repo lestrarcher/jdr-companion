@@ -204,7 +204,7 @@
                   }
 
                   @default {
-                    {{ effect.type }}
+                    {{ effect.name ?? effect.type }}
                   }
                 }
               </strong>
@@ -216,6 +216,9 @@
                   </span>
                 }
 
+                @if (effect.durationLabel) { <span>{{ effect.durationLabel }}</span> }
+                @for (benefit of effect.benefits ?? []; track $index) { <span>{{ benefit }}</span> }
+                @if (effect.exclusionReason) { <span>{{ effect.exclusionReason }}</span> }
                 @if (effect.sourceCharacter) {
                   <span>
                     Lancé par {{ effect.sourceCharacter.name }}

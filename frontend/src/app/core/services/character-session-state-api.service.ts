@@ -33,6 +33,14 @@ export interface CharacterActionsState {
 }
 
 export interface CharacterActiveEffectSummary {
+  name?: string;
+  definitionVersion?: number | null;
+  durationLabel?: string | null;
+  benefits?: string[];
+  exclusionReason?: string | null;
+  manualRemoval?: boolean;
+  endOnShortRest?: boolean;
+  endOnLongRest?: boolean;
   id: number;
   type: string;
   amount: number;
@@ -174,6 +182,12 @@ export class CharacterSessionStateApiService {
   ): Observable<CharacterSessionStateApiResponse> {
     return this.http.delete<CharacterSessionStateApiResponse>(
       `${this.apiUrl}/sessions/${sessionId}/characters/${characterId}`,
+    );
+  }
+
+  removeActiveEffect(accessToken: string, effectId: number): Observable<CharacterSessionStateApiResponse> {
+    return this.http.delete<CharacterSessionStateApiResponse>(
+      `${this.apiUrl}/public/characters/${encodeURIComponent(accessToken)}/active-effects/${effectId}`,
     );
   }
 

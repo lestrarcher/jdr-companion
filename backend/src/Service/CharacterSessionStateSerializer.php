@@ -42,9 +42,25 @@ final readonly class CharacterSessionStateSerializer
         unset($sessionState[SpellCastReceipts::STATE_KEY]);
         $sessionState['exhaustionLevel'] = $sessionState['exhaustionLevel'] ?? 0;
         $progressions = $this->extractProgressionValues($sessionState);
+        $activeEffects = $this->activeEffectRepository->findBy(['targetCharacter' => $character]);
+        $modifiers = [];
+        if (array_filter($activeEffects, static fn ($effect) => $effect->getDefinitionVersion() !== null)) {
+            foreach (\App\Enum\Ability::cases() as $ability) {
+                $modifiers[$ability->value] = $this->abilityCalculator->calculate($character, $ability, progressionValues: $progressions)->modifier();
+            }
+        }
+        $effectProjection = $this->effectSerializer->serialize($activeEffects,
+            \App\Dto\TemporaryEffectContext::fromEquipment($character, $modifiers));
+        $temporaryArmorEffects = [];
+        foreach ($effectProjection['activeEffectModifiers']['contributions'] as $contribution) {
+            // Lot 2 connects alternative formulas only; other pilot operations remain descriptive.
+            if ($contribution['type'] !== 'armor-class-formula') continue;
+            $temporaryArmorEffects[] = ['identity' => $contribution['identity'], 'source' => $contribution['source'],
+                'effects' => [$contribution['formula']]];
+        }
         $profile = $dashboard
             ? $this->profileSerializer->serializeForDashboard($character, $progressions)
-            : $this->profileSerializer->serialize($character, $progressions);
+            : $this->profileSerializer->serialize($character, $progressions, $temporaryArmorEffects);
         $maximums = $this->spellSlotStateService->effectiveMaximums($character, $sessionState);
         $resources = [];
         $spellSlots = [];
@@ -74,16 +90,6 @@ final readonly class CharacterSessionStateSerializer
         }
 
         $sessionState['hitPoints']['effectiveMaximum'] = $this->hitPointStateService->effectiveMaximum($character, $sessionState);
-
-        $activeEffects = $this->activeEffectRepository->findBy(['targetCharacter' => $character]);
-        $modifiers = [];
-        if (array_filter($activeEffects, static fn ($effect) => $effect->getDefinitionVersion() !== null)) {
-            foreach (\App\Enum\Ability::cases() as $ability) {
-                $modifiers[$ability->value] = $this->abilityCalculator->calculate($character, $ability, progressionValues: $progressions)->modifier();
-            }
-        }
-        $effectProjection = $this->effectSerializer->serialize($activeEffects,
-            \App\Dto\TemporaryEffectContext::fromEquipment($character, $modifiers));
 
         $data = [
             'id' => $state->getId(),

@@ -1,0 +1,38 @@
+@if (effects().length) {
+  <section class="effects" aria-label="Effets temporaires">
+    <h2>Effets temporaires</h2>
+    <div class="effect-grid">
+      @for (effect of effects(); track effect.id) {
+        <button type="button" class="effect-card" (click)="open(effect.id)">
+          <i class="bi bi-stars" aria-hidden="true"></i>
+          <strong>{{ effect.name || effect.type }}</strong>
+          <small>{{ effect.durationLabel }}</small>
+        </button>
+      }
+    </div>
+  </section>
+}
+@if (error()) { <p role="alert">{{ error() }}</p> }
+<dialog #dialog aria-label="Détail de l’effet temporaire" (close)="selectedId.set(null)">
+  @if (selected(); as effect) {
+    <header><h2>{{ effect.name || effect.type }}</h2><button type="button" aria-label="Fermer" (click)="close()">×</button></header>
+    <p>{{ effect.durationLabel }}</p>
+        @if (effect.sourceCharacter; as source) { <small>Source : {{ source.name }}</small> }
+        @for (benefit of effect.benefits ?? []; track $index) { <p>{{ benefit }}</p> }
+        @if (!effect.definitionVersion && effect.amount) { <p>Maximum de PV : +{{ effect.amount }}</p> }
+        @if (effect.exclusionReason) { <small>{{ effect.exclusionReason }}</small> }
+        @if (effect.endOnShortRest) { <small>Fin au repos court ou long</small> }
+        @else if (effect.endOnLongRest) { <small>Fin au repos long</small> }
+        @if (effect.manualRemoval !== false) {
+          @if (confirming() === effect.id) {
+            <div class="actions"><span>Terminer cet effet ?</span><button type="button" (click)="confirming.set(null)">Annuler</button><button type="button" [disabled]="readonly()" (click)="confirm(effect.id)">Confirmer</button></div>
+          } @else {
+            <div class="actions"><button type="button" [disabled]="readonly()" (click)="confirming.set(effect.id)">Terminer</button></div>
+          }
+        }
+    @if (error()) { <p role="alert">{{ error() }}</p> }
+  } @else {
+    <p>Cet effet n’est plus actif.</p>
+    <button type="button" (click)="close()">Fermer</button>
+  }
+</dialog>

@@ -134,10 +134,12 @@
                     <p>{{ visibleFeatures().length }} aptitude(s) · {{ feats().length }} don(s)</p>
                     <p class="overview-panel__hint">Maîtrises et langues seront ajoutées avec les données du backend.</p>
                   </section>
+                  @if (hasMagic()) {
                   <section class="overview-panel overview-panel--link">
                     <div class="overview-panel__heading"><h2>Sorts</h2><button type="button" (click)="selectTab('spells')">Voir tout ↗</button></div>
                     <p>Grimoire et emplacements de sorts</p><p class="overview-panel__hint">Bientôt disponible</p>
                   </section>
+                  }
                   <section class="overview-panel overview-panel--link">
                     <div class="overview-panel__heading"><h2>Inventaire</h2><button type="button" (click)="selectTab('possessions')">Voir tout ↗</button></div>
                     <p>Bourse, objets et objets magiques</p>
@@ -176,6 +178,8 @@
                     }
                   </div>
                   <div class="spell-resource-column">
+                    <app-character-active-effects [effects]="activeEffects()" [readonly]="!canEdit() || saveStatus() === 'saving' || saveStatus() === 'error' || !!pendingRestRequest() || preparationPending()" [error]="effectRemovalError()" (removed)="removeActiveEffect($event)" />
+                    @if (hasMagic()) {
                     <section class="magic-section" aria-labelledby="magic-section-title">
                       <div class="magic-section__heading">
                         <span class="magic-section__eyebrow">Magie</span>
@@ -187,6 +191,7 @@
                         [disabled]="!canEdit() || (!!activeBeast() && !isMoonDruid()) || saveStatus() === 'saving' || saveStatus() === 'error' || !!pendingRestRequest() || preparationPending()"
                         (selected)="openQuickSpell($event)" />
                     </section>
+                    }
                     <app-character-resources [slotAvailable]="spellSlotGroups().some(hasAvailableStandardSlot)" (slotRequested)="openResourceSlot($event)" [accessToken]="accessToken" [druidLevel]="druidLevel()" [moonCircle]="isMoonDruid()" [wildShapeRestRefresh]="wildShapeRestRefresh()" (wildShapeChanged)="refreshWildShapeSession()" [readonly]="!canEdit()" [resources]="trackerResources()" [hasSupplement]="hasTinkering()" [tinkeringNotes]="tinkeringEditor">
                       @if (hasTinkering() && !tinkeringResources().length) {
                         <app-magical-tinkering-notes [notes]="tinkeringNotes()" [token]="accessToken" [revision]="serverRevision"

@@ -66,8 +66,9 @@ export interface SpellCastCommand {
   readonly metamagics?: readonly string[];
 }
 
-export function spellHitPointEffect(spell: PlayerSpell | undefined): 'aid' | 'feast' | null {
+export function spellHitPointEffect(spell: PlayerSpell | undefined): 'aid' | 'feast' | 'mage-armor' | null {
   switch (spell?.details?.importKey) {
+    case 'aidedd-2014:armure-de-mage': return 'mage-armor';
     case 'aidedd-2014:aide': return 'aid';
     case 'aidedd-2014:festin-des-heros': return 'feast';
     default: return null;

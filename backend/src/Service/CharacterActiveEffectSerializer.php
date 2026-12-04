@@ -11,7 +11,7 @@ final readonly class CharacterActiveEffectSerializer
 {
     public function __construct(private TemporaryEffectCatalogue $catalogue, private TemporaryEffectResolver $resolver) {}
 
-    /** Keep the historical id/type/amount/sourceCharacter contract; contributions are not applied to statistics yet.
+    /** Keep the historical id/type/amount/sourceCharacter contract.
      * @param list<CharacterActiveEffect> $effects
      */
     public function serialize(array $effects, TemporaryEffectContext $context): array
@@ -31,11 +31,41 @@ final readonly class CharacterActiveEffectSerializer
                     default => $effect->getType(),
                 },
                 'durationLabel' => $definition?->durationLabel,
+                'sourceType' => $definition?->sourceType,
+                'sourceKey' => $definition?->sourceKey,
+                'benefits' => $definition === null ? [] : array_map(
+                    fn ($modifier) => $this->describe($modifier->resolve($context->abilityModifiers)), $definition->modifiers),
+                'exclusionReason' => $this->exclusionReason($effect->getId(), $projection['excluded']),
                 'manualRemoval' => true,
                 'endOnShortRest' => $definition?->endOnShortRest ?? false,
                 'endOnLongRest' => $definition?->endOnLongRest ?? ($effect->getType() === CharacterActiveEffect::TYPE_AID),
             ];
         }
         return ['activeEffects' => $rows, 'activeEffectModifiers' => $projection];
+    }
+
+    private function exclusionReason(?int $id, array $excluded): ?string
+    {
+        foreach ($excluded as $entry) {
+            if ($entry['effectId'] === $id) return $entry['reason'] === 'non-stacking'
+                ? 'Une autre occurrence fournit déjà ces bénéfices.' : 'Équipement incompatible.';
+        }
+        return null;
+    }
+
+    private function describe(array $modifier): string
+    {
+        return match ($modifier['type']) {
+            'armor-class-formula' => 'CA : '.$modifier['formula']['value']
+                . match ($modifier['formula']['dexterity']) {
+                    'full' => ' + DEX', 'capped' => ' + DEX (maximum '.$modifier['formula']['dexterityCap'].')', default => '',
+                }
+                . (isset($modifier['formula']['ability']) ? ' + '.\App\Enum\Ability::from($modifier['formula']['ability'])->abbreviation() : '')
+                .' (formule alternative)',
+            'armor-class-bonus' => 'CA : +'.$modifier['value'],
+            'walking-speed-bonus' => 'Marche : +'.$modifier['value'].' m',
+            'skill-advantage' => 'Avantage aux tests d’Acrobaties',
+            'saving-throw-bonus' => 'JS de CON pour maintenir la concentration : +'.$modifier['value'],
+        };
     }
 }

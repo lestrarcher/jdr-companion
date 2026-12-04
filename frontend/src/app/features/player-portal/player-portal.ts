@@ -1,3 +1,4 @@
+import { CharacterActiveEffects } from './components/character-active-effects/character-active-effects';
 import { divineSmiteSpell } from './components/player-spells/divine-smite';
 import { PlayerTurn } from './components/player-turn/player-turn';
 import { PlayerPortalTabs, type PlayerPortalTab } from './components/player-portal-tabs/player-portal-tabs';
@@ -18,7 +19,7 @@ import { CharacterClassSummary, CharacterArmorClass, CharacterAbilityScore, Char
 
 import { CharacterActionsState, CharacterSessionStatePayload, characterProfileToCharacter, toCharacterSessionStatePayload } from '@core/mappers/character-api.mapper';
 import { ActionPreparationModal } from './components/action-preparation-modal/action-preparation-modal';
-import { CharacterSessionStateApiService, PlayerSpell } from '@core/services/character-session-state-api.service';
+import { CharacterSessionStateApiService, CharacterActiveEffectSummary, PlayerSpell } from '@core/services/character-session-state-api.service';
 import type { SpellCastResponse } from '@core/models/spell-cast.model';
 import { RestType } from '@core/models/rest-request.model';
 import { CharacterStateService } from '@core/services/character-state.service';
@@ -63,6 +64,7 @@ type SaveStatus =
     MagicalTinkeringNotes,
     CharacterProgressions,
     CharacterResources,
+    CharacterActiveEffects,
     ResourceSlotDialog,
     CharacterStoredValues,
     CharacterVitals,
@@ -119,8 +121,23 @@ export class PlayerPortal {
   protected readonly isMoonDruid = computed(() => /(?:cercle de la lune|circle of the moon)/i.test(this.character()?.className ?? ''));
 
   protected readonly sessionStatus = signal<SessionStatus | null>(null);
+  protected readonly activeEffects = signal<CharacterActiveEffectSummary[]>([]);
+  protected readonly effectRemoving = signal(false);
+  protected readonly effectRemovalError = signal<string | null>(null);
+  protected removeActiveEffect(id: number): void {
+    if (!this.canEdit() || this.effectRemoving() || this.saveStatus() === 'saving' || this.saveStatus() === 'error'
+      || this.pendingRestRequest() || this.preparationPending()) return;
+    this.effectRemoving.set(true);
+    this.effectRemovalError.set(null);
+    this.characterSessionStateApi.removeActiveEffect(this.accessToken, id).pipe(
+      takeUntilDestroyed(this.destroyRef), finalize(() => this.effectRemoving.set(false)),
+    ).subscribe({
+      next: response => this.adoptSpellCast(response),
+      error: () => { this.effectRemovalError.set('Impossible de terminer cet effet.'); this.loadCharacter(false); },
+    });
+  }
   protected readonly spellCasting = signal(false);
-  protected readonly canEdit = computed(() => this.sessionStatus() === 'live' && !this.spellCasting());
+  protected readonly canEdit = computed(() => this.sessionStatus() === 'live' && !this.spellCasting() && !this.effectRemoving());
   protected readonly levelUpAllowed = signal(false);
   protected readonly loading = signal(true);
   protected readonly loadError = signal<string | null>(null);
@@ -227,6 +244,7 @@ export class PlayerPortal {
   protected readonly smiteSpell = computed(() => this.classSummary().filter(c => (c.classSlug || c.className).toLowerCase() === 'paladin').reduce((n,c) => n + c.level, 0) >= 2 ? divineSmiteSpell(this.spellSlotGroups()) : null);
   protected readonly combatSpellEntries = computed(() => { const smite = this.smiteSpell(); return smite ? [...this.playerSpells(), smite] : this.playerSpells(); });
   protected readonly selectedSpellPool = signal<string | null>(null);
+  protected readonly hasMagic = computed(() => this.playerSpells().length > 0 || this.spellSlotGroups().some(group => group.level !== null) || !!this.smiteSpell());
   protected readonly spellLevelFilter = computed(() => this.selectedSpellPool() === 'cantrips' ? 0
     : this.spellSlotGroups().find(group => group.id === this.selectedSpellPool())?.level ?? null);
   private readonly resetUnavailableSpellFilter = effect(() => {
@@ -363,6 +381,7 @@ export class PlayerPortal {
     this.hitPointCalculation.set(response.character.hitPoints);
     this.hitPointAdjustment.set(response.state.hitPoints.maximumAdjustment ?? 0);
     this.movement.set(response.character.movement ?? null);
+    this.activeEffects.set(response.activeEffects ?? []);
     this.armorClass.set(response.character.armorClass ?? null);
     this.training.set(response.character.training ?? null);
     this.weapons.set(response.character.weapons ?? []);
@@ -706,6 +725,7 @@ export class PlayerPortal {
           this.hitPointCalculation.set(response.character.hitPoints);
           this.hitPointAdjustment.set(response.state.hitPoints.maximumAdjustment ?? 0);
     this.movement.set(response.character.movement ?? null);
+          this.activeEffects.set(response.activeEffects ?? []);
           this.armorClass.set(response.character.armorClass ?? null);
           this.training.set(response.character.training ?? null);
           this.weapons.set(response.character.weapons ?? []);
@@ -798,6 +818,7 @@ export class PlayerPortal {
                 this.hitPointCalculation.set(response.character.hitPoints);
                 this.hitPointAdjustment.set(response.state.hitPoints.maximumAdjustment ?? 0);
     this.movement.set(response.character.movement ?? null);
+                this.activeEffects.set(response.activeEffects ?? []);
                 this.armorClass.set(response.character.armorClass ?? null);
                 this.training.set(response.character.training ?? null);
                 this.weapons.set(response.character.weapons ?? []);
@@ -903,6 +924,7 @@ export class PlayerPortal {
       this.hitPointCalculation.set(response.character.hitPoints);
       this.hitPointAdjustment.set(response.state.hitPoints.maximumAdjustment ?? 0);
     this.movement.set(response.character.movement ?? null);
+      this.activeEffects.set(response.activeEffects ?? []);
       this.armorClass.set(response.character.armorClass ?? null);
       this.training.set(response.character.training ?? null);
       this.weapons.set(response.character.weapons ?? []);

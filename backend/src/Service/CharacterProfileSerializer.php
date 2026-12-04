@@ -39,9 +39,10 @@ final readonly class CharacterProfileSerializer
     public function serialize(
         Character $character,
         array $progressionValues = [],
+        array $temporaryArmorEffects = [],
     ): array {
         return CharacterFeatureReadContext::read($character, $progressionValues, $this->featureResolver,
-            fn (CharacterFeatureReadContext $context): array => $this->serializeInContext($character, $progressionValues, $context));
+            fn (CharacterFeatureReadContext $context): array => $this->serializeInContext($character, $progressionValues, $context, $temporaryArmorEffects));
     }
 
     /** Dedicated MJ projection: no spell directory, attacks, training or action catalogue. */
@@ -108,11 +109,11 @@ final readonly class CharacterProfileSerializer
         );
     }
 
-    private function serializeInContext(Character $character, array $progressionValues, CharacterFeatureReadContext $featureContext): array
+    private function serializeInContext(Character $character, array $progressionValues, CharacterFeatureReadContext $featureContext, array $temporaryArmorEffects = []): array
     {
         $resources = $this->serializeResources($character, $progressionValues, $featureContext);
         $features = $featureContext->rulesFor($character, $progressionValues);
-        $armorEffects = $this->infusionArmorEffects->resolve($character);
+        $armorEffects = [...$this->infusionArmorEffects->resolve($character), ...$temporaryArmorEffects];
         foreach ($features as $rule) {
             $feature = $rule->getFeatureDefinition();
             if ($feature->getActivationType() !== \App\Enum\FeatureActivationType::Passive || $feature->getArmorClassEffects() === null) continue;
