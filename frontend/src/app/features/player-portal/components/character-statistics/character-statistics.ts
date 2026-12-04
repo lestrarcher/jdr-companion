@@ -1,4 +1,6 @@
 import { buildStats } from './skill-bonus';
+import { NgTemplateOutlet } from '@angular/common';
+import { RollIndicators } from './roll-indicators';
 import { calculateInitiative } from './initiative';
 import { Component, computed, input, signal } from '@angular/core';
 import { CharacterAbilityScore, CharacterArmorClass, CharacterMovement, CharacterFeatSummary, CharacterFeatureSummary, CharacterTraining } from '@core/services/character-api.service';
@@ -51,21 +53,17 @@ function initialOrdering(): Ordering {
 @Component({
   selector: 'app-character-statistics',
   standalone: true,
+  imports: [NgTemplateOutlet, RollIndicators],
   templateUrl: './character-statistics.html',
   styleUrl: './character-statistics.scss',
 })
 export class CharacterStatistics {
   readonly conditionalModifiers = input<import('@core/services/character-api.service').ConditionalModifier[]>([]);
-  readonly conditionalLabels = computed(() => this.conditionalModifiers().map(modifier => {
-    const skill = SKILLS.find(skill => skill.slug === modifier.scope);
-    if (modifier.type === 'skill-advantage' && skill) return `${modifier.source} : avantage aux tests de ${NAMES[skill.ability]} (${skill.name}).`;
-    const [ability, context] = modifier.scope.split(':');
-    const name = NAMES[ability as Ability];
-    if (modifier.type === 'saving-throw-bonus' && name && context === 'concentration') {
-      return `${modifier.source} : +${modifier.value} aux JS de ${name} pour maintenir la concentration uniquement.`;
-    }
-    return `${modifier.source} : ${modifier.scope}`;
-  }));
+  readonly constitutionSave = computed(() => this.saves().find(stat => stat.ability === 'constitution')!);
+  readonly concentrationBonuses = computed(() => this.conditionalModifiers().filter(m => m.type === 'saving-throw-bonus' && m.scope === 'constitution:concentration'));
+  readonly concentrationBonus = computed(() => this.constitutionSave().bonus + this.concentrationBonuses().reduce((sum, m) => sum + (m.value ?? 0), 0));
+  readonly concentrationSources = computed(() => ['JdS de Constitution : ' + this.format(this.constitutionSave().bonus),
+    ...this.concentrationBonuses().map(m => `${m.source} : ${this.format(m.value ?? 0)}`)].join(' ; '));
   armorContributionLabel(part: NonNullable<CharacterArmorClass['contributions']>[number]): string {
     if (part.kind === 'ability') return 'Bonus ' + part.label.replace(' retenue', '');
     if (part.kind === 'base' && part.source === 'Sans armure') return 'Base';
@@ -108,6 +106,10 @@ export class CharacterStatistics {
   readonly saves = computed(() => this.build(SAVES, 'SAVING_THROW'));
   readonly skills = computed(() => this.build(SKILLS, 'SKILL'));
   readonly trainedSaves = computed(() => this.saves().filter(stat => stat.proficient).sort(compare));
+  readonly summarySaves = computed(() => this.saves().filter(stat => stat.proficient || stat.ability === 'constitution'
+    || this.conditionalModifiers().some(m => m.type.startsWith('saving-throw-') && m.scope === stat.ability)).sort(compare));
+  readonly summarySkills = computed(() => this.skills().filter(stat => stat.proficient
+    || this.conditionalModifiers().some(m => m.type.startsWith('skill-') && m.scope === stat.slug)).sort(compare));
   readonly trainedSkills = computed(() => this.skills().filter(stat => stat.proficient).sort(compare));
   readonly alphabeticalSaves = computed(() => [...this.saves()].sort(compare));
   readonly alphabeticalSkills = computed(() => [...this.skills()].sort(compare));

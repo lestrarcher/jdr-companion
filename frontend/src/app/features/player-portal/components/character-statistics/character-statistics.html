@@ -1,4 +1,3 @@
-@for (label of conditionalLabels(); track $index) { <p class="conditional-modifier">{{ label }}</p> }
 <div class="character-statistics" [class.character-statistics--summary]="mode() === 'summary'">
   @if (mode() === 'summary') {
     <div class="statistics-derived statistics-derived--summary" aria-label="Statistiques secondaires">
@@ -48,16 +47,21 @@
       }
     </div>
     <div class="statistics-statblock">
-      <p><strong>Jets de sauvegarde</strong>
-        @for (stat of trainedSaves(); track stat.slug; let last = $last) {
-          {{ stat.name }} {{ format(stat.bonus) }}{{ last ? '' : ', ' }}
-        } @empty { <span class="muted">Aucune maîtrise</span> }
-      </p>
+      <p><strong>Jets de sauvegarde</strong></p>
+      @for (stat of summarySaves(); track stat.slug) {
+        <div class="statistics-entry">
+          <span class="statistics-mark" [attr.aria-label]="stat.proficient ? 'Maîtrisé' : 'Non maîtrisé'">{{ stat.proficient ? '●' : '○' }}</span>
+          <span>{{ stat.name }} <app-roll-indicators [modifiers]="conditionalModifiers()" category="saving-throw" [scopes]="[stat.ability]" /></span>
+          <strong>{{ format(stat.bonus) }}</strong>
+        </div>
+        @if (stat.ability === 'constitution') { <ng-container [ngTemplateOutlet]="concentrationRow" /> }
+      }
       <p><strong>Compétences</strong>
-        @for (stat of trainedSkills(); track stat.slug; let last = $last) {
-          {{ stat.name }} {{ format(stat.bonus) }}{{ last ? '' : ', ' }}
+        @for (stat of summarySkills(); track stat.slug; let last = $last) {
+          {{ stat.name }} {{ format(stat.bonus) }}<app-roll-indicators [modifiers]="conditionalModifiers()" [category]="stat.slug.startsWith('saving-throw-') ? 'saving-throw' : 'skill'" [scopes]="[stat.slug.startsWith('saving-throw-') ? stat.ability : stat.slug]" />{{ last ? '' : ', ' }}
         } @empty { <span class="muted">Aucune maîtrise</span> }
       </p>
+
     </div>
   } @else {
     <div class="statistics-detail-header">
@@ -122,13 +126,14 @@
             </header>
             <div class="statistics-entry statistics-entry--save" [class.trained]="group.save.proficient" [class.expertise]="group.save.expertise">
               <span class="statistics-mark" [attr.aria-label]="group.save.expertise ? 'Expertise' : group.save.proficient ? 'Maîtrisé' : 'Non maîtrisé'">{{ group.save.expertise ? '◆' : group.save.proficient ? '●' : '○' }}</span>
-              <span>Jet de sauvegarde</span>
+              <span>Jet de sauvegarde <app-roll-indicators [modifiers]="conditionalModifiers()" category="saving-throw" [scopes]="[group.ability]" /></span>
               <strong>{{ format(group.save.bonus) }}</strong>
             </div>
+            @if (group.ability === 'constitution') { <ng-container [ngTemplateOutlet]="concentrationRow" /> }
             @for (stat of group.skills; track stat.slug) {
               <div class="statistics-entry" [class.trained]="stat.proficient" [class.expertise]="stat.expertise">
                 <span class="statistics-mark" [attr.aria-label]="stat.expertise ? 'Expertise' : stat.proficient ? 'Maîtrisé' : 'Non maîtrisé'">{{ stat.expertise ? '◆' : stat.proficient ? '●' : '○' }}</span>
-                <span>{{ stat.name }}</span><strong>{{ format(stat.bonus) }}</strong>
+                <span>{{ stat.name }} <app-roll-indicators [modifiers]="conditionalModifiers()" [category]="stat.slug.startsWith('saving-throw-') ? 'saving-throw' : 'skill'" [scopes]="[stat.slug.startsWith('saving-throw-') ? stat.ability : stat.slug]" /></span><strong>{{ format(stat.bonus) }}</strong>
               </div>
             }
           </section>
@@ -151,8 +156,9 @@
             @for (stat of alphabeticalSaves(); track stat.slug) {
               <div class="statistics-entry" [class.trained]="stat.proficient" [class.expertise]="stat.expertise">
                 <span class="statistics-mark" [attr.aria-label]="stat.expertise ? 'Expertise' : stat.proficient ? 'Maîtrisé' : 'Non maîtrisé'">{{ stat.expertise ? '◆' : stat.proficient ? '●' : '○' }}</span>
-                <span>{{ stat.name }}</span><strong>{{ format(stat.bonus) }}</strong>
+                <span>{{ stat.name }} <app-roll-indicators [modifiers]="conditionalModifiers()" [category]="stat.slug.startsWith('saving-throw-') ? 'saving-throw' : 'skill'" [scopes]="[stat.slug.startsWith('saving-throw-') ? stat.ability : stat.slug]" /></span><strong>{{ format(stat.bonus) }}</strong>
               </div>
+              @if (stat.ability === 'constitution') { <ng-container [ngTemplateOutlet]="concentrationRow" /> }
             }
           </div>
         </section>
@@ -162,7 +168,7 @@
             @for (stat of alphabeticalSkills(); track stat.slug) {
               <div class="statistics-entry" [class.trained]="stat.proficient" [class.expertise]="stat.expertise">
                 <span class="statistics-mark" [attr.aria-label]="stat.expertise ? 'Expertise' : stat.proficient ? 'Maîtrisé' : 'Non maîtrisé'">{{ stat.expertise ? '◆' : stat.proficient ? '●' : '○' }}</span>
-                <span>{{ stat.name }} <small>({{ stat.ability === 'strength' ? 'FOR' : stat.ability === 'dexterity' ? 'DEX' : stat.ability === 'constitution' ? 'CON' : stat.ability === 'intelligence' ? 'INT' : stat.ability === 'wisdom' ? 'SAG' : 'CHA' }})</small></span>
+                <span>{{ stat.name }} <small>({{ stat.ability === 'strength' ? 'FOR' : stat.ability === 'dexterity' ? 'DEX' : stat.ability === 'constitution' ? 'CON' : stat.ability === 'intelligence' ? 'INT' : stat.ability === 'wisdom' ? 'SAG' : 'CHA' }})</small> <app-roll-indicators [modifiers]="conditionalModifiers()" category="skill" [scopes]="[stat.slug]" /></span>
                 <strong>{{ format(stat.bonus) }}</strong>
               </div>
             }
@@ -191,3 +197,11 @@
     <p class="statistics-legend"><span>○ Non maîtrisé</span><span>● Maîtrise</span><span>◆ Expertise</span></p>
   }
 </div>
+
+<ng-template #concentrationRow>
+  <div class="statistics-entry concentration-save" [title]="concentrationSources()">
+    <span class="statistics-mark" aria-hidden="true">↳</span>
+    <span>JdS de concentration <app-roll-indicators [modifiers]="conditionalModifiers()" category="saving-throw" [scopes]="['constitution', 'constitution:concentration']" /></span>
+    <strong>{{ format(concentrationBonus()) }}</strong>
+  </div>
+</ng-template>

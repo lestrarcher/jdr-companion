@@ -23,7 +23,7 @@
   {
     "key": "bladesong",
     "version": 1,
-    "name": "Chant de lame — Tasha",
+    "name": "Chant de lame",
     "sourceType": "class-feature",
     "sourceKey": "bladesinging-bladesong",
     "target": "self",

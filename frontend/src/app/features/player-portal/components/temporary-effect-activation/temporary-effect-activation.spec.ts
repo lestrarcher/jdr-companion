@@ -62,12 +62,11 @@ describe('Generic temporary effect activation', () => {
     ]); f.detectChanges();
     expect(f.componentInstance.saves().find(s => s.ability === 'constitution')?.bonus).toBe(2);
     expect(f.componentInstance.skills().find(s => s.slug === 'acrobatics')?.bonus).toBe(3);
-    expect(f.componentInstance.conditionalLabels()).toEqual([
-      'Chant de lame : avantage aux tests de Dextérité (Acrobaties).',
-      'Chant de lame : +4 aux JS de Constitution pour maintenir la concentration uniquement.',
-    ]);
+    expect(f.componentInstance.concentrationBonus()).toBe(6);
+    expect(f.nativeElement.querySelector('[title="Avantage : Chant de lame"]')).not.toBeNull();
     f.componentRef.setInput('conditionalModifiers', []); f.detectChanges();
     expect(f.nativeElement.querySelector('.conditional-modifier')).toBeNull();
+    expect(f.componentInstance.concentrationBonus()).toBe(2);
   });
 
   it('uses the shared effect detail and confirmation for player and GM', () => {
