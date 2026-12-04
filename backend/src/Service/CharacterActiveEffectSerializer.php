@@ -56,6 +56,7 @@ final readonly class CharacterActiveEffectSerializer
 
     private function describe(array $modifier): string
     {
+        if (RollModifierSchema::isRollType($modifier['type'])) return RollModifierSchema::describe($modifier);
         return match ($modifier['type']) {
             'armor-class-formula' => 'CA : '.$modifier['formula']['value']
                 . match ($modifier['formula']['dexterity']) {
@@ -65,8 +66,6 @@ final readonly class CharacterActiveEffectSerializer
                 .' (formule alternative)',
             'armor-class-bonus' => 'CA : +'.$modifier['value'],
             'walking-speed-bonus' => 'Marche : +'.$modifier['value'].' m',
-            'skill-advantage' => 'Avantage aux tests d’Acrobaties',
-            'saving-throw-bonus' => 'JS de CON pour maintenir la concentration : +'.$modifier['value'],
         };
     }
 }

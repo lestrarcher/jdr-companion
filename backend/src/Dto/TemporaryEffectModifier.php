@@ -7,7 +7,7 @@ namespace App\Dto;
 use App\Enum\{Ability, TemporaryEffectModifierType};
 use App\Service\ArmorClassEffectSchema;
 
-/** Only the five operations needed by the pilots are supported. */
+/** Versioned temporary effect operation; roll definitions use the shared schema. */
 final readonly class TemporaryEffectModifier
 {
     private function __construct(
@@ -26,12 +26,18 @@ final readonly class TemporaryEffectModifier
             || !is_string($data['type'] ?? null) || ($type = TemporaryEffectModifierType::tryFrom($data['type'])) === null) {
             throw new \InvalidArgumentException('Identité de modificateur invalide.');
         }
+        if (\App\Service\RollModifierSchema::isRollType($type->value)) {
+            \App\Service\RollModifierSchema::validate([$data]);
+            return new self($data['key'], $type, $data['value'] ?? null,
+                isset($data['ability']) ? Ability::from($data['ability']) : null,
+                $data['minimum'] ?? null, $data['scope']);
+        }
         $allowed = match ($type) {
             TemporaryEffectModifierType::ArmorClassFormula => ['formula'],
-            TemporaryEffectModifierType::SkillAdvantage => ['scope'],
+
             TemporaryEffectModifierType::WalkingSpeedBonus => ['value'],
             TemporaryEffectModifierType::ArmorClassBonus => ['value', 'ability', 'minimum'],
-            TemporaryEffectModifierType::SavingThrowBonus => ['value', 'ability', 'minimum', 'scope'],
+            default => throw new \LogicException('Type non pris en charge.'),
         };
         if (array_diff(array_keys($data), ['key', 'type', ...$allowed])) throw new \InvalidArgumentException('Champ de modificateur inconnu.');
         if ($type === TemporaryEffectModifierType::ArmorClassFormula) {
@@ -40,13 +46,6 @@ final readonly class TemporaryEffectModifier
             ArmorClassEffectSchema::validate([$formula]);
             if ($formula['type'] !== 'formula') throw new \InvalidArgumentException('Formule alternative requise.');
             return new self($data['key'], $type, formula: $formula);
-        }
-        if ($type === TemporaryEffectModifierType::SkillAdvantage) {
-            if (($data['scope'] ?? null) !== 'acrobatics') throw new \InvalidArgumentException('Compétence non prise en charge.');
-            return new self($data['key'], $type, scope: 'acrobatics');
-        }
-        if ($type === TemporaryEffectModifierType::SavingThrowBonus && ($data['scope'] ?? null) !== 'constitution:concentration') {
-            throw new \InvalidArgumentException('Le bonus doit être limité aux sauvegardes de concentration.');
         }
         $ability = null;
         if (array_key_exists('ability', $data)) {
@@ -67,7 +66,11 @@ final readonly class TemporaryEffectModifier
         $result = ['key' => $this->key, 'type' => $this->type->value];
         if ($this->formula !== null) return $result + ['formula' => $this->formula];
         if ($this->scope !== null) $result['scope'] = $this->scope;
-        if ($this->type === TemporaryEffectModifierType::SkillAdvantage) return $result;
+        if (\App\Service\RollModifierSchema::isRollType($this->type->value)) {
+            if ($this->ability !== null) $result += ['ability' => $this->ability->value, 'minimum' => $this->minimum];
+            elseif ($this->value !== null) $result['value'] = $this->value;
+            return \App\Service\RollModifierSchema::resolve($result, $abilityModifiers);
+        }
         if ($this->ability !== null) {
             $modifier = $abilityModifiers[$this->ability->value] ?? null;
             if (!is_int($modifier)) throw new \InvalidArgumentException('Modificateur de caractéristique explicite manquant.');

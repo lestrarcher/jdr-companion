@@ -1,20 +1,19 @@
 import { Component, computed, input } from '@angular/core';
 import type { ConditionalModifier } from '@core/services/character-api.service';
+import { resolveRollModifiers, type RollCategory } from './roll-modifiers';
 
 @Component({
   selector: 'app-roll-indicators',
-  template: `@for (indicator of indicators(); track indicator.kind) {
-    <span class="roll-indicator" [class.disadvantage]="indicator.kind === 'disadvantage'"
-      tabindex="0" role="img" [attr.aria-label]="indicator.label" [title]="indicator.label">{{ indicator.kind === 'advantage' ? '▲' : '▼' }}</span>
+  template: `@if (resolved().state !== 'normal') {
+    <span class="roll-indicator" [class.disadvantage]="resolved().state === 'disadvantage'" [class.cancelled]="resolved().state === 'cancelled'"
+      tabindex="0" role="img" [attr.aria-label]="resolved().indicatorLabel" [title]="resolved().indicatorLabel">{{ resolved().state === 'advantage' ? '▲' : resolved().state === 'disadvantage' ? '▼' : '↔' }}</span>
   }`,
-  styles: `:host { display: inline; } .roll-indicator { color: #75d991; font-size: .7rem; margin-inline-start: .35rem; cursor: help; } .disadvantage { color: #f27b7b; }`,
+  styles: `:host { display: inline; } .roll-indicator { color: #75d991; font-size: .7rem; margin-inline-start: .35rem; cursor: help; } .disadvantage { color: #f27b7b; } .cancelled { color: #b9b5c1; }`,
 })
 export class RollIndicators {
   readonly modifiers = input<ConditionalModifier[]>([]);
   readonly scopes = input.required<string[]>();
-  readonly category = input.required<'skill' | 'saving-throw'>();
-  readonly indicators = computed(() => ['advantage', 'disadvantage'].flatMap(kind => {
-    const sources = [...new Set(this.modifiers().filter(m => m.type === `${this.category()}-${kind}` && this.scopes().includes(m.scope)).map(m => m.source))];
-    return sources.length ? [{kind, label: `${kind === 'advantage' ? 'Avantage' : 'Désavantage'} : ${sources.join(', ')}`}] : [];
-  }));
+  readonly category = input.required<RollCategory>();
+  readonly ability = input<string>();
+  readonly resolved = computed(() => resolveRollModifiers(this.modifiers(), {category: this.category(), scopes: this.scopes(), ability: this.ability()}));
 }

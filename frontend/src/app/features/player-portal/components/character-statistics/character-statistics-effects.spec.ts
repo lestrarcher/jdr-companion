@@ -42,8 +42,8 @@ describe('Temporary effects on statistic rows', () => {
     expect(f.componentInstance.constitutionSave().bonus).toBe(5);
     expect(f.componentInstance.concentrationBonus()).toBe(9);
     const concentration = f.nativeElement.querySelector('.concentration-save');
-    expect(concentration.querySelector('[title="Avantage : Protection"]')).not.toBeNull();
-    expect(concentration.querySelector('[title="Désavantage : Malédiction"].disadvantage')).not.toBeNull();
+    expect(concentration.querySelectorAll('.roll-indicator')).toHaveLength(1);
+    expect(concentration.querySelector('.cancelled').title).toContain('Avantage : Protection ; Désavantage : Malédiction');
     expect(concentration.previousElementSibling.querySelector('[title="Avantage : Protection"]')).toBeNull();
     expect(f.nativeElement.querySelector('[title="Désavantage : Entrave"]').closest('.statistics-entry').textContent).toContain('Athlétisme');
   });

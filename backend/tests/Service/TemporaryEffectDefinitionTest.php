@@ -79,7 +79,7 @@ final class TemporaryEffectDefinitionTest extends TestCase
         yield [['key' => 'bonus', 'type' => 'armor-class-bonus', 'ability' => 'intelligence', 'minimum' => 1, 'value' => 3]];
         yield [['key' => 'bonus', 'type' => 'armor-class-bonus', 'ability' => 'unknown', 'minimum' => 1]];
         yield [['key' => 'bonus', 'type' => 'armor-class-bonus', 'value' => 3, 'duration' => 60]];
-        yield [['key' => 'bonus', 'type' => 'saving-throw-bonus', 'value' => 3, 'scope' => 'constitution']];
+        yield [['key' => 'bonus', 'type' => 'saving-throw-bonus', 'value' => 3, 'scope' => 'constitution:unknown']];
         yield [['key' => 'bonus', 'type' => 'skill-advantage', 'scope' => 'all']];
         yield [['key' => 'bonus', 'type' => 'walking-speed-bonus', 'value' => -3]];
         yield [['key' => 'bonus', 'type' => 'armor-class-formula', 'formula' => ['type' => 'formula', 'value' => 13]]];

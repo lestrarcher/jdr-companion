@@ -144,8 +144,10 @@ export interface TemporaryEffectActivation {
 }
 
 export interface ConditionalModifier {
+  identity?: string;
+  effectId?: number;
   key: string;
-  type: 'skill-advantage' | 'skill-disadvantage' | 'saving-throw-bonus' | 'saving-throw-advantage' | 'saving-throw-disadvantage';
+  type: `${'skill' | 'ability-check' | 'saving-throw'}-${'advantage' | 'disadvantage' | 'bonus'}`;
   scope: string;
   source: string;
   value?: number;

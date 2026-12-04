@@ -25,6 +25,7 @@ import { TURN_SECTIONS, MOVEMENT_RULES, TurnRule } from './turn-rules';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PlayerTurn {
+  readonly conditionalModifiers = input<import('@core/services/character-api.service').ConditionalModifier[]>([]);
   readonly effectActivated = output<string>();
   readonly classSummary = input<CharacterClassSummary[]>([]);
   private classLevel(...names: string[]): number {
@@ -99,7 +100,7 @@ export class PlayerTurn {
   readonly training = input<CharacterTraining | null>(null);
   readonly proficiencyBonus = input(0);
   readonly beastProficiencies = input<unknown>(null);
-  readonly athletics = computed(() => athleticsBonus(this.abilities(), this.training(), this.proficiencyBonus(), this.beastProficiencies()));
+  readonly athletics = computed(() => athleticsBonus(this.abilities(), this.training(), this.proficiencyBonus(), this.beastProficiencies(), this.conditionalModifiers()));
   readonly attackOptions = TURN_SECTIONS[0].rules.filter(r => r.id === 'grapple' || r.id === 'shove');
   readonly attackRows = computed(() => [...this.weapons(), ...this.attackOptions.map(option => ({
     id: `turn-${option.id}`, name: option.id === 'grapple' ? 'Agripper' : 'Bousculer',
