@@ -5,6 +5,22 @@ namespace App\Service;
 /** Common projection boundary. Future providers pass resolved, explicitly sourced contributions here. */
 final class CharacterRollModifierCollector
 {
+    /** @param iterable<\App\Entity\CharacterFeatureRule> $rules Already resolved with explicit progression context. */
+    public static function fromFeatures(iterable $rules, array $abilityModifiers): array
+    {
+        $contributions = [];
+        foreach ($rules as $rule) {
+            $feature = $rule->getFeatureDefinition();
+            foreach ($feature->getRollModifiers() as $modifier) {
+                $contributions[] = RollModifierSchema::resolve($modifier, $abilityModifiers) + [
+                    'identity' => 'feature:'.($feature->getId() ?? $feature->getSlug()),
+                    'source' => $feature->getName(),
+                ];
+            }
+        }
+        return self::collect($contributions);
+    }
+
     public static function collect(array ...$sources): array
     {
         $collected = [];

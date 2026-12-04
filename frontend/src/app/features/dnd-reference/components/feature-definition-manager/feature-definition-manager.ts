@@ -1,3 +1,4 @@
+import { FeatureModifiers } from './components/feature-modifiers/feature-modifiers';
 import { FeatureDetails } from './components/feature-details/feature-details';
 import { FeatureAttacks } from './components/feature-attacks/feature-attacks';
 import { FeatureSpells } from './components/feature-spells/feature-spells';
@@ -37,7 +38,7 @@ interface FeatureForm {
 @Component({
   selector: 'app-feature-definition-manager',
   standalone: true,
-  imports: [FormsModule, FeatureDetails, FeatureAttacks, FeatureSpells, FeatureProficiencies, FeatureDirectAssignments, FeatureChoices],
+  imports: [FormsModule, FeatureModifiers, FeatureDetails, FeatureAttacks, FeatureSpells, FeatureProficiencies, FeatureDirectAssignments, FeatureChoices],
   providers: [ReferenceFeatureEditorApiService, ReferenceCatalogueEditorApiService],
   templateUrl: './feature-definition-manager.html',
   styleUrl: './feature-definition-manager.scss',
@@ -141,7 +142,7 @@ export class FeatureDefinitionManager {
     });
   }
 
-  protected readonly activeEditorTab = signal<'general' | 'attacks' | 'spells' | 'proficiencies' | 'assignments' | 'choices'>('general');
+  protected readonly activeEditorTab = signal<'general' | 'attacks' | 'spells' | 'proficiencies' | 'assignments' | 'choices' | 'modifiers'>('general');
   public readonly choicesOpened = signal(false);
   protected readonly choiceRows = signal<CustomChoiceRow[]>([]);
   public readonly choiceRules = signal<{ id: number; sourceName: string; unlockLevel: number }[]>([]);
@@ -468,6 +469,9 @@ console.log('Casting payload:', casting);
     });
   }
 
+  public rollModifiers: import('@core/services/legacy-character-feature-api.service').RollModifierDefinition[] = [];
+  public rollModifierScopes: import('@core/services/legacy-character-feature-api.service').RollModifierScopes = { skills: [], abilities: [] };
+  public rollModifiersEdited = false;
   public attackEffects: FeatureAttackEffect[] = [];
   public attackEffectsEdited = false;
   public readonly damageTypes = Object.entries({ acid: 'Acide', bludgeoning: 'Contondants', cold: 'Froid', fire: 'Feu', force: 'Force', lightning: 'Foudre', necrotic: 'Nécrotiques', piercing: 'Perforants', poison: 'Poison', psychic: 'Psychiques', radiant: 'Radiants', slashing: 'Tranchants', thunder: 'Tonnerre' });
@@ -517,6 +521,8 @@ console.log('Casting payload:', casting);
     this.editProficiencies(feature.id);
     this.loadFeatureAssignments(feature.id);
     this.spellGrants.set([]); this.spellGrantEditing.set(false); this.loadSpellGrants(feature.id);
+    this.rollModifiers = structuredClone(feature.rollModifiers ?? []);
+    this.rollModifiersEdited = false;
     this.attackEffects = structuredClone((feature as CharacterFeatureDefinition & { attackEffects?: FeatureAttackEffect[] }).attackEffects ?? []);
     this.attackEffectsEdited = false;
     this.form = {
@@ -546,6 +552,8 @@ console.log('Casting payload:', casting);
     this.selectedFeatureId.set(null);
     this.featureAssignments.set([]);
     this.spellGrants.set([]); this.spellGrantEditing.set(false);
+    this.rollModifiers = [];
+    this.rollModifiersEdited = false;
     this.attackEffects = [];
     this.attackEffectsEdited = false;
     this.form = this.emptyForm();
@@ -565,6 +573,7 @@ console.log('Casting payload:', casting);
     }
 
     const payload: SaveFeaturePayload & { attackEffects?: FeatureAttackEffect[] } = {
+      ...(this.rollModifiersEdited ? { rollModifiers: structuredClone(this.rollModifiers) } : {}),
       ...(this.attackEffectsEdited ? { attackEffects: this.attackEffects.map(effect => {
         const copy = { ...effect };
         if (!copy.profileKey) { delete copy.profileKey; delete copy.rank; }
@@ -651,6 +660,7 @@ console.log('Casting payload:', casting);
       next: result => {
         this.features.set(this.sortFeatures(result.features.features));
         this.activationTypes.set(result.features.activationTypes);
+        this.rollModifierScopes = result.features.rollModifierScopes ?? { skills: [], abilities: [] };
         this.resources.set(
           [...result.resources.resources].sort((first, second) =>
             first.name.localeCompare(second.name, 'fr'),

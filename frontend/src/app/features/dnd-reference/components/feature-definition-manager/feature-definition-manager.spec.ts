@@ -25,6 +25,25 @@ function setup(choiceAllowed = true) {
   return { fixture, component, api };
 }
 describe('Grant casting configuration', () => {
+  it('keeps modifiers in the parent draft and saves them with the feature', () => {
+    const {fixture, component, api} = setup();
+    const saved = {...component.features()[0], rollModifiers:[{key:'intuition',type:'skill-advantage',scope:'insight'}]};
+    component.editProficiencies = vi.fn(); component.loadFeatureAssignments = vi.fn();
+    component.selectFeature(saved);
+    component.rollModifiers[0].scope = 'perception';
+    expect(saved.rollModifiers[0].scope).toBe('insight');
+    component.selectFeature(saved);
+    expect(component.rollModifiers[0].scope).toBe('insight');
+    component.rollModifiers = []; component.rollModifiersEdited = true;
+    const update = vi.fn((_id, payload) => of({feature:{...saved,...payload}}));
+    (api as any).updateFeature = update;
+    component.save();
+    expect(update).toHaveBeenCalledWith(1, expect.objectContaining({rollModifiers:[]}));
+    expect(component.rollModifiersEdited).toBe(false);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelectorAll('.feature-editor-tabs button')).toHaveLength(7);
+    component.startCreation(); expect(component.rollModifiers).toEqual([]);
+  });
   it.each([false, true])('limits choice mode according to the server capability (%s)', async choiceAllowed => {
     const {fixture, component, api} = setup(choiceAllowed);
     component.startSpellGrant(); fixture.detectChanges(); await fixture.whenStable();

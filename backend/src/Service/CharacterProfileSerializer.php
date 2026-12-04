@@ -114,6 +114,12 @@ final readonly class CharacterProfileSerializer
     {
         $resources = $this->serializeResources($character, $progressionValues, $featureContext);
         $features = $featureContext->rulesFor($character, $progressionValues);
+        $rollAbilities = [];
+        foreach ($features as $rule) foreach ($rule->getFeatureDefinition()->getRollModifiers() as $modifier) {
+            if (isset($modifier['ability']) && !isset($rollAbilities[$modifier['ability']])) {
+                $rollAbilities[$modifier['ability']] = $this->abilityCalculator->calculate($character, Ability::from($modifier['ability']), progressionValues: $progressionValues, featureContext: $featureContext)->modifier();
+            }
+        }
         $armorEffects = [...$this->infusionArmorEffects->resolve($character), ...$temporaryArmorEffects];
         foreach ($features as $rule) {
             $feature = $rule->getFeatureDefinition();
@@ -143,7 +149,7 @@ final readonly class CharacterProfileSerializer
                 $features,
             ), $temporaryContributions),
             'armorClass' => $this->armorClassCalculator->calculate($character, $armorEffects),
-            'conditionalModifiers' => CharacterRollModifierCollector::collect($temporaryContributions),
+            'conditionalModifiers' => CharacterRollModifierCollector::collect(CharacterRollModifierCollector::fromFeatures($features, $rollAbilities), $temporaryContributions),
             'training' => $training,
             'weapons' => $this->weaponCalculator->calculate($character, $training, $this->infusionArmorEffects->itemProperties($character, true), $features),
             'hitPoints' => $this->hitPointCalculator->calculate($character, $progressionValues, $featureContext)->toArray(),

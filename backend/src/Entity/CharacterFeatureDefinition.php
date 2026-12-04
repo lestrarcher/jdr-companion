@@ -16,6 +16,18 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\HasLifecycleCallbacks]
 class CharacterFeatureDefinition
 {
+    #[ORM\Column(type: 'json', options: ['default' => '[]'])]
+    private array $rollModifiers = [];
+
+    public function getRollModifiers(): array { return $this->rollModifiers; }
+
+    public function configureRollModifiers(array $modifiers): static
+    {
+        $this->rollModifiers = \App\Service\RollModifierSchema::validate($modifiers);
+        $this->touch();
+        return $this;
+    }
+
     #[ORM\Column(type: 'json', nullable: true)]
     private ?array $abilityScoreEffects = null;
 

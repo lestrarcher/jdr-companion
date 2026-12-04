@@ -1,0 +1,28 @@
+<section class="natural-attack-editor">
+  <h3>Modificateurs de jets permanents</h3>
+  <p>Ces modificateurs s’appliquent tant que le personnage possède cette capacité active. Enregistrez la capacité pour conserver vos modifications.</p>
+  @for (row of editor().rollModifiers; track row.key; let i = $index) {
+    <article class="natural-attack-profile"><header class="attack-header"><h4>{{ summary(row) }}</h4><div class="attack-actions">
+      <button type="button" class="grant-button" (click)="open(modifierDialog, i)">Modifier</button>
+      <button type="button" class="grant-button grant-button--danger" (click)="remove(i)">Supprimer</button>
+    </div></header></article>
+  }
+  <button type="button" class="grant-button" [disabled]="editor().rollModifiers.length >= 20" (click)="open(modifierDialog)">Ajouter</button>
+</section>
+<dialog #modifierDialog class="attack-dialog" (cancel)="draft = null">
+  @if (draft; as row) {
+    <h3>{{ index < 0 ? 'Ajouter' : 'Modifier' }} un modificateur</h3>
+    <label>Catégorie<select [(ngModel)]="category" [ngModelOptions]="{standalone: true}" (ngModelChange)="changeCategory()"><option value="skill">Compétence</option><option value="ability-check">Test de caractéristique</option><option value="saving-throw">Jet de sauvegarde</option><option value="concentration">Concentration</option></select></label>
+    @if (category !== 'concentration') { <label>Cible<select [(ngModel)]="row.scope" [ngModelOptions]="{standalone: true}">@for (target of targets; track target.value) { <option [value]="target.value">{{ target.label }}</option> }</select></label> }
+    <label>Type<select [(ngModel)]="operation" [ngModelOptions]="{standalone: true}"><option value="advantage">Avantage</option><option value="disadvantage">Désavantage</option><option value="bonus">Bonus</option></select></label>
+    @if (operation === 'bonus') {
+      <label>Calcul<select [(ngModel)]="dynamic" [ngModelOptions]="{standalone: true}"><option [ngValue]="false">Valeur fixe</option><option [ngValue]="true">Modificateur de caractéristique</option></select></label>
+      @if (dynamic) {
+        <label>Caractéristique<select [(ngModel)]="row.ability" [ngModelOptions]="{standalone: true}">@for (ability of editor().rollModifierScopes.abilities; track ability.value) { <option [value]="ability.value">{{ ability.label }}</option> }</select></label>
+        <label>Minimum<input type="number" min="0" max="30" step="1" [(ngModel)]="row.minimum" [ngModelOptions]="{standalone: true}" /></label>
+      } @else { <label>Valeur<input type="number" min="-30" max="30" step="1" [(ngModel)]="row.value" [ngModelOptions]="{standalone: true}" /></label> }
+    }
+    @if (error) { <p role="alert">{{ error }}</p> }
+    <footer class="attack-actions"><button type="button" class="grant-button" (click)="cancel(modifierDialog)">Annuler</button><button type="button" class="grant-button grant-button--primary" (click)="save(modifierDialog)">Valider</button></footer>
+  }
+</dialog>

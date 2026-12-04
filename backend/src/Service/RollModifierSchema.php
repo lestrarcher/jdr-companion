@@ -24,9 +24,10 @@ final class RollModifierSchema
     }
 
     /** Validates definitions, not resolved contributions carrying provenance metadata. */
-    public static function validate(array $rows): array
+    public static function validate(mixed $rows): array
     {
-        if (!array_is_list($rows) || count($rows) > 20) throw new \InvalidArgumentException('Liste de modificateurs de jets invalide.');
+        if (!is_array($rows) || !array_is_list($rows) || count($rows) > 20) throw new \InvalidArgumentException('Liste de modificateurs de jets invalide.');
+        $rows = array_map(static fn ($row) => $row instanceof \stdClass ? get_object_vars($row) : $row, $rows);
         $keys = [];
         foreach ($rows as $row) {
             if (!is_array($row) || !is_string($row['key'] ?? null) || !preg_match('/\A[a-z][a-z0-9-]{0,49}\z/', $row['key'])
