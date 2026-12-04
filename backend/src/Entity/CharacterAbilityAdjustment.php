@@ -87,6 +87,36 @@ class CharacterAbilityAdjustment
         return $this->id;
     }
 
+    public function isNarrativeIncrease(): bool
+    {
+        return $this->source === AbilityAdjustmentSource::Narrative && $this->operation === AbilityAdjustmentOperation::Increase;
+    }
+
+    public function updateNarrative(Ability $ability, int $value, string $label, ?string $description): void
+    {
+        if (!$this->isNarrativeIncrease()) {
+            throw new \DomainException('Seuls les ajustements narratifs additifs peuvent être modifiés.');
+        }
+        $label = trim($label);
+        if ($value === 0 || $label === '' || mb_strlen($label) > 150) {
+            throw new \DomainException('Valeur non nulle et motif de 1 à 150 caractères requis.');
+        }
+        if ($value < -2147483648 || $value > 2147483647) {
+            throw new \DomainException('La valeur dépasse la capacité de stockage des ajustements.');
+        }
+        $this->ability = $ability;
+        $this->value = $value;
+        $this->label = $label;
+        $this->setDescription($description);
+    }
+
+    public function toArray(): array
+    {
+        return ['id' => $this->id, 'ability' => $this->ability->value,
+            'operation' => $this->operation->value, 'source' => $this->source->value,
+            'value' => $this->value, 'label' => $this->label, 'description' => $this->description];
+    }
+
     public function getCharacter(): Character
     {
         return $this->character;

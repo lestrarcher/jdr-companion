@@ -66,6 +66,19 @@ describe('Character list/detail separation', () => {
     expect(reference.getCampaignReference).not.toHaveBeenCalled();
     expect(c.profile().id).toBe(7);
   });
+
+  it('refreshes profile and level-up options after adjustments and ignores stale options', () => {
+    const c = detail();
+    const first = new Subject(); const second = new Subject();
+    api.getLevelUpOptions.mockReturnValueOnce(first).mockReturnValueOnce(second);
+    c.abilityAdjustmentsUpdated({ id: 7, abilities: [{ effectiveValue: 12 }] });
+    expect(c.profile().abilities[0].effectiveValue).toBe(12);
+    expect(c.levelUpOptions()).toBeNull();
+    c.abilityAdjustmentsUpdated({ id: 7, abilities: [{ effectiveValue: 14 }] });
+    second.next({ canLevelUp: true }); first.next({ canLevelUp: false });
+    expect(c.levelUpOptions().canLevelUp).toBe(true);
+    expect(api.getLevelUpOptions).toHaveBeenLastCalledWith(2, 7);
+  });
   it.each(['0','-1','bad','1.5','9007199254740992'])('rejects invalid character identifier %s without requests', id => {
     params['characterId']=id; const c=detail();
     expect(api.getProfile).not.toHaveBeenCalled();

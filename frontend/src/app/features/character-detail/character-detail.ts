@@ -22,6 +22,7 @@ import { CharacterAbilitiesResources } from './components/character-abilities-re
 import { CharacterEquipment } from './components/character-equipment/character-equipment';
 import { CharacterHistory } from './components/character-history/character-history';
 import { CharacterSpells } from './components/character-spells/character-spells';
+import { CharacterAbilityAdjustments } from './components/character-ability-adjustments/character-ability-adjustments';
 
 type CharacterEditor =
   | 'training'
@@ -38,6 +39,7 @@ type CharacterEditor =
     CharacterProgressions,
     CharacterTraining,
     CharacterSheet,
+    CharacterAbilityAdjustments,
     CharacterAbilitiesResources,
     CharacterEquipment,
     CharacterHistory,
@@ -97,6 +99,18 @@ export class CharacterDetail {
   protected readonly profile = signal<CharacterProfileModel | null>(null);
   protected readonly levelUpOptions = signal<LevelUpOptions | null>(null);
   protected readonly activeEditor = signal<CharacterEditor>(null);
+  protected readonly abilityAdjustmentsOpened = signal(false);
+  private adjustmentRefresh = 0;
+
+  protected abilityAdjustmentsUpdated(profile: CharacterProfileModel): void {
+    this.profile.set(profile);
+    this.levelUpOptions.set(null);
+    const generation = ++this.adjustmentRefresh;
+    this.characterApi.getLevelUpOptions(this.campaignId, this.characterId).subscribe({
+      next: options => { if (generation === this.adjustmentRefresh) this.levelUpOptions.set(options); },
+      error: () => { if (generation === this.adjustmentRefresh) this.profileError.set('Ajustements enregistrés. Actualisez la fiche pour recharger les options de niveau.'); },
+    });
+  }
   protected readonly progressions = signal<ProgressionReference[]>([]);
   protected readonly profileLoading = signal(false);
   protected readonly profileError = signal<string | null>(null);

@@ -20,6 +20,7 @@ export class CharacterSheet {
   readonly refreshRequested = output<void>();
   readonly levelUpRequested = output<void>();
   readonly hitPointHistoryRequested = output<void>();
+  readonly abilityAdjustmentsRequested = output<void>();
 
   protected progressionLabel(character: CharacterApiResponse): string {
     if (character.totalLevel === 0 || character.classLevels.length === 0) {

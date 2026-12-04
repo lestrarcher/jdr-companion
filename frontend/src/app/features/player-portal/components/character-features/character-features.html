@@ -11,6 +11,9 @@
             @if (ability.effectiveValue !== ability.baseValue) {
               <dd class="character-ability__base">Base {{ ability.baseValue }}</dd>
             }
+            @for (adjustment of ability.permanentAdjustments ?? []; track adjustment.id) {
+              <dd class="character-ability__base" [title]="adjustment.description ?? ''">{{ adjustment.label }} : {{ adjustment.operation === 'set' ? '=' : adjustment.value > 0 ? '+' : '' }}{{ adjustment.value }}</dd>
+            }
           </div>
         }
       </dl>

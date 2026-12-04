@@ -149,9 +149,18 @@ final readonly class CharacterProfileSerializer
                 $character->getClassLevels()->toArray(),
             ),
             'classSummary' => $this->serializeClassSummary($character),
+            'abilityAdjustments' => array_values(array_map(
+                static fn ($adjustment): array => $adjustment->toArray(),
+                $character->getAbilityAdjustments()->toArray(),
+            )),
             'abilities' => array_map(
                 fn (Ability $ability): array =>
-                    $this->abilityCalculator->calculate($character, $ability, progressionValues: $progressionValues, featureContext: $featureContext)->toArray(),
+                    $this->abilityCalculator->calculate($character, $ability, progressionValues: $progressionValues, featureContext: $featureContext)->toArray() + [
+                        'permanentAdjustments' => array_values(array_map(
+                            static fn ($adjustment): array => $adjustment->toArray(),
+                            $character->getAbilityAdjustments()->filter(static fn ($adjustment): bool => $adjustment->getAbility() === $ability)->toArray(),
+                        )),
+                    ],
                 Ability::cases(),
             ),
             'feats' => array_map(

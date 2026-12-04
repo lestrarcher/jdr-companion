@@ -1,0 +1,37 @@
+<dialog #dialog aria-labelledby="permanent-adjustments-title" (cancel)="close($event)">
+  <header>
+    <h2 id="permanent-adjustments-title">Ajustements permanents</h2>
+    <button type="button" (click)="close()" [disabled]="busy()" aria-label="Fermer">✕</button>
+  </header>
+  <p>Bonus et malus narratifs de {{ character().name }}. Les valeurs de base restent inchangées.</p>
+  <ul>
+    @for (entry of adjustments(); track entry.id) {
+      <li>
+        <div><strong>{{ entry.label }}</strong>
+          @for (ability of character().abilities; track ability.ability) {
+            @if (ability.ability === entry.ability) { <span>{{ ability.label }} : {{ entry.value > 0 ? '+' : '' }}{{ entry.value }}</span> }
+          }
+          @if (entry.description) { <p>{{ entry.description }}</p> }
+        </div>
+        <button type="button" (click)="edit(entry)" [disabled]="busy()">Modifier</button>
+        <button type="button" (click)="remove(entry)" [disabled]="busy()">Supprimer</button>
+      </li>
+    } @empty { <li>Aucun ajustement narratif permanent.</li> }
+  </ul>
+  <form (ngSubmit)="save()" #form="ngForm">
+    <fieldset [disabled]="busy()">
+      <legend>{{ editingId === null ? 'Ajouter un ajustement' : 'Modifier l’ajustement' }}</legend>
+      <label>Caractéristique<select name="ability" [(ngModel)]="draft.ability" required>
+        @for (ability of character().abilities; track ability.ability) { <option [value]="ability.ability">{{ ability.label }}</option> }
+      </select></label>
+      <label>Bonus / malus<input name="value" type="number" step="1" required [(ngModel)]="draft.value" /></label>
+      <label>Motif<input name="label" maxlength="150" required [(ngModel)]="draft.label" /></label>
+      <label>Description (facultative)<textarea name="description" [(ngModel)]="draft.description"></textarea></label>
+      <footer>
+        @if (editingId !== null) { <button type="button" (click)="reset()">Annuler la modification</button> }
+        <button type="submit" [disabled]="form.invalid || draft.value === 0">{{ busy() ? 'Enregistrement…' : editingId === null ? 'Ajouter' : 'Enregistrer' }}</button>
+      </footer>
+    </fieldset>
+  </form>
+  @if (error()) { <p role="alert">{{ error() }}</p> }
+</dialog>
