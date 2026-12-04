@@ -7,6 +7,17 @@ import { CharacterStatistics } from './character-statistics';
 const modifier = (type: ConditionalModifier['type'], scope: string, value?: number, source = 'Source'): ConditionalModifier => ({key: `${type}-${scope}`, type, scope, source, ...(value === undefined ? {} : {value})});
 
 describe('Source-independent roll modifiers', () => {
+  it('cancels armor disadvantage against permanent Stealth advantage and preserves both sources', () => {
+    const permanent = {...modifier('skill-advantage', 'stealth', undefined, 'Pas léger'), identity:'feature:7'};
+    const armor = {...modifier('skill-disadvantage', 'stealth', undefined, 'Cotte de mailles'), identity:'equipment:12'};
+    const target = {category:'skill' as const, scopes:['stealth'], ability:'dexterity'};
+    const equipped = resolveRollModifiers([permanent, armor], target);
+    expect(equipped.state).toBe('cancelled');
+    expect(equipped.indicatorLabel).toContain('Pas léger');
+    expect(equipped.indicatorLabel).toContain('Cotte de mailles');
+    expect(resolveRollModifiers([armor], target).state).toBe('disadvantage');
+    expect(resolveRollModifiers([permanent], target).state).toBe('advantage');
+  });
   it('resolves Intuition advantage, Discrétion disadvantage and fixed skill bonuses', () => {
     const modifiers = [modifier('skill-advantage', 'insight'), modifier('skill-disadvantage', 'stealth'), modifier('skill-bonus', 'insight', 3)];
     expect(resolveRollModifiers(modifiers, {category: 'skill', scopes: ['insight'], ability: 'wisdom'})).toMatchObject({state: 'advantage', bonus: 3});

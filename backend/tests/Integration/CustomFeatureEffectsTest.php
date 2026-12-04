@@ -146,6 +146,35 @@ final class CustomFeatureEffectsTest extends TestCase
         self::assertSame(8, array_sum(array_column($rows, 'value')));
     }
 
+    public function testEquippedArmorRollModifiersUseTheActualPropertyAndRefresh(): void
+    {
+        $this->feature->configureRollModifiers([['key'=>'stealth', 'type'=>'skill-advantage', 'scope'=>'stealth']]);
+        $serializer = $this->service(CharacterProfileSerializer::class);
+        $equipment = $this->service(\App\Service\CharacterEquipmentService::class);
+        foreach ([['Armure bruyante', true], ['Armure silencieuse', false], ['Armure de mithral', false], ['Profil incomplet', null]] as [$name, $disadvantage]) {
+            $item = new \App\Entity\MagicItem($this->character->getCampaign(), $name, null);
+            $item->classify('armor', true, true, 'armor', null);
+            $item->configureArmor('heavy', 18);
+            $item->configureArmorRestrictions(null, $disadvantage);
+            $owned = new \App\Entity\CharacterMagicItem($this->character, $item);
+            $this->character->addMagicItem($owned);
+            $this->em->persist($item); $this->em->persist($owned); $this->em->flush();
+            self::assertCount(1, $serializer->serialize($this->character, ['story'=>2])['conditionalModifiers']);
+            $equipment->equip($this->character, $owned, true);
+            $this->em->flush();
+            $rows = $serializer->serialize($this->character, ['story'=>2])['conditionalModifiers'];
+            self::assertCount($disadvantage === true ? 2 : 1, $rows);
+            if ($disadvantage === true) {
+                self::assertSame('skill-advantage', $rows[0]['type']);
+                self::assertSame(['key'=>'armor-stealth', 'type'=>'skill-disadvantage', 'scope'=>'stealth', 'identity'=>'equipment:'.$owned->getId(), 'source'=>$name], $rows[1]);
+                self::assertCount(2, \App\Service\CharacterRollModifierCollector::collect($rows, $rows));
+            }
+            $equipment->equip($this->character, $owned, false);
+            $this->em->flush();
+            self::assertCount(1, $serializer->serialize($this->character, ['story'=>2])['conditionalModifiers']);
+        }
+    }
+
     public function testFeatureLanguagesKeepChoicesAcrossProgressionThresholdsAndMergeSources(): void
     {
         $owner = $this->character->getCampaign()->getOwner();

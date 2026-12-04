@@ -53,6 +53,16 @@ describe('Temporary feature activation in the portal', () => {
     removal.flush(removed); fixture.detectChanges(); await fixture.whenStable();
     expect(p.armorClass().value).toBe(13); expect(p.conditionalModifiers()).toEqual([]); expect(p.activeEffects()).toEqual([]);
     expect(TestBed.inject(CharacterStateService).character()?.resources[0].currentValue).toBe(1);
-    http.expectNone(r => r.method === 'PATCH' || r.url === '/api/public/characters/test'); fixture.destroy();
+    http.expectNone(r => r.method === 'PATCH' || r.url === '/api/public/characters/test');
+    // Inventory equipmentChanged already refreshes the full profile through this handler.
+    const armor = {key:'armor-stealth',type:'skill-disadvantage',scope:'stealth',identity:'equipment:12',source:'Cotte de mailles'};
+    for (const modifiers of [[armor], []]) {
+      p.refreshSpells();
+      const refreshed = structuredClone(removed); refreshed.character.conditionalModifiers = modifiers;
+      http.expectOne('/api/public/characters/test').flush(refreshed); fixture.detectChanges(); await fixture.whenStable();
+      expect(p.conditionalModifiers()).toEqual(modifiers);
+      expect(p.activeEffects()).toEqual([]);
+    }
+    fixture.destroy();
   });
 });

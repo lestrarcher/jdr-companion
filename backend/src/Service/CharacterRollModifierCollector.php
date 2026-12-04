@@ -5,6 +5,21 @@ namespace App\Service;
 /** Common projection boundary. Future providers pass resolved, explicitly sourced contributions here. */
 final class CharacterRollModifierCollector
 {
+    public static function fromEquipment(\App\Entity\Character $character): array
+    {
+        $contributions = [];
+        foreach ($character->getMagicItems() as $owned) {
+            // Physical armor restriction: no attunement or inferred armor category/name.
+            if (!$owned->isEquipped() || $owned->getMagicItem()?->getArmorStealthDisadvantage() !== true) continue;
+            $contributions[] = [
+                'key' => 'armor-stealth', 'type' => 'skill-disadvantage', 'scope' => 'stealth',
+                'identity' => 'equipment:'.($owned->getId() ?? spl_object_id($owned)),
+                'source' => $owned->getDisplayName(),
+            ];
+        }
+        return self::collect($contributions);
+    }
+
     /** @param iterable<\App\Entity\CharacterFeatureRule> $rules Already resolved with explicit progression context. */
     public static function fromFeatures(iterable $rules, array $abilityModifiers): array
     {
