@@ -21,13 +21,14 @@ final readonly class TemporaryEffectDefinition
         public array $equipmentConditions,
         public array $modifiers,
         public ?array $activation,
+        public array $manualEndConditions,
     ) {}
 
     public static function fromArray(array $data): self
     {
         $required = ['key', 'version', 'name', 'sourceType', 'sourceKey', 'target', 'durationLabel',
             'stackingGroup', 'manualRemoval', 'endOnShortRest', 'endOnLongRest', 'equipmentConditions', 'modifiers'];
-        if (array_diff($required, array_keys($data)) || array_diff(array_keys($data), [...$required, 'activation'])) {
+        if (array_diff($required, array_keys($data)) || array_diff(array_keys($data), [...$required, 'activation', 'manualEndConditions'])) {
             throw new \InvalidArgumentException('Champs de définition invalides.');
         }
         foreach (['key', 'stackingGroup'] as $field) {
@@ -71,9 +72,14 @@ final readonly class TemporaryEffectDefinition
             || $data['sourceType'] !== 'class-feature' || $data['target'] !== 'self')) {
             throw new \InvalidArgumentException('Configuration d’activation invalide.');
         }
+        $manual = $data['manualEndConditions'] ?? [];
+        if (!is_array($manual) || !array_is_list($manual) || count($manual) > 10
+            || array_filter($manual, static fn ($label) => !is_string($label) || trim($label) === '' || mb_strlen($label) > 300)) {
+            throw new \InvalidArgumentException('Conditions de fin manuelle invalides.');
+        }
         return new self($data['key'], $data['version'], $data['name'], $data['sourceType'], $data['sourceKey'],
             $data['target'], $data['durationLabel'], $data['stackingGroup'], $data['endOnShortRest'],
-            $data['endOnLongRest'], $conditions, $modifiers, $activation);
+            $data['endOnLongRest'], $conditions, $modifiers, $activation, $manual);
     }
 
     public function equipmentFailure(TemporaryEffectContext $context): ?string

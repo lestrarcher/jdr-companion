@@ -1,3 +1,4 @@
+@for (label of conditionalLabels(); track $index) { <p class="conditional-modifier">{{ label }}</p> }
 <div class="character-statistics" [class.character-statistics--summary]="mode() === 'summary'">
   @if (mode() === 'summary') {
     <div class="statistics-derived statistics-derived--summary" aria-label="Statistiques secondaires">
@@ -26,6 +27,7 @@
           @if (movement()?.walkingSpeed != null) {
             <div class="statistics-movement-part"><span>Marche</span><b>{{ movement()!.walkingSpeed }} m</b></div>
           }
+          @for (bonus of movement()?.temporaryBonuses ?? []; track $index) { <p>{{ bonus.source }} : +{{ bonus.value }} m à la marche</p> }
           @for (mode of movementModes(); track mode) {
             <div class="statistics-movement-part"><span>{{ mode.label }}</span><b>{{ mode.speed }} m</b></div>
           }
@@ -95,6 +97,7 @@
           @if (movement()?.walkingSpeed != null) {
             <div class="statistics-movement-part"><span>Marche</span><b>{{ movement()!.walkingSpeed }} m</b></div>
           }
+          @for (bonus of movement()?.temporaryBonuses ?? []; track $index) { <p>{{ bonus.source }} : +{{ bonus.value }} m à la marche</p> }
           @for (mode of movementModes(); track mode) {
             <div class="statistics-movement-part"><span>{{ mode.label }}</span><b>{{ mode.speed }} m</b></div>
           }

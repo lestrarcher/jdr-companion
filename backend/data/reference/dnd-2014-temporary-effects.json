@@ -34,6 +34,7 @@
     "endOnLongRest": true,
     "equipmentConditions": ["no-medium-heavy-armor", "no-shield"],
     "activation": {"type": "bonus_action", "uses": "proficiency-bonus", "recharge": "long-rest"},
+    "manualEndConditions": ["Terminer l’effet si vous êtes neutralisé.", "Terminer l’effet si vous utilisez deux mains pour effectuer une attaque avec une arme."],
     "modifiers": [
       {"key": "armor-class", "type": "armor-class-bonus", "ability": "intelligence", "minimum": 1},
       {"key": "walking-speed", "type": "walking-speed-bonus", "value": 3},

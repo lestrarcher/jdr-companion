@@ -55,6 +55,17 @@ function initialOrdering(): Ordering {
   styleUrl: './character-statistics.scss',
 })
 export class CharacterStatistics {
+  readonly conditionalModifiers = input<import('@core/services/character-api.service').ConditionalModifier[]>([]);
+  readonly conditionalLabels = computed(() => this.conditionalModifiers().map(modifier => {
+    const skill = SKILLS.find(skill => skill.slug === modifier.scope);
+    if (modifier.type === 'skill-advantage' && skill) return `${modifier.source} : avantage aux tests de ${NAMES[skill.ability]} (${skill.name}).`;
+    const [ability, context] = modifier.scope.split(':');
+    const name = NAMES[ability as Ability];
+    if (modifier.type === 'saving-throw-bonus' && name && context === 'concentration') {
+      return `${modifier.source} : +${modifier.value} aux JS de ${name} pour maintenir la concentration uniquement.`;
+    }
+    return `${modifier.source} : ${modifier.scope}`;
+  }));
   armorContributionLabel(part: NonNullable<CharacterArmorClass['contributions']>[number]): string {
     if (part.kind === 'ability') return 'Bonus ' + part.label.replace(' retenue', '');
     if (part.kind === 'base' && part.source === 'Sans armure') return 'Base';

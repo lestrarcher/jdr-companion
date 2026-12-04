@@ -3587,10 +3587,10 @@
                          "legacySlugs":  [
 
                                          ],
-                         "name":  "Chant de la lame",
-                         "description":  "Accorde ou ameliore une option offensive propre a cette specialisation.",
-                         "activationType":  "passive",
-                         "resourceSlug":  null,
+                         "name":  "Chant de lame",
+                         "description":  "Action bonus : pendant 1 minute, CA +INT (minimum +1), marche +3 m, avantage aux tests de Dextérité (Acrobaties), JS de Constitution de concentration +INT (minimum +1). Sans armure intermédiaire ou lourde ni bouclier. Fin si neutralisé ou attaque avec une arme à deux mains ; retrait manuel sans remboursement. Utilisations égales au bonus de maîtrise, récupérées au repos long.",
+                         "activationType":  "bonus_action",
+                         "resourceSlug":  "bladesong",
                          "visible":  true,
                          "custom":  false,
                          "sourceUrl":  "https://github.com/5etools-mirror-3/5etools-src/blob/main/data/class/class-wizard.json",
@@ -24319,6 +24319,7 @@
                          }
                      ],
     "resources":  [
+        {"slug":"bladesong","legacySlugs":[],"name":"Chant de lame","description":"Utilisations du Chant de lame (Tasha).","rechargeType":"long-rest","maximumType":"proficiency-bonus","baseMaximum":0,"multiplier":1,"minimumMaximum":0,"scalingAbility":null,"custom":false,"reviewStatus":"approved","reviewNotes":["Tasha : bonus de maîtrise par repos long."]},
         {"slug":"magical-tinkering","legacySlugs":[],"name":"Bricolages magiques","description":"Compteur disponible géré manuellement, sans recharge au repos.","rechargeType":"none","maximumType":"ability-modifier","baseMaximum":0,"multiplier":1,"minimumMaximum":1,"scalingAbility":"intelligence","custom":false,"reviewStatus":"approved","reviewNotes":["Suivi manuel validé pour cette application ; maximum INT minimum 1."]},
                       {
                           "slug":  "accursed-specter-use",

@@ -16,7 +16,7 @@ final readonly class CharacterMovementCalculator
     ) {}
 
     /** @param list<string> $featureSlugs */
-    public function calculate(Character $character, array $featureSlugs): ?array
+    public function calculate(Character $character, array $featureSlugs, array $temporaryContributions = []): ?array
     {
         $race = $character->getRace();
         if ($race === null) return null;
@@ -95,6 +95,13 @@ final readonly class CharacterMovementCalculator
             if ($mode === 'walk') continue;
             $speed = $effect['operation'] === 'walking' ? $movement['walkingSpeed'] : max(0, $effect['value'] - $heavyArmorPenalty);
             $movement['movementSpeeds'][$mode] = max($movement['movementSpeeds'][$mode] ?? 0, $speed);
+        }
+        // These contributions affect walking only, never independent swim/climb/fly modes.
+        $movement['temporaryBonuses'] = [];
+        foreach ($temporaryContributions as $contribution) {
+            if ($contribution['type'] !== 'walking-speed-bonus') continue;
+            $movement['walkingSpeed'] += $contribution['value'];
+            $movement['temporaryBonuses'][] = ['source' => $contribution['source'], 'value' => $contribution['value']];
         }
         return $movement;
     }

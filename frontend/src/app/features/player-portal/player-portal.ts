@@ -124,6 +124,19 @@ export class PlayerPortal {
   protected readonly activeEffects = signal<CharacterActiveEffectSummary[]>([]);
   protected readonly effectRemoving = signal(false);
   protected readonly effectRemovalError = signal<string | null>(null);
+  protected readonly conditionalModifiers = signal<import('@core/services/character-api.service').ConditionalModifier[]>([]);
+  protected activateTemporaryEffect(key: string): void {
+    if (!this.canEdit() || this.saveStatus() === 'saving' || this.saveStatus() === 'error'
+      || this.pendingRestRequest() || this.preparationPending()) return;
+    this.effectRemoving.set(true);
+    this.effectRemovalError.set(null);
+    this.characterSessionStateApi.activateTemporaryEffect(this.accessToken, key, this.serverRevision).pipe(
+      takeUntilDestroyed(this.destroyRef), finalize(() => this.effectRemoving.set(false)),
+    ).subscribe({
+      next: response => this.adoptSpellCast(response),
+      error: error => { this.effectRemovalError.set(error?.error?.message ?? 'Activation impossible.'); this.loadCharacter(false); },
+    });
+  }
   protected removeActiveEffect(id: number): void {
     if (!this.canEdit() || this.effectRemoving() || this.saveStatus() === 'saving' || this.saveStatus() === 'error'
       || this.pendingRestRequest() || this.preparationPending()) return;
@@ -382,6 +395,7 @@ export class PlayerPortal {
     this.hitPointAdjustment.set(response.state.hitPoints.maximumAdjustment ?? 0);
     this.movement.set(response.character.movement ?? null);
     this.activeEffects.set(response.activeEffects ?? []);
+    this.conditionalModifiers.set(response.character.conditionalModifiers ?? []);
     this.armorClass.set(response.character.armorClass ?? null);
     this.training.set(response.character.training ?? null);
     this.weapons.set(response.character.weapons ?? []);
@@ -726,6 +740,7 @@ export class PlayerPortal {
           this.hitPointAdjustment.set(response.state.hitPoints.maximumAdjustment ?? 0);
     this.movement.set(response.character.movement ?? null);
           this.activeEffects.set(response.activeEffects ?? []);
+          this.conditionalModifiers.set(response.character.conditionalModifiers ?? []);
           this.armorClass.set(response.character.armorClass ?? null);
           this.training.set(response.character.training ?? null);
           this.weapons.set(response.character.weapons ?? []);
@@ -819,6 +834,7 @@ export class PlayerPortal {
                 this.hitPointAdjustment.set(response.state.hitPoints.maximumAdjustment ?? 0);
     this.movement.set(response.character.movement ?? null);
                 this.activeEffects.set(response.activeEffects ?? []);
+                this.conditionalModifiers.set(response.character.conditionalModifiers ?? []);
                 this.armorClass.set(response.character.armorClass ?? null);
                 this.training.set(response.character.training ?? null);
                 this.weapons.set(response.character.weapons ?? []);
@@ -925,6 +941,7 @@ export class PlayerPortal {
       this.hitPointAdjustment.set(response.state.hitPoints.maximumAdjustment ?? 0);
     this.movement.set(response.character.movement ?? null);
       this.activeEffects.set(response.activeEffects ?? []);
+      this.conditionalModifiers.set(response.character.conditionalModifiers ?? []);
       this.armorClass.set(response.character.armorClass ?? null);
       this.training.set(response.character.training ?? null);
       this.weapons.set(response.character.weapons ?? []);

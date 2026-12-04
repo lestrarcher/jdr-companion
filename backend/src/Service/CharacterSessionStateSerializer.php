@@ -17,6 +17,7 @@ final readonly class CharacterSessionStateSerializer
         private PlayerSpellDirectory $spellDirectory,
         private CharacterActiveEffectSerializer $effectSerializer,
         private CharacterAbilityCalculator $abilityCalculator,
+        private CharacterTemporaryEffectActivation $effectActivation,
     ) {
     }
 
@@ -53,14 +54,22 @@ final readonly class CharacterSessionStateSerializer
             \App\Dto\TemporaryEffectContext::fromEquipment($character, $modifiers));
         $temporaryArmorEffects = [];
         foreach ($effectProjection['activeEffectModifiers']['contributions'] as $contribution) {
-            // Lot 2 connects alternative formulas only; other pilot operations remain descriptive.
-            if ($contribution['type'] !== 'armor-class-formula') continue;
+            if (!in_array($contribution['type'], ['armor-class-formula', 'armor-class-bonus'], true)) continue;
             $temporaryArmorEffects[] = ['identity' => $contribution['identity'], 'source' => $contribution['source'],
-                'effects' => [$contribution['formula']]];
+                'effects' => [$contribution['formula'] ?? ['key' => $contribution['key'], 'label' => $contribution['source'],
+                    'type' => 'bonus', 'value' => $contribution['value'], 'stackingKey' => $contribution['definitionKey']]]];
         }
         $profile = $dashboard
             ? $this->profileSerializer->serializeForDashboard($character, $progressions)
-            : $this->profileSerializer->serialize($character, $progressions, $temporaryArmorEffects);
+            : $this->profileSerializer->serialize($character, $progressions, $temporaryArmorEffects,
+                $effectProjection['activeEffectModifiers']['contributions']);
+        if (!$dashboard) {
+            $activations = $this->effectActivation->available($state);
+            foreach ($profile['features'] as &$feature) {
+                if (isset($activations[$feature['slug']])) $feature['temporaryEffect'] = $activations[$feature['slug']];
+            }
+            unset($feature);
+        }
         $maximums = $this->spellSlotStateService->effectiveMaximums($character, $sessionState);
         $resources = [];
         $spellSlots = [];

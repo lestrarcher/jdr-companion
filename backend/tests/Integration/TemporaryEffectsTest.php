@@ -89,6 +89,190 @@ final class TemporaryEffectsTest extends TestCase
         return $effect;
     }
 
+    private function grantBladesong(): \App\Entity\CharacterFeatureDefinition
+    {
+        $feature = new \App\Entity\CharacterFeatureDefinition('bladesinging-bladesong', 'Chant de lame');
+        $rule = \App\Entity\CharacterFeatureRule::forClass($feature, $this->state->getCharacter()->getClassLevels()->first()->getCharacterClass(), 1);
+        $this->em->persist($feature); $this->em->persist($rule); $this->em->flush();
+        // Execute the prepared migration ONLY against the temporary fixture tables, twice to check reuse.
+        require_once dirname(__DIR__, 2).'/migrations/Version20261204020000.php';
+        $migration = new \DoctrineMigrations\Version20261204020000($this->db, new \Psr\Log\NullLogger());
+        $migration->up(new \Doctrine\DBAL\Schema\Schema());
+        foreach ([1, 2] as $_) foreach ($migration->getSql() as $query) $this->db->executeStatement($query->getStatement());
+        $this->em->refresh($feature);
+        self::assertSame(1, (int) $this->db->fetchOne("SELECT count(*) FROM trackable_resource_definition WHERE slug='bladesong'"));
+        return $feature;
+    }
+
+    private function activateBladesong(): void
+    {
+        $this->service(\App\Service\CharacterTemporaryEffectActivation::class)->activate($this->state, 'bladesong');
+        $this->em->flush();
+    }
+
+    private function bladesongUses(): int
+    {
+        foreach ($this->state->getState()['resources'] as $row) if ($row['id'] === 'bladesong') return $row['currentValue'];
+        return -1;
+    }
+
+    public function testBladesongActivationRetroactiveResourceAndRestLifecycle(): void
+    {
+        $this->grantBladesong();
+        $this->activateBladesong();
+        self::assertSame(1, $this->bladesongUses());
+        self::assertCount(1, $this->rows());
+        $before = $this->state->getState();
+        try { $this->activateBladesong(); self::fail('Duplicate activation accepted'); }
+        catch (\DomainException $e) { self::assertSame('Effet déjà actif.', $e->getMessage()); }
+        self::assertSame($before, $this->state->getState());
+        $this->service(CharacterRestService::class)->apply($this->state, 'short-rest'); $this->em->flush();
+        self::assertSame(1, $this->bladesongUses()); self::assertCount(0, $this->rows());
+        $this->activateBladesong();
+        $this->effects->remove($this->state, $this->rows()[0]->getId()); $this->em->flush();
+        self::assertSame(0, $this->bladesongUses());
+        try { $this->activateBladesong(); self::fail('Exhausted activation accepted'); }
+        catch (\DomainException $e) { self::assertSame('Utilisations épuisées.', $e->getMessage()); }
+        $this->service(CharacterRestService::class)->apply($this->state, 'long-rest'); $this->em->flush();
+        self::assertSame(2, $this->bladesongUses());
+        $this->activateBladesong();
+        $this->service(CharacterRestService::class)->apply($this->state, 'long-rest'); $this->em->flush();
+        self::assertSame(2, $this->bladesongUses()); self::assertCount(0, $this->rows());
+        self::assertCount(1, array_filter($this->state->getState()['resources'], fn ($r) => $r['id'] === 'bladesong'));
+    }
+
+    public function testBladesongDynamicProfileAndIndependentMageArmor(): void
+    {
+        $this->grantBladesong();
+        $character = $this->state->getCharacter();
+        $character->getAbilityScore(\App\Enum\Ability::Dexterity)->setBaseValue(16);
+        $race = (new \App\Entity\CharacterRace('test-mobile', 'Mobile'))->setWalkingSpeed(9)->setMovementSpeeds(['swim' => 6, 'fly' => 12]);
+        $character->setRace($race); $this->em->persist($race); $this->em->flush();
+        $mage = $this->apply('mage-armor');
+        $this->activateBladesong();
+        $serializer = $this->service(\App\Service\CharacterSessionStateSerializer::class);
+        foreach ([8 => 1, 10 => 1, 18 => 4] as $score => $bonus) {
+            $character->getAbilityScore(\App\Enum\Ability::Intelligence)->setBaseValue($score); $this->em->flush();
+            $view = $serializer->serialize($this->state);
+            self::assertSame(16 + $bonus, $view['character']['armorClass']['value']);
+            self::assertEquals(12, $view['character']['movement']['walkingSpeed']);
+            self::assertEquals(['swim' => 6, 'fly' => 12], $view['character']['movement']['movementSpeeds']);
+            $conditional = $view['character']['conditionalModifiers'];
+            self::assertCount(2, $conditional);
+            self::assertSame('acrobatics', $conditional[0]['scope']);
+            self::assertSame('constitution:concentration', $conditional[1]['scope']);
+            self::assertSame($bonus, $conditional[1]['value']);
+        }
+        $id = $this->state->getId(); $this->em->clear();
+        $this->state = $this->em->find(CharacterSessionState::class, $id);
+        self::assertSame(20, $serializer->serialize($this->state)['character']['armorClass']['value']);
+        $this->effects->remove($this->state, $mage->getId()); $this->em->flush();
+        self::assertSame(17, $serializer->serialize($this->state)['character']['armorClass']['value']);
+        self::assertSame(1, $this->bladesongUses());
+        $this->effects->remove($this->state, $this->rows()[0]->getId()); $this->em->flush();
+        $view = $serializer->serialize($this->state)['character'];
+        self::assertSame(13, $view['armorClass']['value']); self::assertEquals(9, $view['movement']['walkingSpeed']);
+        self::assertSame([], $view['conditionalModifiers']);
+    }
+
+    public function testBladesongEquipmentRefusalAndDefinitiveEnd(): void
+    {
+        $this->grantBladesong();
+        foreach (['medium', 'heavy', 'shield', 'light'] as $type) {
+            $character = $this->state->getCharacter();
+            $item = new MagicItem($character->getCampaign(), $type, null);
+            $item->classify($type === 'shield' ? 'shield' : 'armor', false, true, $type === 'shield' ? 'hand' : 'armor', $type === 'shield' ? 'one' : null);
+            $item->configureArmor($type, $type === 'shield' ? 2 : 12);
+            $owned = new CharacterMagicItem($character, $item); $character->addMagicItem($owned); $owned->setEquipped(true);
+            $this->em->persist($item); $this->em->persist($owned); $this->em->flush();
+            if ($type === 'light') {
+                $this->activateBladesong(); self::assertSame(1, $this->bladesongUses());
+                $item->configureArmor('medium', 12); $this->em->flush();
+                $this->effects->onEquipmentChanged($character); $this->em->flush();
+                self::assertCount(0, $this->rows());
+            } else {
+                $before = $this->state->getState();
+                try { $this->activateBladesong(); self::fail('Incompatible equipment accepted'); }
+                catch (\DomainException $e) { self::assertSame('Équipement incompatible.', $e->getMessage()); }
+                self::assertSame($before, $this->state->getState());
+            }
+            $owned->setEquipped(false); $this->em->flush(); self::assertCount(0, $this->rows());
+        }
+    }
+
+    public function testBladesongUsesScaleAndEffectiveIntelligenceIsReadDynamically(): void
+    {
+        $this->grantBladesong();
+        $character = $this->state->getCharacter();
+        $class = $character->getClassLevels()->first()->getCharacterClass();
+        foreach (range(2, 5) as $position) {
+            $level = new CharacterClassLevel($character, $class, $position, null, 6, HitPointGainMethod::Average);
+            $character->addClassLevel($level); $this->em->persist($level);
+        }
+        $character->getAbilityScore(\App\Enum\Ability::Intelligence)->setBaseValue(10);
+        $adjustment = new \App\Entity\CharacterAbilityAdjustment($character, \App\Enum\Ability::Intelligence,
+            \App\Enum\AbilityAdjustmentOperation::Increase, 6, \App\Enum\AbilityAdjustmentSource::Narrative, 'Test INT');
+        $character->addAbilityAdjustment($adjustment); $this->em->persist($adjustment); $this->em->flush();
+        $this->activateBladesong(); self::assertSame(2, $this->bladesongUses());
+        $view = $this->service(\App\Service\CharacterSessionStateSerializer::class)->serialize($this->state);
+        self::assertSame(3, $view['character']['features'][0]['temporaryEffect']['maximum']);
+        self::assertSame(3, $view['character']['conditionalModifiers'][1]['value']);
+        self::assertSame(10, $character->getAbilityScore(\App\Enum\Ability::Intelligence)->getBaseValue());
+    }
+
+    public function testBladesongTransactionRollbackLeavesNeitherCostNorEffect(): void
+    {
+        $this->grantBladesong();
+        $before = $this->state->getState(); $id = $this->state->getId();
+        $this->db->beginTransaction();
+        \App\Service\PlayerCharacterAccess::lockForMutation($this->em, $this->state);
+        $this->activateBladesong();
+        self::assertCount(1, $this->rows());
+        $this->db->rollBack(); $this->em->clear();
+        $this->state = $this->em->find(CharacterSessionState::class, $id);
+        self::assertSame($before, $this->state->getState()); self::assertCount(0, $this->rows());
+    }
+
+    public function testBladesongRequiresTheFeatureAndShieldOnlyEndsBladesong(): void
+    {
+        $before = $this->state->getState();
+        try { $this->activateBladesong(); self::fail('Unowned capability accepted'); }
+        catch (\DomainException $e) { self::assertSame('Cette capacité n’est pas disponible.', $e->getMessage()); }
+        self::assertSame($before, $this->state->getState()); self::assertCount(0, $this->rows());
+        $this->grantBladesong();
+        $mage = $this->apply('mage-armor'); $this->activateBladesong();
+        $character = $this->state->getCharacter();
+        $item = new MagicItem($character->getCampaign(), 'Shield', null);
+        $item->classify('shield', false, true, 'hand', 'one'); $item->configureArmor('shield', 2);
+        $owned = new CharacterMagicItem($character, $item); $character->addMagicItem($owned); $owned->setEquipped(true);
+        $this->em->persist($item); $this->em->persist($owned); $this->em->flush();
+        self::assertSame(1, $this->effects->onEquipmentChanged($character)); $this->em->flush();
+        self::assertSame([$mage], $this->rows()); self::assertSame(1, $this->bladesongUses());
+        $owned->setEquipped(false); $this->em->flush(); self::assertSame([$mage], $this->rows());
+    }
+
+    public function testBladesongEndpointRejectsStaleReplayEvenAfterRemoval(): void
+    {
+        $this->grantBladesong();
+        $controller = $this->service(\App\Controller\PublicCharacterTemporaryEffectActivationController::class);
+        $revision = $this->state->getRevision();
+        $request = \Symfony\Component\HttpFoundation\Request::create('/', 'POST', content: json_encode(['revision' => $revision]));
+        $access = $this->service(\App\Service\PlayerCharacterAccess::class);
+        $activation = $this->service(\App\Service\CharacterTemporaryEffectActivation::class);
+        $serializer = $this->service(\App\Service\CharacterSessionStateSerializer::class);
+        $response = $controller->activate($this->state->getAccessToken(), 'bladesong', $request, $access, $this->em, $activation, $serializer);
+        self::assertSame(200, $response->getStatusCode()); self::assertSame(1, $this->bladesongUses());
+        $this->effects->remove($this->state, $this->rows()[0]->getId()); $this->em->flush();
+        try {
+            $controller->activate($this->state->getAccessToken(), 'bladesong', $request, $access, $this->em, $activation, $serializer);
+            self::fail('Stale replay accepted');
+        } catch (\Symfony\Component\HttpKernel\Exception\ConflictHttpException) {
+            self::assertSame(0, (int) $this->db->fetchOne('SELECT count(*) FROM character_active_effect'));
+            $stored = json_decode($this->db->fetchOne('SELECT state FROM character_session_state WHERE id=?', [$this->state->getId()]), true);
+            self::assertSame(1, array_values(array_filter($stored['resources'], fn ($r) => $r['id'] === 'bladesong'))[0]['currentValue']);
+        }
+    }
+
     private function rows(): array
     {
         return $this->em->getRepository(CharacterActiveEffect::class)->findBy(['targetCharacter' => $this->state->getCharacter()], ['id' => 'ASC']);

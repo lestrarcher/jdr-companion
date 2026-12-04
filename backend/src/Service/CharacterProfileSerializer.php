@@ -40,9 +40,10 @@ final readonly class CharacterProfileSerializer
         Character $character,
         array $progressionValues = [],
         array $temporaryArmorEffects = [],
+        array $temporaryContributions = [],
     ): array {
         return CharacterFeatureReadContext::read($character, $progressionValues, $this->featureResolver,
-            fn (CharacterFeatureReadContext $context): array => $this->serializeInContext($character, $progressionValues, $context, $temporaryArmorEffects));
+            fn (CharacterFeatureReadContext $context): array => $this->serializeInContext($character, $progressionValues, $context, $temporaryArmorEffects, $temporaryContributions));
     }
 
     /** Dedicated MJ projection: no spell directory, attacks, training or action catalogue. */
@@ -109,7 +110,7 @@ final readonly class CharacterProfileSerializer
         );
     }
 
-    private function serializeInContext(Character $character, array $progressionValues, CharacterFeatureReadContext $featureContext, array $temporaryArmorEffects = []): array
+    private function serializeInContext(Character $character, array $progressionValues, CharacterFeatureReadContext $featureContext, array $temporaryArmorEffects = [], array $temporaryContributions = []): array
     {
         $resources = $this->serializeResources($character, $progressionValues, $featureContext);
         $features = $featureContext->rulesFor($character, $progressionValues);
@@ -140,8 +141,10 @@ final readonly class CharacterProfileSerializer
             'movement' => $this->movementCalculator->calculate($character, array_map(
                 static fn (CharacterFeatureRule $rule): string => $rule->getFeatureDefinition()->getSlug(),
                 $features,
-            )),
+            ), $temporaryContributions),
             'armorClass' => $this->armorClassCalculator->calculate($character, $armorEffects),
+            'conditionalModifiers' => array_values(array_filter($temporaryContributions,
+                static fn ($row) => in_array($row['type'], ['skill-advantage', 'saving-throw-bonus'], true))),
             'training' => $training,
             'weapons' => $this->weaponCalculator->calculate($character, $training, $this->infusionArmorEffects->itemProperties($character, true), $features),
             'hitPoints' => $this->hitPointCalculator->calculate($character, $progressionValues, $featureContext)->toArray(),

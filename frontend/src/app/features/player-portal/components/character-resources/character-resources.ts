@@ -1,4 +1,6 @@
 import { ResourceCounterDialog } from '../resource-counter-dialog/resource-counter-dialog';
+import type { CharacterFeatureSummary } from '@core/services/character-api.service';
+import { TemporaryEffectActivation } from '../temporary-effect-activation/temporary-effect-activation';
 import {
   Component,
   effect,
@@ -21,11 +23,16 @@ import { CharacterStateService } from '@core/services/character-state.service';
 
 @Component({
   selector: 'app-character-resources',
-  imports: [FormsModule, NgTemplateOutlet, ResourceCounterDialog],
+  imports: [FormsModule, NgTemplateOutlet, ResourceCounterDialog, TemporaryEffectActivation],
   templateUrl: './character-resources.html',
   styleUrl: './character-resources.scss',
 })
 export class CharacterResources implements OnInit {
+  readonly features = input<CharacterFeatureSummary[]>([]);
+  readonly effectActivated = output<string>();
+  activationFor(resource: CharacterResource) {
+    return this.features().find(feature => feature.temporaryEffect?.resourceSlug === resource.id)?.temporaryEffect ?? null;
+  }
   readonly accessToken = input('');
   protected readonly displayMode = signal<'counter' | 'card'>(this.readDisplayMode());
   private readDisplayMode(): 'counter' | 'card' {

@@ -37,6 +37,7 @@ final readonly class CharacterActiveEffectSerializer
                     fn ($modifier) => $this->describe($modifier->resolve($context->abilityModifiers)), $definition->modifiers),
                 'exclusionReason' => $this->exclusionReason($effect->getId(), $projection['excluded']),
                 'manualRemoval' => true,
+                'manualEndConditions' => $definition?->manualEndConditions ?? [],
                 'endOnShortRest' => $definition?->endOnShortRest ?? false,
                 'endOnLongRest' => $definition?->endOnLongRest ?? ($effect->getType() === CharacterActiveEffect::TYPE_AID),
             ];

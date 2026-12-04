@@ -33,6 +33,7 @@ export interface CharacterActionsState {
 }
 
 export interface CharacterActiveEffectSummary {
+  manualEndConditions?: string[];
   name?: string;
   definitionVersion?: number | null;
   durationLabel?: string | null;
@@ -189,6 +190,10 @@ export class CharacterSessionStateApiService {
     return this.http.delete<CharacterSessionStateApiResponse>(
       `${this.apiUrl}/public/characters/${encodeURIComponent(accessToken)}/active-effects/${effectId}`,
     );
+  }
+
+  activateTemporaryEffect(accessToken: string, key: string, revision: number): Observable<CharacterSessionStateApiResponse> {
+    return this.http.post<CharacterSessionStateApiResponse>(`/api/public/characters/${encodeURIComponent(accessToken)}/temporary-effects/${encodeURIComponent(key)}`, { revision });
   }
 
   getByAccessToken(

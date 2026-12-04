@@ -98,6 +98,9 @@
       @if (resourceFor(feature); as resource) { <p>{{ resource.consumptionType === 'unlimited' ? '∞' : resource.consumptionType === 'spell-slot' ? 'Emplacement de sort' : resource.currentValue + ' / ' + resource.maximumValue }}</p> }
       @else if (feature.resource) { <p>{{ feature.resource.name }} : compteur non disponible.</p> }
       <p class="feature-description">{{ feature.description || 'Aucune description renseignée.' }}</p>
+      @if (feature.temporaryEffect; as action) {
+        <app-temporary-effect-activation [activation]="action" [readonly]="readonly() || castingDisabled()" (activated)="effectActivated.emit($event)" />
+      }
     }
   </div>
 </dialog>

@@ -36,6 +36,8 @@
           <div class="counter">
             @if (isWildResource(resource)) {
               <button type="button" aria-label="Gérer la Forme sauvage" (click)="openQuick()" [disabled]="readonly() || !quickState() || (!quickState()?.active && (quickState()?.usesRemaining ?? 0) < 1)">🐾</button>
+            } @else if (activationFor(resource); as action) {
+              <app-temporary-effect-activation [activation]="action" [readonly]="readonly()" (activated)="effectActivated.emit($event)" />
             } @else {
             <button
               type="button"
@@ -157,5 +159,5 @@
 }
 
 @if (selectedResource(); as resource) {
-  <app-resource-counter-dialog [resource]="resource" [readonly]="readonly()" (closed)="selectedResourceId.set(null)" (changed)="changeResource(resource, $event)" />
+  <app-resource-counter-dialog [resource]="resource" [activation]="activationFor(resource)" (effectActivated)="effectActivated.emit($event)" [readonly]="readonly()" (closed)="selectedResourceId.set(null)" (changed)="changeResource(resource, $event)" />
 }
