@@ -74,6 +74,7 @@ export interface CharacterArmorClass {
 }
 
 export interface CharacterAbilityScore {
+  permanentAdjustments?: CharacterAbilityAdjustment[];
   ability: AbilityKey;
   label: string;
   abbreviation: string;
@@ -82,6 +83,18 @@ export interface CharacterAbilityScore {
   maximumValue: number;
   modifier: number;
 }
+
+export interface CharacterAbilityAdjustment {
+  id: number;
+  ability: AbilityKey;
+  operation: 'increase' | 'set';
+  source: 'narrative' | 'ability-score-improvement' | 'other';
+  value: number;
+  label: string;
+  description: string | null;
+}
+
+export type AbilityAdjustmentPayload = Pick<CharacterAbilityAdjustment, 'ability' | 'value' | 'label' | 'description'>;
 
 export interface CharacterFeatSummary {
   id: number;
@@ -181,6 +194,7 @@ export interface CharacterMovement {
 }
 
 export interface CharacterProfile extends CharacterApiResponse {
+  abilityAdjustments?: CharacterAbilityAdjustment[];
   movement?: CharacterMovement | null;
   weapons?: import('../models/character-weapon.model').CharacterWeapon[];
   armorClass?: CharacterArmorClass;
@@ -512,6 +526,16 @@ interface CharacterProgressionApiResponse {
 @Injectable({ providedIn: 'root' })
 export class CharacterApiService {
   private readonly http = inject(HttpClient);
+
+  saveAbilityAdjustment(campaignId: number, characterId: number, id: number | null, payload: AbilityAdjustmentPayload): Observable<{ character: CharacterProfile }> {
+    const url = `/api/campaigns/${campaignId}/characters/${characterId}/ability-adjustments`;
+    return id === null ? this.http.post<{ character: CharacterProfile }>(url, payload)
+      : this.http.put<{ character: CharacterProfile }>(`${url}/${id}`, payload);
+  }
+
+  removeAbilityAdjustment(campaignId: number, characterId: number, id: number): Observable<{ character: CharacterProfile }> {
+    return this.http.delete<{ character: CharacterProfile }>(`/api/campaigns/${campaignId}/characters/${characterId}/ability-adjustments/${id}`);
+  }
   private readonly apiUrl = '/api';
 
   create(

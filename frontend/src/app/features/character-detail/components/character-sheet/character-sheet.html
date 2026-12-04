@@ -3,6 +3,7 @@
 <header class="profile-header">
   <h2 class="management-title">Gérer le personnage</h2>
   <div class="profile-actions">
+    <button type="button" class="secondary-button" [disabled]="loading()" (click)="abilityAdjustmentsRequested.emit()">Ajustements permanents</button>
     @if (isStructured(currentCharacter) && !editorOpened()) {
       <button type="button" class="secondary-button" (click)="trainingRequested.emit()">
         Compléter les maîtrises

@@ -8,6 +8,10 @@
           </div>
         } @else if (profile(); as character) {
           <header class="character-heading">
+            @if (abilityAdjustmentsOpened()) {
+              <app-character-ability-adjustments [campaignId]="campaignId" [character]="character"
+                (updated)="abilityAdjustmentsUpdated($event)" (closed)="abilityAdjustmentsOpened.set(false)" />
+            }
             <div>
               <p class="identity-meta">
                 @if (character.type === 'player') { <span>PJ</span> }
@@ -41,6 +45,7 @@
               [loading]="profileLoading()"
               [editorOpened]="activeEditor() !== null"
               (refreshRequested)="refreshProfile()"
+              (abilityAdjustmentsRequested)="abilityAdjustmentsOpened.set(true)"
               (levelUpRequested)="openLevelUp()"
               (hitPointHistoryRequested)="openEditor('hit-points')"
               (progressionsRequested)="openEditor('progressions')"

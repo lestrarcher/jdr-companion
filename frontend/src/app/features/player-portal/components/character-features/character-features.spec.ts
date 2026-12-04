@@ -4,6 +4,16 @@ import { CharacterAbilityScore, CharacterFeatSummary, CharacterFeatureSummary } 
 import { CharacterFeatures } from './character-features';
 
 describe('Character feature unlock levels', () => {
+  it('shows permanent adjustment sources with their signed values', () => {
+    const f = TestBed.createComponent(CharacterFeatures);
+    f.componentRef.setInput('features', []);
+    f.componentRef.setInput('abilities', [{ ability: 'strength', label: 'Force', abbreviation: 'FOR', baseValue: 14, effectiveValue: 13, maximumValue: 20, modifier: 1,
+      permanentAdjustments: [{ id: 1, label: 'Récompense', operation: 'increase', value: 1 }, { id: 2, label: 'Malédiction', operation: 'increase', value: -2 }] }]);
+    f.detectChanges();
+    expect(f.nativeElement.textContent).toContain('Récompense : +1');
+    expect(f.nativeElement.textContent).toContain('Malédiction : -2');
+    expect(f.nativeElement.textContent).toContain('Base 14');
+  });
   it('renders the six server abilities before features, with signed modifiers and only changed bases', () => {
     const fixture = TestBed.createComponent(CharacterFeatures);
     const abilities: CharacterAbilityScore[] = [
