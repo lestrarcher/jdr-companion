@@ -21,6 +21,7 @@ final readonly class CharacterSpellCastExecutor
         private CharacterSpellCastCommandValidator $validator,
         private CharacterSpellHitPointEffects $effects,
         private CharacterSessionStateSynchronizer $synchronizer,
+        private TemporaryEffectRestrictions $temporaryRestrictions,
     ) {}
 
     /**
@@ -63,6 +64,9 @@ final readonly class CharacterSpellCastExecutor
                 }
                 if (is_array($state[WildShapeSessionService::KEY]['active'] ?? null)) {
                     throw new UnprocessableEntityHttpException('wild_shape_spellcasting_blocked');
+                }
+                if ($this->temporaryRestrictions->blocks($session->getCharacter(), $state, 'spellcasting')) {
+                    throw new UnprocessableEntityHttpException('temporary_effect_spellcasting_blocked');
                 }
                 $revision = $command['revision'];
                 if ($session->getRevision() !== $revision) {

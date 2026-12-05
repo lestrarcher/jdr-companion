@@ -14,6 +14,33 @@ const feature = {id: 1, slug: 'bladesinging-bladesong', name: 'Chant de lame', d
 afterEach(() => TestBed.resetTestingModule());
 
 describe('Generic temporary effect activation', () => {
+  it('activates unlimited Rage from an empty resource without decrement controls', () => {
+    const f = TestBed.createComponent(ResourceCounterDialog);
+    f.componentRef.setInput('resource', {id: 'rage', name: 'Rage', currentValue: 0, maximumValue: 6, resetPeriod: 'long-rest'});
+    f.componentRef.setInput('activation', {...action, key: 'rage', resourceSlug: 'rage', current: 0, maximum: 6, unlimited: true});
+    f.detectChanges();
+    expect(f.nativeElement.textContent).toContain('∞');
+    expect(f.nativeElement.textContent).toContain('Utilisations illimitées');
+    expect(f.nativeElement.querySelector('[aria-label="Utiliser une charge"]')).toBeNull();
+    const emit = vi.spyOn(f.componentInstance.effectActivated, 'emit');
+    f.nativeElement.querySelector('app-temporary-effect-activation button').click();
+    expect(emit).toHaveBeenCalledExactlyOnceWith('rage');
+  });
+
+  it('propagates Rage to Strength saves and Athletics and removes both indicators', () => {
+    const f = TestBed.createComponent(CharacterStatistics);
+    f.componentRef.setInput('abilities', [{ability: 'strength', modifier: 3}]);
+    f.componentRef.setInput('conditionalModifiers', [
+      {key: 'checks', type: 'ability-check-advantage', scope: 'strength', source: 'Rage'},
+      {key: 'saves', type: 'saving-throw-advantage', scope: 'strength', source: 'Rage'},
+    ]); f.detectChanges();
+    const rows = Array.from(f.nativeElement.querySelectorAll('.statistics-entry') as NodeListOf<HTMLElement>);
+    expect(rows.find(r => r.textContent?.includes('Athlétisme'))?.querySelector('[title="Avantage : Rage"]')).not.toBeNull();
+    expect(rows.find(r => r.textContent?.includes('Force'))?.querySelector('[title="Avantage : Rage"]')).not.toBeNull();
+    f.componentRef.setInput('conditionalModifiers', []); f.detectChanges();
+    expect(f.nativeElement.querySelector('[title="Avantage : Rage"]')).toBeNull();
+  });
+
   it.each(['Utilisations épuisées.', 'Équipement incompatible.', 'Effet déjà actif.'])('shows and enforces %s', reason => {
     const f = TestBed.createComponent(TemporaryEffectActivation);
     f.componentRef.setInput('activation', {...action, unavailableReason: reason}); f.detectChanges();

@@ -33,6 +33,7 @@ export interface CharacterActionsState {
 }
 
 export interface CharacterActiveEffectSummary {
+  contributions?: Array<{key: string; type: string; scope?: string; label: string}>;
   manualEndConditions?: string[];
   name?: string;
   definitionVersion?: number | null;

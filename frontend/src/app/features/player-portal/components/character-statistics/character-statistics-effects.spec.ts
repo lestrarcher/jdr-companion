@@ -4,6 +4,29 @@ import { CharacterStatistics } from './character-statistics';
 
 afterEach(() => { TestBed.resetTestingModule(); localStorage.clear(); });
 describe('Temporary effects on statistic rows', () => {
+  it.each(['alphabetical', 'ability'] as const)('places check indicators next to the ability name in %s mode', ordering => {
+    const f = TestBed.createComponent(CharacterStatistics);
+    f.componentRef.setInput('abilities', [{ability: 'strength', modifier: 3, effectiveValue: 16}]);
+    f.componentInstance.setOrdering(ordering);
+    const advantage = {key: 'checks', type: 'ability-check-advantage', scope: 'strength', source: 'Rage'};
+    f.componentRef.setInput('conditionalModifiers', [advantage]); f.detectChanges();
+    const label = () => [...f.nativeElement.querySelectorAll(ordering === 'ability' ? 'h3' : '.statistics-ability > span')]
+      .find((el: HTMLElement) => el.textContent?.includes('Force')) as HTMLElement;
+    expect(label().querySelector('[title="Avantage : Rage"]')).not.toBeNull();
+    expect(f.nativeElement.querySelector('.ability-check')).toBeNull();
+    f.componentRef.setInput('conditionalModifiers', [advantage,
+      {key: 'curse', type: 'ability-check-disadvantage', scope: 'strength', source: 'Entrave'},
+    ]); f.detectChanges();
+    expect(label().querySelector('.cancelled')?.getAttribute('title')).toContain('Entrave');
+    expect(f.nativeElement.querySelector('.ability-check')).toBeNull();
+    f.componentRef.setInput('conditionalModifiers', [advantage,
+      {key: 'bonus', type: 'ability-check-bonus', scope: 'strength', value: 2, source: 'Bénédiction'},
+    ]); f.detectChanges();
+    expect(f.nativeElement.querySelector('.ability-check').textContent).toContain('Tests +5');
+    expect(f.nativeElement.querySelector('.ability-check').title).toContain('Bénédiction');
+    expect(f.nativeElement.querySelector('.ability-check app-roll-indicators')).toBeNull();
+    expect(f.componentInstance.saves().find(s => s.ability === 'strength')?.bonus).toBe(3);
+  });
   it.each(['alphabetical', 'ability'] as const)('shows concentration for everyone and updates rows in %s mode', ordering => {
     const f = TestBed.createComponent(CharacterStatistics);
     f.componentRef.setInput('abilities', [{ability: 'constitution', modifier: 2}, {ability: 'dexterity', modifier: 2}]);
@@ -53,6 +76,14 @@ describe('Temporary effects on statistic rows', () => {
     f.componentRef.setInput('abilities', [{ability: 'constitution', modifier: 2}]);
     f.componentRef.setInput('mode', 'summary'); f.detectChanges();
     expect(f.nativeElement.querySelector('.conditional-modifier')).toBeNull();
-    expect(f.nativeElement.querySelector('.concentration-save strong').textContent).toBe('+2');
+    expect(f.nativeElement.querySelector('.statistics-summary-saves').textContent).toContain('Concentration +2');
+    expect(f.nativeElement.querySelector('.statistics-summary-saves .statistics-entry')).toBeNull();
+    f.componentRef.setInput('conditionalModifiers', [
+      {key: 'rage', type: 'saving-throw-advantage', scope: 'constitution', source: 'Protection'},
+      {key: 'curse', type: 'saving-throw-disadvantage', scope: 'constitution', source: 'Entrave'},
+    ]); f.detectChanges();
+    expect(f.nativeElement.querySelectorAll('.statistics-summary-saves .cancelled')).toHaveLength(2);
+    expect(f.nativeElement.querySelector('.statistics-summary-saves .cancelled').title).toContain('Protection');
+    expect(f.nativeElement.querySelector('.statistics-summary-saves .cancelled').title).toContain('Entrave');
   });
 });

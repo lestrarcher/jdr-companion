@@ -13,10 +13,10 @@
     <ng-content />
     @for (resource of standardResources(); track resource.id) {
       @if (displayMode() === 'card' && !resource.notesEditable && resource.id !== 'magical-tinkering') {
-        <button type="button" class="resource-tile" [class.depleted]="(!resource.consumptionType || resource.consumptionType === 'counter') && resource.currentValue <= 0" (click)="openResourceCard(resource)">
+        <button type="button" class="resource-tile" [class.depleted]="!activationFor(resource)?.unlimited && (!resource.consumptionType || resource.consumptionType === 'counter') && resource.currentValue <= 0" (click)="openResourceCard(resource)">
           <span class="tile-icon" aria-hidden="true">{{ isWildResource(resource) ? '🐾' : resource.consumptionType === 'spell-slot' ? '✧' : '✦' }}</span>
           <span class="tile-name">{{ resource.shortName ?? resource.name }}</span>
-          <span class="tile-count">@if (resource.consumptionType === 'spell-slot') { <span class="slot-cell" [class.full]="slotAvailable()" title="Emplacement de sort" role="img" aria-label="Emplacement de sort"></span> } @else { {{ resource.consumptionType === 'unlimited' ? '∞' : (isWildResource(resource) ? (quickState()?.usesRemaining ?? resource.currentValue) : resource.currentValue) + ' / ' + resource.maximumValue }} }</span>
+          <span class="tile-count">@if (resource.consumptionType === 'spell-slot') { <span class="slot-cell" [class.full]="slotAvailable()" title="Emplacement de sort" role="img" aria-label="Emplacement de sort"></span> } @else { {{ (resource.consumptionType === 'unlimited' || activationFor(resource)?.unlimited) ? '∞' : (isWildResource(resource) ? (quickState()?.usesRemaining ?? resource.currentValue) : resource.currentValue) + ' / ' + resource.maximumValue }} }</span>
         </button>
       } @else {
       <article class="resource-card">
@@ -52,11 +52,11 @@
             }
 
             <strong>
-              {{ isWildResource(resource) ? (quickState()?.usesRemaining ?? resource.currentValue) : resource.currentValue }}
+              {{ activationFor(resource)?.unlimited ? '∞' : isWildResource(resource) ? (quickState()?.usesRemaining ?? resource.currentValue) : resource.currentValue }}
 
-              <span>
+              @if (!activationFor(resource)?.unlimited) { <span>
                 / {{ resource.maximumValue }}
-              </span>
+              </span> }
             </strong>
 
             @if (!isWildResource(resource) && canIncreaseResource(resource)) {

@@ -6,6 +6,9 @@ namespace App\Enum;
 
 enum TemporaryEffectModifierType: string
 {
+    case WeaponDamageBonus = 'weapon-damage-bonus';
+    case DamageResistance = 'damage-resistance';
+    case Restriction = 'restriction';
     case ArmorClassFormula = 'armor-class-formula';
     case ArmorClassBonus = 'armor-class-bonus';
     case WalkingSpeedBonus = 'walking-speed-bonus';

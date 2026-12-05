@@ -25,6 +25,15 @@ function setup(sources = [spell()]) {
 }
 afterEach(() => TestBed.resetTestingModule());
 describe('Shared casting dialog', () => {
+  it('explains active effect restrictions for every casting method', () => {
+    const entry = spell('rage', [method('standard-slot', 1), method('ritual', 1), method('cantrip', 0)]);
+    for (const option of entry.castingAvailability!.methods) {
+      option.status = 'unavailable'; option.reason = 'temporary_effect_spellcasting_blocked';
+    }
+    const {fixture, c} = setup([entry]);
+    expect(c.options()).toHaveLength(0);
+    expect(fixture.nativeElement.textContent).toContain('Un effet actif interdit le lancement de sorts.');
+  });
   it('shows server-provided spellcasting values without inventing missing values', () => {
     const { fixture } = setup();
     const stats = fixture.nativeElement.querySelector('.casting-stats');

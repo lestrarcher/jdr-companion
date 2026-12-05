@@ -16,3 +16,13 @@ p { margin: .5rem 0; font-size: .9rem; }
 button { color: inherit; background: #232837; border: 1px solid #a78b5980; border-radius: .3rem; padding: .45rem .7rem; font: inherit; cursor: pointer; }
 button:disabled { opacity: .5; cursor: default; }
 button:focus-visible { outline: 2px solid #dfbf80; outline-offset: 2px; }
+.detail-section { border-top: 1px solid #a78b5933; margin-top: .9rem; padding-top: .65rem; }
+h3 { color: #dfbf80; font-size: .9rem; margin: 0 0 .45rem; }
+ul { padding-left: 1.15rem; margin: .4rem 0; font-size: .85rem; line-height: 1.5; }
+li + li { margin-top: .3rem; }
+.compact { border: 0; padding: 0; background: none; }
+.compact .effect-grid { display: grid; }
+.compact .effect-item { display: flex; align-items: center; gap: .5rem; min-width: 0; }
+.compact .effect-card { flex: 1; width: auto; min-width: 0; min-height: 0; align-items: start; text-align: left; }
+.compact .effect-card i { display: none; }
+.effect-end { font-size: .75rem; }

@@ -12,7 +12,7 @@ use App\Enum\FeatureActivationType;
 final class CharacterNaturalAttackCalculator
 {
     /** @param array<string, CharacterFeatureRule> $features Already resolved in the caller's explicit progression context. */
-    public function calculate(Character $character, array $scores, array $features, array $training): array
+    public function calculate(Character $character, array $scores, array $features, array $training, array $temporaryContributions = []): array
     {
         $monkLevel = 0;
         foreach ($character->getClassLevels() as $level) {
@@ -84,16 +84,16 @@ final class CharacterNaturalAttackCalculator
             if ($this->expected($option, $scores) > $this->expected($best, $scores)) $best = $option;
         }
         if ($monkLevel > 0 && !$martial) $best['notes'][] = 'Arts martiaux non appliqués : armure, bouclier ou arme autre qu’une arme de moine équipée.';
-        $rows = [$this->row('attack:unarmed', 'Attaque à mains nues', $best, $scores, $character)];
+        $rows = [$this->row('attack:unarmed', 'Attaque à mains nues', $best, $scores, $character, $temporaryContributions)];
         $rows[] = $this->row('attack:improvised', 'Attaque à l’arme improvisée', [
             'dice' => '1d4', 'damageType' => 'gm', 'ability' => 'strength', 'proficient' => $proficient,
             'notes' => ['Profil de mêlée. Type de dégâts déterminé par le MJ.',
                 'Si le MJ assimile l’objet à une arme existante, utiliser le profil et la maîtrise de cette arme.',
                 ...($tavern ? ['Bagarreur de tavernes : maîtrise des armes improvisées.'] : [])],
-        ], $scores, $character);
+        ], $scores, $character, $temporaryContributions);
         foreach ($natural as $id => $effect) {
             if ($martial && ($effect['unarmed'] ?? false)) $effect = $this->martial($effect, $martialDice);
-            $rows[] = $this->row($id, $effect['name'], $effect, $scores, $character);
+            $rows[] = $this->row($id, $effect['name'], $effect, $scores, $character, $temporaryContributions);
         }
         return $rows;
     }
@@ -136,20 +136,21 @@ final class CharacterNaturalAttackCalculator
         };
     }
 
-    private function row(string $id, string $name, array $profile, array $scores, Character $character): array
+    private function row(string $id, string $name, array $profile, array $scores, Character $character, array $temporaryContributions): array
     {
         $ability = $this->ability($profile, $scores);
         $complete = isset($scores[$ability]) && (($profile['ability'] ?? '') !== 'best-strength-dexterity' || isset($scores['strength'], $scores['dexterity']));
         $proficient = $profile['proficient'] ?? true;
         $modifier = $scores[$ability] ?? 0;
-        $bonus = $modifier + ($profile['damageBonus'] ?? 0);
+        $temporary = TemporaryWeaponDamage::resolve($temporaryContributions, 'melee', $ability);
+        $bonus = $modifier + ($profile['damageBonus'] ?? 0) + $temporary['bonus'];
         $damage = $profile['dice'].($bonus === 0 ? '' : ($bonus > 0 ? '+' : '').$bonus);
         if (!str_contains($profile['dice'], 'd') && (int)$profile['dice'] + $bonus < 0) $damage = '0';
         $damage .= ' '.$this->damageType($profile['damageType']);
         foreach ($profile['additionalDamage'] ?? [] as $extra) {
             $damage .= ' + '.$extra['dice'].' '.$this->damageType($extra['damageType']);
         }
-        $notes = $profile['notes'] ?? [];
+        $notes = [...($profile['notes'] ?? []), ...$temporary['notes']];
         if (!$proficient) $notes[] = 'Maîtrise non acquise';
         if (!$complete) $notes[] = 'Caractéristique non renseignée.';
         if ($bonus < 0) $notes[] = 'Les dégâts ne peuvent pas être inférieurs à 0.';

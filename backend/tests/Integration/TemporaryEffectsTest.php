@@ -89,6 +89,110 @@ final class TemporaryEffectsTest extends TestCase
         return $effect;
     }
 
+    private function grantRage(int $level = 1): void
+    {
+        $character = $this->state->getCharacter();
+        if ($level === 20) {
+            foreach ($character->getClassLevels()->toArray() as $row) { $character->getClassLevels()->removeElement($row); $this->em->remove($row); }
+            $this->em->flush();
+        }
+        $class = new CharacterClass('barbarian', 'Barbare', 12, 1);
+        $this->em->persist($class);
+        for ($i = 1; $i <= $level; ++$i) {
+            $row = new CharacterClassLevel($character, $class, $character->getClassLevels()->count() + 1);
+            $character->addClassLevel($row); $this->em->persist($row);
+        }
+        $resource = new \App\Entity\TrackableResourceDefinition('rage', 'Rage', \App\Enum\ResourceRechargeType::LongRest, baseMaximum: 2);
+        $feature = (new \App\Entity\CharacterFeatureDefinition('rage', 'Rage'))->setResourceDefinition($resource);
+        $rule = \App\Entity\CharacterFeatureRule::forClass($feature, $class, 1);
+        foreach ([$resource, $feature, $rule] as $entity) $this->em->persist($entity);
+        foreach ([1=>2, 3=>3, 6=>4, 12=>5, 17=>6] as $threshold => $maximum) {
+            $this->em->persist(\App\Entity\TrackableResourceRule::forClass($resource, $class, $threshold, $maximum));
+        }
+        $this->em->flush();
+    }
+
+    public function testRageActivationDuplicateExhaustionAndRestLifecycle(): void
+    {
+        $this->grantRage();
+        $activation = $this->service(\App\Service\CharacterTemporaryEffectActivation::class);
+        $uses = fn () => $activation->available($this->state)['rage']['current'];
+        self::assertSame(2, $uses()); // Retroactive missing counter starts full.
+        $activation->activate($this->state, 'rage'); $this->em->flush();
+        self::assertSame(1, $uses()); self::assertCount(1, $this->rows());
+        try { $activation->activate($this->state, 'rage'); self::fail('Duplicate accepted'); }
+        catch (\DomainException $e) { self::assertSame('Effet déjà actif.', $e->getMessage()); }
+        self::assertSame(1, $uses());
+        $this->service(CharacterRestService::class)->apply($this->state, 'short-rest'); $this->em->flush();
+        self::assertSame(1, $uses()); self::assertCount(0, $this->rows());
+        $activation->activate($this->state, 'rage'); $this->em->flush();
+        $this->effects->remove($this->state, $this->rows()[0]->getId()); $this->em->flush();
+        self::assertSame(0, $uses());
+        try { $activation->activate($this->state, 'rage'); self::fail('Exhausted accepted'); }
+        catch (\DomainException $e) { self::assertSame('Utilisations épuisées.', $e->getMessage()); }
+        self::assertCount(0, $this->rows());
+        $this->service(CharacterRestService::class)->apply($this->state, 'long-rest'); $this->em->flush();
+        self::assertSame(2, $uses());
+        $activation->activate($this->state, 'rage'); $this->em->flush();
+        $view = $this->service(\App\Service\CharacterSessionStateSerializer::class)->serialize($this->state);
+        self::assertCount(2, array_filter($view['character']['conditionalModifiers'], fn ($r) => $r['source'] === 'Rage'));
+        self::assertCount(3, $view['character']['damageResistances']);
+        self::assertSame('1+2 contondant', array_column($view['character']['weapons'], null, 'id')['attack:unarmed']['damage']);
+        $this->service(CharacterRestService::class)->apply($this->state, 'long-rest'); $this->em->flush();
+        self::assertSame(2, $uses()); self::assertCount(0, $this->rows());
+    }
+
+    public function testRageActivationRollsBackCostAndEffectTogether(): void
+    {
+        $this->grantRage();
+        $before = $this->state->getState(); $id = $this->state->getId();
+        $this->db->beginTransaction();
+        \App\Service\PlayerCharacterAccess::lockForMutation($this->em, $this->state);
+        $this->service(\App\Service\CharacterTemporaryEffectActivation::class)->activate($this->state, 'rage'); $this->em->flush();
+        self::assertCount(1, $this->rows());
+        $this->db->rollBack(); $this->em->clear();
+        $this->state = $this->em->find(CharacterSessionState::class, $id);
+        self::assertSame($before, $this->state->getState()); self::assertCount(0, $this->rows());
+    }
+
+    public function testHeavyArmorSuspendsRageBenefitsButBearResistanceRemains(): void
+    {
+        $this->grantRage(9);
+        $character = $this->state->getCharacter();
+        $this->service(\App\Service\CharacterTemporaryEffectActivation::class)->activate($this->state, 'rage'); $this->em->flush();
+        $view = fn () => $this->service(\App\Service\CharacterSessionStateSerializer::class)->serialize($this->state);
+        self::assertCount(3, $view()['character']['damageResistances']);
+        $item = new MagicItem($character->getCampaign(), 'Heavy armor', null);
+        $item->classify('armor', false, true, 'armor'); $item->configureArmor('heavy', 16);
+        $owned = new CharacterMagicItem($character, $item); $character->addMagicItem($owned); $owned->setEquipped(true);
+        $this->em->persist($item); $this->em->persist($owned); $this->em->flush();
+        $this->effects->onEquipmentChanged($character); $this->em->flush();
+        self::assertCount(1, $this->rows());
+        self::assertSame([], $view()['character']['damageResistances']);
+        self::assertCount(2, $view()['character']['temporaryRestrictions']);
+        self::assertSame('1 contondant', array_column($view()['character']['weapons'], null, 'id')['attack:unarmed']['damage']);
+        $bear = new \App\Entity\CharacterFeatureDefinition('totem-warrior-bear', 'Totem de l’ours');
+        $assignment = new \App\Entity\CharacterFeatureAssignment($character, $bear);
+        $this->em->persist($bear); $this->em->persist($assignment); $this->em->flush();
+        self::assertCount(12, $view()['character']['damageResistances']);
+        $owned->setEquipped(false); $this->em->flush();
+        self::assertSame('1+3 contondant', array_column($view()['character']['weapons'], null, 'id')['attack:unarmed']['damage']);
+        self::assertCount(12, $view()['character']['damageResistances']);
+    }
+
+    public function testLevelTwentyRageDoesNotConsumeEvenAnEmptyCounter(): void
+    {
+        $this->grantRage(20);
+        $state = $this->state->getState(); $state['resources'][] = ['id'=>'rage', 'currentValue'=>0]; $this->state->setState($state);
+        $activation = $this->service(\App\Service\CharacterTemporaryEffectActivation::class);
+        self::assertTrue($activation->available($this->state)['rage']['unlimited']);
+        foreach ([1, 2] as $_) {
+            $activation->activate($this->state, 'rage'); $this->em->flush();
+            self::assertSame($state['resources'], $this->state->getState()['resources']);
+            $this->effects->remove($this->state, $this->rows()[0]->getId()); $this->em->flush();
+        }
+    }
+
     private function grantBladesong(): \App\Entity\CharacterFeatureDefinition
     {
         $feature = new \App\Entity\CharacterFeatureDefinition('bladesinging-bladesong', 'Chant de lame');

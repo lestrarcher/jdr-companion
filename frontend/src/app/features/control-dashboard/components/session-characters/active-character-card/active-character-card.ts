@@ -3,10 +3,11 @@ import { Component, computed, input, output, signal } from '@angular/core';
 import { CharacterApiResponse } from '@core/services/character-api.service';
 
 import { ActiveEffectTermination, MaximumHitPointAdjustment, SessionCharacterView } from '../session-character.models';
+import { CharacterActiveEffects } from '../../../../player-portal/components/character-active-effects/character-active-effects';
 
 @Component({
   selector: 'app-active-character-card',
-  imports: [],
+  imports: [CharacterActiveEffects],
   templateUrl: './active-character-card.html',
   styleUrl: './active-character-card.scss',
 })

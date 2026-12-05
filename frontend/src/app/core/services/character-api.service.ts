@@ -135,6 +135,7 @@ export interface CharacterProgressionSummary {
 }
 
 export interface TemporaryEffectActivation {
+  unlimited?: boolean;
   key: string;
   version: number;
   resourceSlug: string | null;

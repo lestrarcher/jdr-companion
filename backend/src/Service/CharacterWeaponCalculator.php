@@ -9,7 +9,7 @@ final readonly class CharacterWeaponCalculator
     public function __construct(private CharacterAbilityCalculator $abilities, private CharacterNaturalAttackCalculator $naturalAttacks = new CharacterNaturalAttackCalculator()) {}
 
     /** Pure read model; unequipped weapons show their theoretical use, not global bonuses. */
-    public function calculate(Character $character, array $training, array $infusions = [], array $features = []): array
+    public function calculate(Character $character, array $training, array $infusions = [], array $features = [], array $temporaryContributions = []): array
     {
         $scores = [];
         foreach ($character->getAbilityScores() as $score) {
@@ -64,6 +64,10 @@ final readonly class CharacterWeaponCalculator
                 }
                 if (isset($infusion['weaponNote'])) $row['notes'][] = $infusion['weaponNote'];
             }
+            $temporary = TemporaryWeaponDamage::resolve($temporaryContributions, $p['mode'], $ability);
+            if ($temporary['bonus'] && in_array('thrown', $p['properties'], true) && $p['dice'] !== null) $row['notes'][] = 'Lancer à distance : '.$p['dice'].self::signed($modifier + $damage, true).' (sans le bonus de corps à corps).';
+            $damage += $temporary['bonus'];
+            $row['notes'] = [...$row['notes'], ...$temporary['notes']];
             $row['attackBonus'] = $modifier + ($proficient ? $character->getProficiencyBonus() : 0) + $attack;
             $row['damage'] = $p['dice'] === null ? 'Aucun dégât' : $p['dice'].self::signed($modifier + $damage, true).' '.(str_ends_with($item->getImportKey() ?? '', ':sun-blade') ? 'radiant' : match($p['damageType']) { 'slashing'=>'tranchant', 'piercing'=>'perforant', 'bludgeoning'=>'contondant' });
             $row['complete'] = true;
@@ -82,7 +86,7 @@ final readonly class CharacterWeaponCalculator
             if (!empty($p['notes'])) $row['notes'][] = $p['notes'];
             $result[] = $row;
         }
-        return [...$result, ...$this->naturalAttacks->calculate($character, $scores, $features, $training)];
+        return [...$result, ...$this->naturalAttacks->calculate($character, $scores, $features, $training, $temporaryContributions)];
     }
     private static function signed(int $value, bool $omitZero = false): string { return $value === 0 && $omitZero ? '' : ($value >= 0 ? '+' : '').$value; }
 }

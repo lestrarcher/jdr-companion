@@ -73,6 +73,28 @@ final class CharacterWeaponCalculatorTest extends TestCase
             self::assertSame($attack,$calculator->calculate($character,$specific)[0]['attackBonus']);
         }
     }
+    #[DataProvider('cases')]
+    public function testRageUsesActualAttackAbilityAndMode(string $key, int $str, int $dex, bool $proficient, int $magic, int $attack, string $damage, string $ability): void
+    {
+        $character = new Character(new Campaign(new \App\Entity\User(), 'test', 'Test'), 'test', 'Test', Character::TYPE_PLAYER);
+        $character->getAbilityScore(Ability::Strength)->setBaseValue($str);
+        $character->getAbilityScore(Ability::Dexterity)->setBaseValue($dex);
+        $profile = $this->profiles()['phb2014-weapon-'.$key];
+        $item = new MagicItem($character->getCampaign(), 'Weapon', null);
+        $item->classify('weapon', false, true, 'hand', 'one'); $item->configureWeaponProfile($profile);
+        $character->addMagicItem(new CharacterMagicItem($character, $item));
+        $calculator = new CharacterWeaponCalculator(new CharacterAbilityCalculator());
+        $before = $calculator->calculate($character, [])[0];
+        $bonus = ['key'=>'damage', 'type'=>'weapon-damage-bonus', 'scope'=>'melee:strength', 'value'=>2, 'source'=>'Rage'];
+        $after = $calculator->calculate($character, [], [], [], [$bonus, $bonus])[0];
+        self::assertSame($before['attackBonus'], $after['attackBonus']);
+        if ($ability === 'strength' && $profile['mode'] === 'melee') {
+            self::assertNotSame($before['damage'], $after['damage']);
+            self::assertStringContainsString('+'.(intdiv($str - 10, 2) + 2), $after['damage']);
+            self::assertCount(1, array_filter($after['notes'], fn ($n) => str_starts_with($n, 'Rage :')));
+        } else self::assertSame($before['damage'], $after['damage']);
+    }
+
     public function testIncompleteCustomDefinitionAndNoFabricatedAbility(): void
     {
         $character = new Character(new Campaign(new \App\Entity\User(), 'test', 'Test'),'x','X',Character::TYPE_PLAYER);

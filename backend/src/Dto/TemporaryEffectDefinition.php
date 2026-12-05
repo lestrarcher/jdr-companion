@@ -67,8 +67,10 @@ final readonly class TemporaryEffectDefinition
         }
         $activation = $data['activation'] ?? null;
         if (array_key_exists('activation', $data) && (!is_array($activation)
-            || count($activation) !== 3 || ($activation['type'] ?? null) !== 'bonus_action'
-            || ($activation['uses'] ?? null) !== 'proficiency-bonus' || ($activation['recharge'] ?? null) !== 'long-rest'
+            || ($activation['type'] ?? null) !== 'bonus_action'
+            || !in_array($activation['uses'] ?? null, ['proficiency-bonus', 'resource'], true) || ($activation['recharge'] ?? null) !== 'long-rest'
+            || (($activation['uses'] ?? null) === 'proficiency-bonus' ? count($activation) !== 3
+                : count($activation) !== 5 || !is_string($activation['classSlug'] ?? null) || !preg_match('/\A[a-z][a-z0-9-]{0,99}\z/', $activation['classSlug']) || !is_int($activation['unlimitedAtLevel'] ?? null) || $activation['unlimitedAtLevel'] < 1 || $activation['unlimitedAtLevel'] > 20)
             || $data['sourceType'] !== 'class-feature' || $data['target'] !== 'self')) {
             throw new \InvalidArgumentException('Configuration d’activation invalide.');
         }

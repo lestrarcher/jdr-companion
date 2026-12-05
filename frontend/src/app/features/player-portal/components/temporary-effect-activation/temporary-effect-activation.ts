@@ -6,6 +6,7 @@ import type { TemporaryEffectActivation as Activation } from '@core/services/cha
   template: `@if (activation(); as action) {
     <button type="button" [disabled]="readonly() || !!action.unavailableReason"
       (click)="activate()">Activer</button>
+    @if (action.unlimited) { <small>Utilisations illimitées</small> }
     @if (action.unavailableReason) { <small role="status">{{ action.unavailableReason }}</small> }
   }`,
   styles: `

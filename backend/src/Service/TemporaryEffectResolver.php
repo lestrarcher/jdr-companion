@@ -32,7 +32,9 @@ final readonly class TemporaryEffectResolver
             }
             $groups[$definition->stackingGroup] = true;
             foreach ($definition->modifiers as $modifier) {
-                $contributions[] = $modifier->resolve($context->abilityModifiers) + [
+                $resolved = $modifier->resolveInContext($context);
+                if ($resolved === null) continue;
+                $contributions[] = $resolved + [
                     'effectId' => $effect->getId(), 'source' => $definition->name,
                     'identity' => 'temporary:'.$definition->stackingGroup,
                     'definitionKey' => $definition->key, 'definitionVersion' => $definition->version,
