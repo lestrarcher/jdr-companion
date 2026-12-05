@@ -75,6 +75,14 @@ final class TemporaryEffectDefinitionTest extends TestCase
     public static function invalidModifiers(): iterable
     {
         yield [['key' => 'bonus', 'type' => 'unknown']];
+        yield [['key'=>'damage', 'type'=>'weapon-damage-bonus', 'scope'=>'melee:strength', 'value'=>0]];
+        yield [['key'=>'damage', 'type'=>'weapon-damage-bonus', 'scope'=>'ranged:strength', 'value'=>2]];
+        yield [['key'=>'resist', 'type'=>'damage-resistance', 'scope'=>'unknown']];
+        yield [['key'=>'restrict', 'type'=>'restriction', 'scope'=>'unknown']];
+        yield [['key'=>'check', 'type'=>'ability-check-advantage', 'scope'=>'strength', 'conditions'=>null]];
+        yield [['key'=>'check', 'type'=>'ability-check-advantage', 'scope'=>'strength', 'conditions'=>['unknown']]];
+        yield [['key'=>'damage', 'type'=>'weapon-damage-bonus', 'scope'=>'melee:strength', 'value'=>2, 'classScaling'=>null]];
+        yield [['key'=>'damage', 'type'=>'weapon-damage-bonus', 'scope'=>'melee:strength', 'value'=>2, 'classScaling'=>['class'=>'barbarian', 'steps'=>[['level'=>9, 'value'=>3], ['level'=>1, 'value'=>2]]]]];
         yield [['key' => 'bonus', 'type' => 'armor-class-bonus', 'value' => '3']];
         yield [['key' => 'bonus', 'type' => 'armor-class-bonus', 'ability' => 'intelligence', 'minimum' => 1, 'value' => 3]];
         yield [['key' => 'bonus', 'type' => 'armor-class-bonus', 'ability' => 'unknown', 'minimum' => 1]];

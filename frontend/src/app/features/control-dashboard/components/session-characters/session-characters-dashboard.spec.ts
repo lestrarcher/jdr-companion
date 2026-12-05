@@ -3,6 +3,9 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { SessionCharacters } from './session-characters';
+import { installNativeDialogStub } from '../../../../../testing/native-dialog';
+
+installNativeDialogStub();
 
 describe('MJ lightweight session projection', () => {
   let fixture: ComponentFixture<SessionCharacters>;
@@ -43,6 +46,21 @@ describe('MJ lightweight session projection', () => {
     expect(fixture.nativeElement.textContent).toContain('Hero 3');
     expect(fixture.nativeElement.textContent).toContain('24');
     expect(component.sessionStates()[0].spells).toBeUndefined();
+  });
+
+  it('opens shared effect details from the compact MJ card and keeps direct termination', () => {
+    const effects = fixture.nativeElement.querySelector('app-active-character-card app-character-active-effects');
+    expect(effects.querySelector('.effects').textContent).toContain('Aide');
+    expect(effects.querySelector('.effects').textContent).not.toContain('PV maximum');
+    effects.querySelector('.effect-card').click(); fixture.detectChanges();
+    expect(effects.querySelector('dialog').open).toBe(true);
+    expect(effects.querySelector('dialog').textContent).toContain('Maximum de PV : +4');
+    effects.querySelector('[aria-label="Fermer"]').click(); fixture.detectChanges();
+    effects.querySelector('.effect-end').click();
+    const request = http.expectOne('/api/sessions/2/characters/1/active-effects/5');
+    expect(request.request.method).toBe('DELETE');
+    request.flush({...state(1), activeEffects: [], revision: 5}); fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('app-active-character-card app-character-active-effects')).toBeNull();
   });
 
   it('coalesces refreshes and adopts derived HP/resources/effects even at equal revision', () => {

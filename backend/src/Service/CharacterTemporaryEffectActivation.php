@@ -39,6 +39,9 @@ final readonly class CharacterTemporaryEffectActivation
             foreach ($features as $rule) {
                 $feature = $rule->getFeatureDefinition();
                 if ($feature->getSlug() !== $definition->sourceKey) continue;
+                $classLevel = isset($definition->activation['classSlug']) ? TemporaryEffectContext::fromEquipment($character)->classLevel($definition->activation['classSlug']) : null;
+                if ($classLevel === 0) continue;
+                $unlimited = $classLevel !== null && $classLevel >= $definition->activation['unlimitedAtLevel'];
                 $slug = $feature->getResourceDefinition()?->getSlug();
                 $maximum = $slug === null ? null : ($resources[$slug] ?? null)?->getMaximum();
                 // Missing newly granted counters start full, exactly as the synchronizer does.
@@ -47,7 +50,7 @@ final readonly class CharacterTemporaryEffectActivation
                     if (($row['id'] ?? null) === $slug) $current = $row['currentValue'] ?? 0;
                 }
                 $reason = $maximum === null ? 'Ressource indisponible.' : null;
-                if ($reason === null && (!is_int($current) || $current < 1)) $reason = 'Utilisations épuisées.';
+                if (!$unlimited && $reason === null && (!is_int($current) || $current < 1)) $reason = 'Utilisations épuisées.';
                 if ($definition->equipmentFailure(TemporaryEffectContext::fromEquipment($character)) !== null) $reason = 'Équipement incompatible.';
                 foreach ($active as $effect) {
                     if ($effect->getDefinitionVersion() !== null
@@ -57,7 +60,7 @@ final readonly class CharacterTemporaryEffectActivation
                 }
                 $result[$feature->getSlug()] = ['key' => $definition->key, 'version' => $definition->version,
                     'resourceSlug' => $slug, 'current' => min((int) $current, (int) $maximum),
-                    'maximum' => $maximum, 'unavailableReason' => $reason];
+                    'maximum' => $maximum, 'unlimited' => $unlimited, 'unavailableReason' => $reason];
             }
         }
         return $result;
@@ -80,10 +83,10 @@ final readonly class CharacterTemporaryEffectActivation
         foreach ($state['resources'] ?? [] as $i => $row) {
             if (($row['id'] ?? null) === $activation['resourceSlug']) $index = $i;
         }
-        if ($index === null) {
-            $state['resources'][] = ['id' => $activation['resourceSlug'], 'currentValue' => $activation['current'] - 1];
-        } else {
-            $state['resources'][$index]['currentValue'] = $activation['current'] - 1;
+        // Unlimited use preserves the existing counter rather than refilling it.
+        if (!$activation['unlimited']) {
+            if ($index === null) $state['resources'][] = ['id' => $activation['resourceSlug'], 'currentValue' => $activation['current'] - 1];
+            else $state['resources'][$index]['currentValue'] = $activation['current'] - 1;
         }
         $this->lifecycle->apply($session, $session->getCharacter(), $session->getGameSession(), $key, $activation['version']);
         $session->setState($state);

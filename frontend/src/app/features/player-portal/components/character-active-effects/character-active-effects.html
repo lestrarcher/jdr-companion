@@ -1,13 +1,17 @@
 @if (effects().length) {
-  <section class="effects" aria-label="Effets temporaires">
-    <h2>Effets temporaires</h2>
+  <section class="effects" [class.compact]="compact()" aria-label="Effets temporaires">
+    @if (!compact()) { <h2>Effets temporaires</h2> }
     <div class="effect-grid">
       @for (effect of effects(); track effect.id) {
+        <div class="effect-item">
         <button type="button" class="effect-card" (click)="open(effect.id)">
           <i class="bi bi-stars" aria-hidden="true"></i>
-          <strong>{{ effect.name || effect.type }}</strong>
+          <strong>{{ effectName(effect) }}</strong>
           <small>{{ effect.durationLabel }}</small>
+          @if (compact() && effect.sourceCharacter; as source) { <small>Source : {{ source.name }}</small> }
         </button>
+        @if (compact() && effect.manualRemoval !== false) { <button type="button" class="effect-end" [disabled]="readonly()" (click)="terminateDirectly(effect.id)">Terminer</button> }
+        </div>
       }
     </div>
   </section>
@@ -15,15 +19,22 @@
 @if (error()) { <p role="alert">{{ error() }}</p> }
 <dialog #dialog aria-label="Détail de l’effet temporaire" (close)="selectedId.set(null)">
   @if (selected(); as effect) {
-    <header><h2>{{ effect.name || effect.type }}</h2><button type="button" aria-label="Fermer" (click)="close()">×</button></header>
+    <header><h2>{{ effectName(effect) }}</h2><button type="button" aria-label="Fermer" (click)="close()">×</button></header>
     <p>{{ effect.durationLabel }}</p>
         @if (effect.sourceCharacter; as source) { <small>Source : {{ source.name }}</small> }
-        @for (benefit of effect.benefits ?? []; track $index) { <p>{{ benefit }}</p> }
-        @for (condition of effect.manualEndConditions ?? []; track $index) { <p>{{ condition }}</p> }
-        @if (!effect.definitionVersion && effect.amount) { <p>Maximum de PV : +{{ effect.amount }}</p> }
+        @if (sections().benefits.length) {
+          <section class="detail-section"><h3>Bénéfices</h3><ul>@for (benefit of sections().benefits; track benefit) { <li>{{ benefit }}</li> }</ul></section>
+        }
+        @if (sections().affinities.length) {
+          <section class="detail-section"><h3>Résistances, immunités et vulnérabilités</h3><app-damage-affinities [affinities]="sections().affinities" /></section>
+        }
+        @if (sections().restrictions.length) {
+          <section class="detail-section"><h3>Restrictions</h3><ul>@for (restriction of sections().restrictions; track restriction) { <li>{{ restriction }}</li> }</ul></section>
+        }
+        @if (sections().endings.length) {
+          <section class="detail-section"><h3>Conditions de fin</h3><ul>@for (condition of sections().endings; track condition) { <li>{{ condition }}</li> }</ul></section>
+        }
         @if (effect.exclusionReason) { <small>{{ effect.exclusionReason }}</small> }
-        @if (effect.endOnShortRest) { <small>Fin au repos court ou long</small> }
-        @else if (effect.endOnLongRest) { <small>Fin au repos long</small> }
         @if (effect.manualRemoval !== false) {
           @if (confirming() === effect.id) {
             <div class="actions"><span>Terminer cet effet ?</span><button type="button" (click)="confirming.set(null)">Annuler</button><button type="button" [disabled]="readonly()" (click)="confirm(effect.id)">Confirmer</button></div>

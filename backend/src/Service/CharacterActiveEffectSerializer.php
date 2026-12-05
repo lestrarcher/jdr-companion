@@ -21,6 +21,8 @@ final readonly class CharacterActiveEffectSerializer
         foreach ($effects as $effect) {
             $definition = $effect->getDefinitionVersion() === null ? null
                 : $this->catalogue->get($effect->getType(), $effect->getDefinitionVersion());
+            $contributions = $definition === null ? [] : array_values(array_filter(array_map(
+                fn ($modifier) => $modifier->resolveInContext($context), $definition->modifiers)));
             $rows[] = [
                 'id' => $effect->getId(), 'type' => $effect->getType(), 'amount' => $effect->getAmount(),
                 'sourceCharacter' => ['id' => $effect->getSourceCharacter()->getId(), 'name' => $effect->getSourceCharacter()->getName()],
@@ -33,8 +35,8 @@ final readonly class CharacterActiveEffectSerializer
                 'durationLabel' => $definition?->durationLabel,
                 'sourceType' => $definition?->sourceType,
                 'sourceKey' => $definition?->sourceKey,
-                'benefits' => $definition === null ? [] : array_map(
-                    fn ($modifier) => $this->describe($modifier->resolve($context->abilityModifiers)), $definition->modifiers),
+                'benefits' => array_map($this->describe(...), $contributions),
+                'contributions' => array_map(fn ($modifier) => $modifier + ['label' => $this->describe($modifier)], $contributions),
                 'exclusionReason' => $this->exclusionReason($effect->getId(), $projection['excluded']),
                 'manualRemoval' => true,
                 'manualEndConditions' => $definition?->manualEndConditions ?? [],
@@ -66,6 +68,11 @@ final readonly class CharacterActiveEffectSerializer
                 .' (formule alternative)',
             'armor-class-bonus' => 'CA : +'.$modifier['value'],
             'walking-speed-bonus' => 'Marche : +'.$modifier['value'].' m',
+            'weapon-damage-bonus' => 'Dégâts : +'.$modifier['value'].' aux attaques d’arme de corps à corps utilisant la Force (y compris naturelles et à mains nues). Aucun bonus à distance.',
+            'damage-resistance' => 'Résistance : '.match ($modifier['scope']) {
+                'acid'=>'acide', 'bludgeoning'=>'contondant', 'cold'=>'froid', 'fire'=>'feu', 'force'=>'force', 'lightning'=>'foudre', 'necrotic'=>'nécrotique', 'piercing'=>'perforant', 'poison'=>'poison', 'psychic'=>'psychique', 'radiant'=>'radiant', 'slashing'=>'tranchant', 'thunder'=>'tonnerre',
+            },
+            'restriction' => $modifier['scope'] === 'spellcasting' ? 'Impossible de lancer des sorts.' : 'Impossible de maintenir une concentration sur un sort : abandonner toute concentration dès l’activation.',
         };
     }
 }

@@ -18,10 +18,18 @@ final readonly class TemporaryEffectModifier
         public ?int $minimum = null,
         public ?string $scope = null,
         public ?array $formula = null,
+        public array $contextRules = [],
     ) {}
 
     public static function fromArray(array $data): self
     {
+        $contextRules = array_intersect_key($data, array_flip(['conditions', 'classScaling']));
+        if ($contextRules !== []) {
+            \App\Service\TemporaryEffectContributionRules::validate($contextRules);
+            $inner = self::fromArray(array_diff_key($data, $contextRules));
+            if (isset($contextRules['classScaling']) && $inner->type !== TemporaryEffectModifierType::WeaponDamageBonus) throw new \InvalidArgumentException('Progression de dégâts attendue.');
+            return new self($inner->key, $inner->type, $inner->value, $inner->ability, $inner->minimum, $inner->scope, $inner->formula, $contextRules);
+        }
         if (!is_string($data['key'] ?? null) || !preg_match('/\A[a-z][a-z0-9-]{0,49}\z/', $data['key'])
             || !is_string($data['type'] ?? null) || ($type = TemporaryEffectModifierType::tryFrom($data['type'])) === null) {
             throw new \InvalidArgumentException('Identité de modificateur invalide.');
@@ -31,6 +39,17 @@ final readonly class TemporaryEffectModifier
             return new self($data['key'], $type, $data['value'] ?? null,
                 isset($data['ability']) ? Ability::from($data['ability']) : null,
                 $data['minimum'] ?? null, $data['scope']);
+        }
+        if (in_array($type, [TemporaryEffectModifierType::WeaponDamageBonus, TemporaryEffectModifierType::DamageResistance, TemporaryEffectModifierType::Restriction], true)) {
+            $allowed = $type === TemporaryEffectModifierType::WeaponDamageBonus ? ['key', 'type', 'scope', 'value'] : ['key', 'type', 'scope'];
+            if (array_diff(array_keys($data), $allowed) || !is_string($data['scope'] ?? null)) throw new \InvalidArgumentException('Contribution invalide.');
+            $valid = match ($type) {
+                TemporaryEffectModifierType::WeaponDamageBonus => $data['scope'] === 'melee:strength' && is_int($data['value'] ?? null) && $data['value'] > 0 && $data['value'] <= 30,
+                TemporaryEffectModifierType::DamageResistance => \App\Enum\DamageType::tryFrom($data['scope']) !== null,
+                TemporaryEffectModifierType::Restriction => in_array($data['scope'], ['spellcasting', 'concentration'], true),
+            };
+            if (!$valid) throw new \InvalidArgumentException('Cible de contribution invalide.');
+            return new self($data['key'], $type, $data['value'] ?? null, scope: $data['scope']);
         }
         $allowed = match ($type) {
             TemporaryEffectModifierType::ArmorClassFormula => ['formula'],
@@ -78,6 +97,17 @@ final readonly class TemporaryEffectModifier
             $result['value'] = max($this->minimum, $modifier);
         } else {
             $result['value'] = $this->value;
+        }
+        return $result;
+    }
+
+    public function resolveInContext(TemporaryEffectContext $context): ?array
+    {
+        if (!\App\Service\TemporaryEffectContributionRules::applies($this->contextRules, $context)) return null;
+        $result = $this->resolve($context->abilityModifiers);
+        if (isset($this->contextRules['classScaling'])) {
+            $scaling = $this->contextRules['classScaling'];
+            foreach ($scaling['steps'] as $step) if ($context->classLevel($scaling['class']) >= $step['level']) $result['value'] = $step['value'];
         }
         return $result;
     }

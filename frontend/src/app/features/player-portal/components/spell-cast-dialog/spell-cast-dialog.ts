@@ -231,6 +231,7 @@ export class SpellCastDialog implements AfterViewInit, OnDestroy {
   });
   private reasonLabel(reason: string | null | undefined, kind: string, status: string): string | null {
     switch (reason) {
+      case 'temporary_effect_spellcasting_blocked': return 'Un effet actif interdit le lancement de sorts.';
       case 'spell_not_prepared': return 'Ce sort n’est pas préparé.';
       case 'scroll_class_not_allowed': return 'Ce parchemin est incompréhensible pour votre personnage.';
       case 'item_inactive': return 'Objet non équipé ou non harmonisé.';

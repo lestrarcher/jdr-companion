@@ -201,14 +201,32 @@ export class PlayerSpells implements OnInit, OnChanges {
       error: (error: HttpErrorResponse) => {
         const refused = [400, 404, 409, 422].includes(error.status);
         const reason = error.error?.message;
+
         this.castUncertain.set(!refused);
+
         this.castError.set(refused
-          ? ({ 400: 'Commande invalide.', 404: 'Accès au personnage indisponible.', 409: 'Conflit : actualisez la fiche avant une nouvelle tentative.', 422: 'Ce moyen de lancement n’est plus disponible.' }[error.status] ?? 'Lancement refusé.')
+          ? ({
+              400: 'Commande invalide.',
+              404: 'Accès au personnage indisponible.',
+              409: 'Conflit : actualisez la fiche avant une nouvelle tentative.',
+              422: 'Ce moyen de lancement n’est plus disponible.'
+            }[error.status] ?? 'Lancement refusé.')
           : 'Résultat incertain. Réessayez la même commande pour vérifier le lancement sans le payer deux fois.');
-        if (error.status === 422 && typeof reason === 'string' && (reason.startsWith('metamagic_') || reason.startsWith('sorcery_points_') || reason === 'insufficient_sorcery_points')) {
-          this.castError.set(metamagicReasonLabel(reason));
+
+        if (error.status === 422 && typeof reason === 'string' && reason.trim()) {
+          if (
+            reason.startsWith('metamagic_') ||
+            reason.startsWith('sorcery_points_') ||
+            reason === 'insufficient_sorcery_points'
+          ) {
+            this.castError.set(metamagicReasonLabel(reason));
+          } else if (!/^[a-z0-9_]+$/i.test(reason.trim())) {
+            this.castError.set(reason.trim());
+          }
         }
-        this.castSaving.set(false); this.casting.emit(false);
+
+        this.castSaving.set(false);
+        this.casting.emit(false);
       },
     });
   }

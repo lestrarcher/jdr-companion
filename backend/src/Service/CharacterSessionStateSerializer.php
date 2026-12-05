@@ -18,6 +18,7 @@ final readonly class CharacterSessionStateSerializer
         private CharacterActiveEffectSerializer $effectSerializer,
         private CharacterAbilityCalculator $abilityCalculator,
         private CharacterTemporaryEffectActivation $effectActivation,
+        private CharacterFeatureResolver $featureResolver,
     ) {
     }
 
@@ -51,7 +52,7 @@ final readonly class CharacterSessionStateSerializer
             }
         }
         $effectProjection = $this->effectSerializer->serialize($activeEffects,
-            \App\Dto\TemporaryEffectContext::fromEquipment($character, $modifiers));
+            \App\Dto\TemporaryEffectContext::fromEquipment($character, $modifiers, $activeEffects === [] ? [] : array_keys($this->featureResolver->resolve($character, $progressions))));
         $temporaryArmorEffects = [];
         foreach ($effectProjection['activeEffectModifiers']['contributions'] as $contribution) {
             if (!in_array($contribution['type'], ['armor-class-formula', 'armor-class-bonus'], true)) continue;

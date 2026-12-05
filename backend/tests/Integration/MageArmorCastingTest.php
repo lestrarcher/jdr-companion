@@ -106,6 +106,24 @@ final class MageArmorCastingTest extends TestCase
         return $owned;
     }
 
+    public function testRageBlocksSpellsBeforeCostAndRemovalRestoresCasting(): void
+    {
+        $effect = new CharacterActiveEffect($this->caster->getCharacter(), $this->caster->getCharacter(), 'rage', 0, 1, $this->caster->getGameSession());
+        $this->em->persist($effect); $this->em->flush();
+        $before = $this->caster->getState();
+        $this->reject($this->command(), 'temporary_effect_spellcasting_blocked');
+        self::assertSame($before, $this->caster->getState());
+        $directory = $this->service(\App\Service\PlayerSpellDirectory::class)->forCharacter($this->caster->getCharacter(), $before);
+        self::assertNotEmpty($directory);
+        foreach ($directory as $entry) {
+            self::assertFalse($entry['castingEligibility']['canCastNormally']);
+            foreach ($entry['castingAvailability']['methods'] as $method) self::assertSame('temporary_effect_spellcasting_blocked', $method['reason']);
+        }
+        $this->em->wrapInTransaction(fn () => $this->service(CharacterActiveEffectService::class)->remove($this->caster, $effect->getId()));
+        $this->cast($this->command());
+        self::assertSame(1, $this->caster->getState()['resources'][0]['currentValue']);
+    }
+
     public function testSelfCastIsAtomicAndReplayDoesNotCreateAnotherOccurrence(): void
     {
         self::assertSame(13, $this->view($this->caster)['character']['armorClass']['value']);

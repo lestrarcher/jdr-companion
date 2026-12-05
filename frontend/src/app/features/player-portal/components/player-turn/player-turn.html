@@ -31,7 +31,7 @@
             }
             @for (feature of featuresBySection()[section.id] ?? []; track feature.id) {
               <button type="button" class="turn-card" (click)="openFeature(feature, section.id, detail)">
-                @if (resourceFor(feature); as resource) { <small class="turn-counter">@if (resource.consumptionType === 'spell-slot') { <span class="turn-slot-cell" [class.full]="slotAvailable()" role="img" aria-label="Emplacement de sort" title="Emplacement de sort"></span> } @else { {{ resource.consumptionType === 'unlimited' ? '∞' : resource.currentValue + ' / ' + resource.maximumValue }} }</small> }
+                @if (resourceFor(feature); as resource) { <small class="turn-counter">@if (resource.consumptionType === 'spell-slot') { <span class="turn-slot-cell" [class.full]="slotAvailable()" role="img" aria-label="Emplacement de sort" title="Emplacement de sort"></span> } @else { {{ (resource.consumptionType === 'unlimited' || feature.temporaryEffect?.unlimited) ? '∞' : resource.currentValue + ' / ' + resource.maximumValue }} }</small> }
                 <i class="bi bi-stars" aria-hidden="true"></i><span>{{ feature.name }}</span>
               </button>
             }
@@ -95,7 +95,7 @@
       @if (selected()?.kind === 'reaction') { <p>Une réaction peut aussi intervenir pendant son propre tour. Elle est récupérée au début du prochain tour.</p> }
     } @else if (selectedFeature(); as feature) {
       <h2 id="turn-detail-title">{{ feature.name }}</h2><small>{{ feature.sourceName || feature.sourceType }}</small>
-      @if (resourceFor(feature); as resource) { <p>{{ resource.consumptionType === 'unlimited' ? '∞' : resource.consumptionType === 'spell-slot' ? 'Emplacement de sort' : resource.currentValue + ' / ' + resource.maximumValue }}</p> }
+      @if (resourceFor(feature); as resource) { <p>{{ (resource.consumptionType === 'unlimited' || feature.temporaryEffect?.unlimited) ? '∞' : resource.consumptionType === 'spell-slot' ? 'Emplacement de sort' : resource.currentValue + ' / ' + resource.maximumValue }}</p> }
       @else if (feature.resource) { <p>{{ feature.resource.name }} : compteur non disponible.</p> }
       <p class="feature-description">{{ feature.description || 'Aucune description renseignée.' }}</p>
       @if (feature.temporaryEffect; as action) {

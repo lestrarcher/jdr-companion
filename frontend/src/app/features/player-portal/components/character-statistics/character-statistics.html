@@ -40,22 +40,18 @@
     <div class="statistics-abilities">
       @for (ability of orderedAbilities(); track ability.ability) {
         <div class="statistics-ability">
-          <span>{{ ability.abbreviation }}</span>
+          <span>{{ ability.abbreviation }} <app-roll-indicators [modifiers]="conditionalModifiers()" category="ability-check" [scopes]="[ability.ability]" /></span>
           <strong>{{ format(ability.modifier) }}</strong>
           <small>{{ ability.effectiveValue }}</small><ng-container [ngTemplateOutlet]="abilityCheckRow" [ngTemplateOutletContext]="{ability: ability.ability}" />
         </div>
       }
     </div>
     <div class="statistics-statblock">
-      <p><strong>Jets de sauvegarde</strong></p>
-      @for (stat of summarySaves(); track stat.slug) {
-        <div class="statistics-entry">
-          <span class="statistics-mark" [attr.aria-label]="stat.proficient ? 'Maîtrisé' : 'Non maîtrisé'">{{ stat.proficient ? '●' : '○' }}</span>
-          <span>{{ stat.name }} <app-roll-indicators [modifiers]="conditionalModifiers()" category="saving-throw" [scopes]="[stat.ability]" /></span>
-          <strong [title]="rollDetails(stat).details">{{ format(stat.bonus) }}</strong>
-        </div>
-        @if (stat.ability === 'constitution') { <ng-container [ngTemplateOutlet]="concentrationRow" /> }
-      }
+      <p class="statistics-summary-saves"><strong>Jets de sauvegarde</strong>
+        @for (stat of summarySaves(); track stat.slug; let last = $last) {
+          <span [title]="rollDetails(stat).details">{{ stat.name }} {{ format(stat.bonus) }} <app-roll-indicators [modifiers]="conditionalModifiers()" category="saving-throw" [scopes]="[stat.ability]" /></span>@if (stat.ability === 'constitution') {, <span [title]="concentrationSources()">Concentration {{ format(concentrationBonus()) }} <app-roll-indicators [modifiers]="conditionalModifiers()" category="saving-throw" [scopes]="['constitution', 'constitution:concentration']" /></span>}{{ last ? '' : ', ' }}
+        }
+      </p>
       <p><strong>Compétences</strong>
         @for (stat of summarySkills(); track stat.slug; let last = $last) {
           <span [title]="rollDetails(stat).details">{{ stat.name }} {{ format(stat.bonus) }}</span><app-roll-indicators [modifiers]="conditionalModifiers()" [category]="stat.slug.startsWith('saving-throw-') ? 'saving-throw' : 'skill'" [ability]="stat.ability" [scopes]="[stat.slug.startsWith('saving-throw-') ? stat.ability : stat.slug]" />{{ last ? '' : ', ' }}
@@ -118,7 +114,7 @@
         @for (group of groups(); track group.ability) {
           <section class="statistics-sheet-card">
             <header class="statistics-sheet-card__header">
-              <h3>{{ group.name }}</h3><ng-container [ngTemplateOutlet]="abilityCheckRow" [ngTemplateOutletContext]="{ability: group.ability}" />
+              <h3>{{ group.name }} <app-roll-indicators [modifiers]="conditionalModifiers()" category="ability-check" [scopes]="[group.ability]" /></h3><ng-container [ngTemplateOutlet]="abilityCheckRow" [ngTemplateOutletContext]="{ability: group.ability}" />
               <div class="statistics-sheet-card__numbers">
                 <div class="statistics-modifier"><strong>{{ group.score ? format(group.score.modifier) : '—' }}</strong><small>Modificateur</small></div>
                 <div class="statistics-score"><strong>{{ group.score?.effectiveValue ?? '—' }}</strong><small>Score</small></div>
@@ -143,7 +139,7 @@
       <div class="statistics-abilities statistics-abilities--detail">
         @for (ability of orderedAbilities(); track ability.ability) {
           <div class="statistics-ability">
-            <span>{{ ability.label }}</span>
+            <span>{{ ability.label }} <app-roll-indicators [modifiers]="conditionalModifiers()" category="ability-check" [scopes]="[ability.ability]" /></span>
             <strong>{{ format(ability.modifier) }}</strong>
             <small>Score {{ ability.effectiveValue }}</small><ng-container [ngTemplateOutlet]="abilityCheckRow" [ngTemplateOutletContext]="{ability: ability.ability}" />
           </div>
@@ -207,7 +203,7 @@
 </ng-template>
 
 <ng-template #abilityCheckRow let-ability="ability">
-  @if (abilityCheck(ability).contributions.length) {
-    <small class="ability-check" [title]="abilityCheck(ability).details">Tests {{ format(abilityCheck(ability).bonus) }} <app-roll-indicators [modifiers]="conditionalModifiers()" category="ability-check" [scopes]="[ability]" /></small>
+  @if (abilityCheck(ability).bonuses.length) {
+    <small class="ability-check" [title]="abilityCheck(ability).details">Tests {{ format(abilityCheck(ability).bonus) }}</small>
   }
 </ng-template>

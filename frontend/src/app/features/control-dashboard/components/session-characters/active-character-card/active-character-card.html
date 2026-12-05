@@ -190,63 +190,8 @@
     </header>
 
     @if (activeEffects().length > 0) {
-      <div class="active-effects-list">
-        @for (
-          effect of activeEffects();
-          track effect.id
-        ) {
-          <div class="active-effect-row">
-            <div class="active-effect-main">
-              <strong class="active-effect-name">
-                @switch (effect.type) {
-                  @case ('aid') {
-                    Aide
-                  }
-
-                  @default {
-                    {{ effect.name ?? effect.type }}
-                  }
-                }
-              </strong>
-
-              <div class="active-effect-details">
-                @if (effect.type === 'aid') {
-                  <span>
-                    +{{ effect.amount }} PV maximum
-                  </span>
-                }
-
-                @if (effect.durationLabel) { <span>{{ effect.durationLabel }}</span> }
-                @for (benefit of effect.benefits ?? []; track $index) { <span>{{ benefit }}</span> }
-                @if (effect.exclusionReason) { <span>{{ effect.exclusionReason }}</span> }
-                @if (effect.sourceCharacter) {
-                  <span>
-                    Lancé par {{ effect.sourceCharacter.name }}
-                  </span>
-                }
-              </div>
-            </div>
-
-            <button
-              type="button"
-              class="effect-end-button"
-              [disabled]="endingActiveEffectId() !== null"
-              (click)="
-                activeEffectTerminationRequested.emit({
-                  character: character(),
-                  effectId: effect.id
-                })
-              "
-            >
-              {{
-                isEndingActiveEffect(effect.id)
-                  ? 'Fin…'
-                  : 'Terminer'
-              }}
-            </button>
-          </div>
-        }
-      </div>
+      <app-character-active-effects [effects]="activeEffects()" [compact]="true" [readonly]="endingActiveEffectId() !== null"
+        (removed)="activeEffectTerminationRequested.emit({character: character(), effectId: $event})" />
     } @else {
       <span class="effects-empty">
         Aucun effet actif

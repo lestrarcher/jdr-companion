@@ -1,0 +1,11 @@
+@if (cards().length) {
+  <ul class="affinities" aria-label="Affinités aux dégâts">
+    @for (card of cards(); track card.key) {
+      <li [style.--damage-color]="card.color" [title]="card.title" [attr.aria-label]="card.title" tabindex="0">
+        <i class="damage-icon bi bi-{{ card.icon }}" aria-hidden="true"></i>
+        <i [class]="'marker bi bi-' + card.marker + ' ' + card.kind" aria-hidden="true"></i>
+        <span>{{ card.label }}</span>
+      </li>
+    }
+  </ul>
+}

@@ -26,6 +26,7 @@ final readonly class PlayerSpellDirectory
         private SpellCatalogue $catalogue,
         private CharacterSpellAvailabilityContext $availabilityContext,
         private CharacterSpellMetamagic $metamagic,
+        private TemporaryEffectRestrictions $temporaryRestrictions,
         private CharacterSpellCastEligibility $eligibility = new CharacterSpellCastEligibility(),
         private CharacterSpellCastAvailability $availability = new CharacterSpellCastAvailability(),
     ) {}
@@ -327,6 +328,20 @@ final readonly class PlayerSpellDirectory
             unset($method);
         }
         unset($entry);
+        if ($this->temporaryRestrictions->blocks($character, $state, 'spellcasting')) {
+            foreach ($result as &$entry) {
+                $entry['castingEligibility']['canCastNormally'] = false;
+                $entry['castingEligibility']['canCastAsRitual'] = false;
+                $entry['castingEligibility']['reason'] = $entry['castingEligibility']['ritualReason'] = 'temporary_effect_spellcasting_blocked';
+                $entry['castingAvailability']['status'] = 'unavailable';
+                $entry['castingAvailability']['reason'] = 'temporary_effect_spellcasting_blocked';
+                foreach ($entry['castingAvailability']['methods'] as &$method) {
+                    $method['status'] = 'unavailable'; $method['reason'] = 'temporary_effect_spellcasting_blocked';
+                }
+                unset($method);
+            }
+            unset($entry);
+        }
         return array_values(array_filter($result, static fn(array $entry): bool => $entry['details'] !== null));
     }
 }

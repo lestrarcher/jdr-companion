@@ -34,6 +34,26 @@ final class CharacterNaturalAttackCalculatorTest extends TestCase
         $character->addFeat(new CharacterFeat($character, new Feat('tavern-brawler', 'Bagarreur de tavernes')));
     }
 
+    public function testRageOnUnarmedNaturalAndImprovisedAttacksButNotDexterity(): void
+    {
+        $character = $this->character();
+        $feature = (new CharacterFeatureDefinition('claws', 'Griffes'))->configureAttackEffects([
+            ['key'=>'claws', 'type'=>'natural-attack', 'name'=>'Griffes', 'dice'=>'1d6', 'damageType'=>'slashing'],
+        ]);
+        $rule = CharacterFeatureRule::forCharacter($feature, $character);
+        $bonus = [['key'=>'damage', 'type'=>'weapon-damage-bonus', 'scope'=>'melee:strength', 'value'=>2, 'source'=>'Rage']];
+        $calculator = new CharacterWeaponCalculator(new CharacterAbilityCalculator());
+        $rows = array_column($calculator->calculate($character, [], [], [$rule], $bonus), null, 'id');
+        self::assertSame('1+4 contondant', $rows['attack:unarmed']['damage']);
+        self::assertSame('1d4+4 (type au choix du MJ)', $rows['attack:improvised']['damage']);
+        self::assertSame('1d6+4 tranchant', $rows['feature:claws:claws']['damage']);
+        $monk = $this->character(1);
+        $rows = array_column($calculator->calculate($monk, [], [], [], $bonus), null, 'id');
+        self::assertSame('dexterity', $rows['attack:unarmed']['ability']);
+        self::assertSame('1d4+4 contondant', $rows['attack:unarmed']['damage']);
+        self::assertSame('1d4+4 (type au choix du MJ)', $rows['attack:improvised']['damage']);
+    }
+
     public function testAutomaticAttacksWithoutInventoryAndRecalculation(): void
     {
         $c = $this->character();
