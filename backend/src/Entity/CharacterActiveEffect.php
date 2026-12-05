@@ -12,6 +12,7 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\UniqueConstraint(
     name: 'uniq_character_active_effect_target_type',
     columns: ['target_character_id', 'effect_type'],
+    options: ['where' => '(definition_version IS NULL)'],
 )]
 class CharacterActiveEffect
 {
@@ -51,18 +52,41 @@ class CharacterActiveEffect
     #[ORM\Column]
     private \DateTimeImmutable $createdAt;
 
+    // NULL identifies the historical HP effects, whose behaviour is unchanged.
+    #[ORM\Column(nullable: true)]
+    private ?int $definitionVersion = null;
+
+    #[ORM\ManyToOne]
+    #[ORM\JoinColumn(nullable: true, onDelete: 'SET NULL')]
+    private ?GameSession $originSession = null;
+
     public function __construct(
         Character $targetCharacter,
         Character $sourceCharacter,
         string $type,
         int $amount,
+        ?int $definitionVersion = null,
+        ?GameSession $originSession = null,
     ) {
+        if ($definitionVersion !== null && ($definitionVersion < 1 || $originSession === null || $amount !== 0)) {
+            throw new \InvalidArgumentException('Une nouvelle occurrence exige une version et une session d’origine, sans ajustement permanent.');
+        }
+        if ($definitionVersion === null && !in_array($type, [self::TYPE_AID, self::TYPE_HEROES_FEAST], true)) {
+            throw new \InvalidArgumentException('Effet historique inconnu.');
+        }
         $this->targetCharacter = $targetCharacter;
         $this->sourceCharacter = $sourceCharacter;
         $this->type = $type;
         $this->amount = $amount;
         $this->createdAt = new \DateTimeImmutable();
+        $this->definitionVersion = $definitionVersion;
+        $this->originSession = $originSession;
     }
+
+    public function getDefinitionVersion(): ?int { return $this->definitionVersion; }
+    public function getOriginSession(): ?GameSession { return $this->originSession; }
+
+    public function setOriginSession(GameSession $session): void { $this->originSession = $session; }
 
     public function getId(): ?int
     {

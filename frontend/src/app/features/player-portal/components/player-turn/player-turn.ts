@@ -1,4 +1,5 @@
 import { ResourceCounterDialog } from '../resource-counter-dialog/resource-counter-dialog';
+import { TemporaryEffectActivation } from '../temporary-effect-activation/temporary-effect-activation';
 import { divineSmiteSpell } from '../player-spells/divine-smite';
 import { spellSlotGroups } from '../spell-slot-bar/spell-slot-bar';
 import { athleticsBonus } from '../character-statistics/skill-bonus';
@@ -18,12 +19,14 @@ import { TURN_SECTIONS, MOVEMENT_RULES, TurnRule } from './turn-rules';
 @Component({
   selector: 'app-player-turn',
   standalone: true,
-  imports: [SpellQuickList, CharacterWeapons, ResourceCounterDialog],
+  imports: [SpellQuickList, CharacterWeapons, ResourceCounterDialog, TemporaryEffectActivation],
   templateUrl: './player-turn.html',
   styleUrl: './player-turn.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PlayerTurn {
+  readonly conditionalModifiers = input<import('@core/services/character-api.service').ConditionalModifier[]>([]);
+  readonly effectActivated = output<string>();
   readonly classSummary = input<CharacterClassSummary[]>([]);
   private classLevel(...names: string[]): number {
     return this.classSummary().filter(c => names.includes((c.classSlug || c.className).toLowerCase())).reduce((total, c) => total + c.level, 0);
@@ -97,7 +100,7 @@ export class PlayerTurn {
   readonly training = input<CharacterTraining | null>(null);
   readonly proficiencyBonus = input(0);
   readonly beastProficiencies = input<unknown>(null);
-  readonly athletics = computed(() => athleticsBonus(this.abilities(), this.training(), this.proficiencyBonus(), this.beastProficiencies()));
+  readonly athletics = computed(() => athleticsBonus(this.abilities(), this.training(), this.proficiencyBonus(), this.beastProficiencies(), this.conditionalModifiers()));
   readonly attackOptions = TURN_SECTIONS[0].rules.filter(r => r.id === 'grapple' || r.id === 'shove');
   readonly attackRows = computed(() => [...this.weapons(), ...this.attackOptions.map(option => ({
     id: `turn-${option.id}`, name: option.id === 'grapple' ? 'Agripper' : 'Bousculer',
@@ -112,6 +115,9 @@ export class PlayerTurn {
     this.selected.set({ rule, kind }); dialog.showModal();
   }
   openFeature(feature: CharacterFeatureSummary, kind: string, dialog: HTMLDialogElement): void {
+    if (feature.temporaryEffect) {
+      this.selected.set({ featureId: feature.id, kind }); dialog.showModal(); return;
+    }
     const resource = this.resourceFor(feature);
     if (resource?.consumptionType === 'spell-slot') {
       this.slotRequested.emit({...resource, description: feature.description || resource.description});

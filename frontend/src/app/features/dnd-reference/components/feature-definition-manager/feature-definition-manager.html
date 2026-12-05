@@ -110,11 +110,13 @@
       <button type="button" [class.active]="activeEditorTab() === 'proficiencies'" [attr.aria-pressed]="activeEditorTab() === 'proficiencies'" (click)="activeEditorTab.set('proficiencies')">Maîtrises</button>
       <button type="button" [class.active]="activeEditorTab() === 'choices'" [attr.aria-pressed]="activeEditorTab() === 'choices'" [disabled]="selectedFeatureId() === null || contextReadOnly" (click)="openChoices()">Choix</button>
       <button type="button" [class.active]="activeEditorTab() === 'assignments'" [attr.aria-pressed]="activeEditorTab() === 'assignments'" (click)="activeEditorTab.set('assignments')">Attributions directes</button>
+      <button type="button" [class.active]="activeEditorTab() === 'modifiers'" [attr.aria-pressed]="activeEditorTab() === 'modifiers'" (click)="activeEditorTab.set('modifiers')">Modificateurs</button>
     </nav>
     <form class="feature-form" [hidden]="activeEditorTab() === 'proficiencies' || activeEditorTab() === 'assignments' || activeEditorTab() === 'choices'" (ngSubmit)="save()">
       @if (readOnly()) { <p>Référence officielle en consultation.</p> }
       <fieldset [disabled]="readOnly() || submitting()" style="border:0;padding:0;margin:0;min-width:0">
       <app-feature-details [editor]="editorContext" [hidden]="activeEditorTab() !== 'general'" />
+      <app-feature-modifiers [editor]="editorContext" [hidden]="activeEditorTab() !== 'modifiers'" />
       <app-feature-attacks [editor]="editorContext" [hidden]="activeEditorTab() !== 'attacks'" />
       @if (error()) {
         <p class="message message--error">{{ error() }}</p>

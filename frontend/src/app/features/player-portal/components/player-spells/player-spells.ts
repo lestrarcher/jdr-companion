@@ -160,9 +160,9 @@ export class PlayerSpells implements OnInit, OnChanges {
     }
     const targets = selection?.targetCharacterIds;
     const roll = selection?.hitPointRoll;
-    if (effect && (!targets || targets.length < 1 || targets.length > (effect === 'aid' ? 3 : 12)
+    if (effect && (!targets || targets.length < 1 || targets.length > (effect === 'mage-armor' ? 1 : effect === 'aid' ? 3 : 12)
       || targets.some(id => !Number.isInteger(id) || id < 1) || new Set(targets).size !== targets.length
-      || method.castingLevel < (effect === 'aid' ? 2 : 6)
+      || method.castingLevel < (effect === 'mage-armor' ? 1 : effect === 'aid' ? 2 : 6)
       || effect === 'feast' && (roll === undefined || !Number.isInteger(roll) || roll < 2 || roll > 20))) return;
     this.pendingCast.set({ command: createSpellCastCommand({ revision: Math.max(this.revision(), this.view()?.revision ?? 0),
       sourceKey: spell.key, method: method.kind, castingLevel: method.castingLevel,

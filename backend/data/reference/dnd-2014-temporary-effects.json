@@ -1,0 +1,45 @@
+[
+  {
+    "key": "mage-armor",
+    "version": 1,
+    "name": "Armure de mage",
+    "sourceType": "spell",
+    "sourceKey": "aidedd-2014:armure-de-mage",
+    "target": "character",
+    "durationLabel": "8 heures",
+    "stackingGroup": "mage-armor",
+    "manualRemoval": true,
+    "endOnShortRest": false,
+    "endOnLongRest": true,
+    "equipmentConditions": ["no-armor"],
+    "modifiers": [
+      {
+        "key": "armor-class",
+        "type": "armor-class-formula",
+        "formula": {"key": "mage-armor", "label": "Armure de mage", "type": "formula", "value": 13, "dexterity": "full", "conditions": ["no-armor"]}
+      }
+    ]
+  },
+  {
+    "key": "bladesong",
+    "version": 1,
+    "name": "Chant de lame",
+    "sourceType": "class-feature",
+    "sourceKey": "bladesinging-bladesong",
+    "target": "self",
+    "durationLabel": "1 minute",
+    "stackingGroup": "bladesong",
+    "manualRemoval": true,
+    "endOnShortRest": true,
+    "endOnLongRest": true,
+    "equipmentConditions": ["no-medium-heavy-armor", "no-shield"],
+    "activation": {"type": "bonus_action", "uses": "proficiency-bonus", "recharge": "long-rest"},
+    "manualEndConditions": ["Terminer l’effet si vous êtes neutralisé.", "Terminer l’effet si vous utilisez deux mains pour effectuer une attaque avec une arme."],
+    "modifiers": [
+      {"key": "armor-class", "type": "armor-class-bonus", "ability": "intelligence", "minimum": 1},
+      {"key": "walking-speed", "type": "walking-speed-bonus", "value": 3},
+      {"key": "acrobatics", "type": "skill-advantage", "scope": "acrobatics"},
+      {"key": "concentration", "type": "saving-throw-bonus", "ability": "intelligence", "minimum": 1, "scope": "constitution:concentration"}
+    ]
+  }
+]

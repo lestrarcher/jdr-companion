@@ -9,12 +9,13 @@ use Doctrine\DBAL\{ArrayParameterType, LockMode};
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
 
-/** Only the two canonical HP spells; never consumes a casting resource. */
+/** Targeted persistent spell effects; casting costs remain owned by the executor. */
 final readonly class CharacterSpellHitPointEffects
 {
     public function __construct(
         private EntityManagerInterface $em,
         private CharacterHitPointBoostService $boost,
+        private CharacterActiveEffectService $temporaryEffects,
     ) {}
 
     /** Before locking the caster: overlapping/crossed casts share one character lock order.
@@ -39,6 +40,7 @@ final readonly class CharacterSpellHitPointEffects
         $type = match ($spell?->getImportKey()) {
             'aidedd-2014:aide' => CharacterActiveEffect::TYPE_AID,
             'aidedd-2014:festin-des-heros' => CharacterActiveEffect::TYPE_HEROES_FEAST,
+            'aidedd-2014:armure-de-mage' => 'mage-armor',
             default => null,
         };
         if ($type === null) {
@@ -48,17 +50,18 @@ final readonly class CharacterSpellHitPointEffects
             return null;
         }
         $aid = $type === CharacterActiveEffect::TYPE_AID;
+        $mageArmor = $type === 'mage-armor';
         $ids = $command['targetCharacterIds'] ?? [];
-        if ($ids === [] || count($ids) > ($aid ? 3 : 12)) {
+        if ($ids === [] || count($ids) > ($mageArmor ? 1 : ($aid ? 3 : 12))) {
             throw new UnprocessableEntityHttpException('invalid_spell_targets');
         }
-        if ($validation['castingLevel'] < ($aid ? 2 : 6)) {
+        if ($validation['castingLevel'] < ($mageArmor ? 1 : ($aid ? 2 : 6))) {
             throw new UnprocessableEntityHttpException('invalid_effect_casting_level');
         }
-        if ($aid ? isset($command['hitPointRoll']) : !isset($command['hitPointRoll'])) {
+        if (($aid || $mageArmor) ? isset($command['hitPointRoll']) : !isset($command['hitPointRoll'])) {
             throw new UnprocessableEntityHttpException('invalid_spell_hit_point_roll');
         }
-        $amount = $aid ? 5 * ($validation['castingLevel'] - 1) : $command['hitPointRoll'];
+        $amount = $mageArmor ? 0 : ($aid ? 5 * ($validation['castingLevel'] - 1) : $command['hitPointRoll']);
         $targets = [];
         foreach ($ids as $id) {
             $target = $this->em->getRepository(CharacterSessionState::class)->findOneBy([
@@ -70,7 +73,12 @@ final readonly class CharacterSpellHitPointEffects
             if (!$target->isParticipating()) throw new UnprocessableEntityHttpException('invalid_spell_target');
             $this->em->refresh($target->getCharacter());
             try {
-                $this->boost->validate($target, $type, $amount);
+                if ($mageArmor) {
+                    foreach ($target->getCharacter()->getMagicItems() as $owned) $this->em->refresh($owned);
+                    $this->temporaryEffects->validate($target, $caster->getCharacter(), $caster->getGameSession(), 'mage-armor', 1);
+                } else {
+                    $this->boost->validate($target, $type, $amount);
+                }
             } catch (\DomainException $error) {
                 throw new UnprocessableEntityHttpException($error->getMessage(), $error);
             }
@@ -83,7 +91,11 @@ final readonly class CharacterSpellHitPointEffects
     {
         if ($effect === null) return;
         foreach ($effect['targets'] as $target) {
-            $this->boost->applyHitPointBoost($caster->getCharacter(), $target, $effect['type'], $effect['amount']);
+            if ($effect['type'] === 'mage-armor') {
+                $this->temporaryEffects->apply($target, $caster->getCharacter(), $caster->getGameSession(), 'mage-armor', 1);
+            } else {
+                $this->boost->applyHitPointBoost($caster->getCharacter(), $target, $effect['type'], $effect['amount']);
+            }
         }
     }
 }

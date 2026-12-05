@@ -70,6 +70,111 @@ final class CustomFeatureEffectsTest extends TestCase
         $this->db->commit();
     }
 
+    public function testRollModifiersEditorPersistenceValidationAndDeletion(): void
+    {
+        $editor = $this->service(\App\Service\CustomReferenceFeatureService::class);
+        $owner = $this->character->getCampaign()->getOwner();
+        $rows = json_decode('[{"key":"intuition","type":"skill-advantage","scope":"insight"},{"key":"bonus","type":"skill-bonus","scope":"perception","value":-2}]');
+        $saved = $editor->saveEditor(null, ['slug'=>'roll-test', 'name'=>'Roll test', 'rollModifiers'=>$rows], $owner, false);
+        $id = $saved['id'];
+        self::assertSame(-2, $saved['rollModifiers'][1]['value']);
+        $this->em->clear();
+        self::assertSame($saved['rollModifiers'], $this->em->find(CharacterFeatureDefinition::class, $id)->getRollModifiers());
+        self::assertSame($saved['rollModifiers'], $editor->get($id, $owner)['rollModifiers']);
+        $rows[1]->value = 3;
+        $editor->patch($id, ['rollModifiers'=>$rows], $owner);
+        self::assertSame(3, $editor->get($id, $owner)['rollModifiers'][1]['value']);
+        $editor->saveEditor($id, ['name'=>'Renamed'], $owner, false);
+        self::assertCount(2, $editor->get($id, $owner)['rollModifiers']);
+        foreach ([null, 'invalid', [(object)['key'=>'bad', 'type'=>'skill-bonus', 'scope'=>'insight', 'value'=>0]], [(object)['key'=>'bad', 'type'=>'skill-advantage', 'scope'=>'invalid']]] as $invalid) {
+            try { $editor->patch($id, ['rollModifiers'=>$invalid], $owner); self::fail('Invalid modifiers accepted'); }
+            catch (\Symfony\Component\HttpKernel\Exception\BadRequestHttpException) {}
+            self::assertCount(2, $editor->get($id, $owner)['rollModifiers']);
+        }
+        $editor->patch($id, ['rollModifiers'=>[]], $owner);
+        self::assertSame([], $editor->get($id, $owner)['rollModifiers']);
+        $created = $editor->create(['name'=>'Personal', 'rollModifiers'=>$rows], $owner);
+        self::assertCount(2, $created['rollModifiers']);
+    }
+
+    public function testRollModifiersFollowProgressionAndDirectAssignmentsWithoutDuplicates(): void
+    {
+        $this->feature->configureRollModifiers(json_decode('[{"key":"intuition","type":"skill-advantage","scope":"insight"},{"key":"bonus","type":"skill-bonus","scope":"perception","value":2},{"key":"focus","type":"saving-throw-bonus","scope":"constitution:concentration","ability":"intelligence","minimum":1}]'));
+        $this->em->flush();
+        $serializer = $this->service(CharacterProfileSerializer::class);
+        $temporary = ['key'=>'intuition', 'type'=>'skill-disadvantage', 'scope'=>'insight', 'identity'=>'temporary:test', 'source'=>'Temporary'];
+        foreach ([1, 2, 3, 1, 2] as $value) {
+            $profile = $serializer->serialize($this->character, ['story'=>$value], temporaryContributions: [$temporary, $temporary]);
+            self::assertCount($value >= 2 ? 4 : 1, $profile['conditionalModifiers']);
+            if ($value >= 2) {
+                self::assertSame('Gift', $profile['conditionalModifiers'][0]['source']);
+                self::assertSame(2, $profile['conditionalModifiers'][1]['value']);
+                self::assertSame(1, $profile['conditionalModifiers'][2]['value']);
+            }
+        }
+        $direct = new CharacterFeatureAssignment($this->character, $this->feature);
+        $this->em->persist($direct); $this->em->flush();
+        foreach ([1, 2] as $value) self::assertCount(3, $serializer->serialize($this->character, ['story'=>$value])['conditionalModifiers']);
+        $this->em->remove($direct); $this->em->flush();
+        self::assertSame([], $serializer->serialize($this->character, ['story'=>1])['conditionalModifiers']);
+        self::assertCount(3, $serializer->serialize($this->character, ['story'=>2])['conditionalModifiers']);
+    }
+
+    public function testRollModifiersResolveClassSubclassRaceAndFeatSources(): void
+    {
+        $race = new \App\Entity\CharacterRace('roll-race', 'Race');
+        $subclass = new \App\Entity\CharacterSubclass($this->class, 'roll-subclass', 'Subclass');
+        $feat = new \App\Entity\Feat('roll-feat', 'Feat');
+        $assignment = new \App\Entity\CharacterFeat($this->character, $feat);
+        $this->character->setRace($race); $this->character->addFeat($assignment);
+        $this->character->getClassLevels()->first()->setSubclass($subclass);
+        foreach ([$race, $subclass, $feat, $assignment] as $entity) $this->em->persist($entity);
+        foreach (['class', 'subclass', 'race', 'feat'] as $source) {
+            $feature = (new CharacterFeatureDefinition('roll-'.$source, $source))->configureRollModifiers([['key'=>'bonus', 'type'=>'skill-bonus', 'scope'=>'insight', 'value'=>2]]);
+            $rule = match ($source) {
+                'class' => CharacterFeatureRule::forClass($feature, $this->class, 1),
+                'subclass' => CharacterFeatureRule::forSubclass($feature, $subclass, 1),
+                'race' => CharacterFeatureRule::forRace($feature, $race),
+                'feat' => CharacterFeatureRule::forFeat($feature, $feat),
+            };
+            $this->em->persist($feature); $this->em->persist($rule);
+        }
+        $this->em->flush();
+        $rows = $this->service(CharacterProfileSerializer::class)->serialize($this->character)['conditionalModifiers'];
+        self::assertCount(4, $rows);
+        self::assertEqualsCanonicalizing(['class', 'subclass', 'race', 'feat'], array_column($rows, 'source'));
+        self::assertSame(8, array_sum(array_column($rows, 'value')));
+    }
+
+    public function testEquippedArmorRollModifiersUseTheActualPropertyAndRefresh(): void
+    {
+        $this->feature->configureRollModifiers([['key'=>'stealth', 'type'=>'skill-advantage', 'scope'=>'stealth']]);
+        $serializer = $this->service(CharacterProfileSerializer::class);
+        $equipment = $this->service(\App\Service\CharacterEquipmentService::class);
+        foreach ([['Armure bruyante', true], ['Armure silencieuse', false], ['Armure de mithral', false], ['Profil incomplet', null]] as [$name, $disadvantage]) {
+            $item = new \App\Entity\MagicItem($this->character->getCampaign(), $name, null);
+            $item->classify('armor', true, true, 'armor', null);
+            $item->configureArmor('heavy', 18);
+            $item->configureArmorRestrictions(null, $disadvantage);
+            $owned = new \App\Entity\CharacterMagicItem($this->character, $item);
+            $this->character->addMagicItem($owned);
+            $this->em->persist($item); $this->em->persist($owned); $this->em->flush();
+            self::assertCount(1, $serializer->serialize($this->character, ['story'=>2])['conditionalModifiers']);
+            $equipment->equip($this->character, $owned, true);
+            $this->em->flush();
+            $rows = $serializer->serialize($this->character, ['story'=>2])['conditionalModifiers'];
+            self::assertCount($disadvantage === true ? 2 : 1, $rows);
+            if ($disadvantage === true) {
+                self::assertSame('skill-advantage', $rows[0]['type']);
+                self::assertSame(['key'=>'armor-stealth', 'type'=>'skill-disadvantage', 'scope'=>'stealth', 'identity'=>'equipment:'.$owned->getId(), 'source'=>$name], $rows[1]);
+                self::assertCount(2, \App\Service\CharacterRollModifierCollector::collect($rows, $rows));
+            }
+            $equipment->equip($this->character, $owned, false);
+            $this->em->flush();
+            self::assertCount(1, $serializer->serialize($this->character, ['story'=>2])['conditionalModifiers']);
+        }
+    }
+
     public function testFeatureLanguagesKeepChoicesAcrossProgressionThresholdsAndMergeSources(): void
     {
         $owner = $this->character->getCampaign()->getOwner();
@@ -448,9 +553,9 @@ final class CustomFeatureEffectsTest extends TestCase
         try { $executor->execute($session, $command); self::fail('Exhausted cast accepted'); }
         catch (\Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException $error) { self::assertSame('exhausted', $error->getMessage()); }
         $rest = $this->service(CharacterRestService::class);
-        $rest->apply($session, \App\Entity\RestRequest::TYPE_SHORT_REST);
+        $this->db->transactional(fn () => $rest->apply($session, \App\Entity\RestRequest::TYPE_SHORT_REST));
         self::assertSame(0, array_column($session->getState()['resources'], 'currentValue', 'id')[$pool]);
-        $rest->apply($session, \App\Entity\RestRequest::TYPE_LONG_REST);
+        $this->db->transactional(fn () => $rest->apply($session, \App\Entity\RestRequest::TYPE_LONG_REST));
         self::assertSame(1, array_column($session->getState()['resources'], 'currentValue', 'id')[$pool]);
         self::assertSame($initial['progressions'], $session->getState()['progressions']);
     }
@@ -501,7 +606,7 @@ final class CustomFeatureEffectsTest extends TestCase
         self::assertArrayNotHasKey('pool', array_column($changed['character']['resources'], 'maximum', 'slug'));
         $state['progressions'][0]['currentValue'] = 2;
         $session->setState($state)->setParticipating(true);
-        $this->service(CharacterRestService::class)->apply($session, \App\Entity\RestRequest::TYPE_LONG_REST);
+        $this->db->transactional(fn () => $this->service(CharacterRestService::class)->apply($session, \App\Entity\RestRequest::TYPE_LONG_REST));
         $rested = $assertEquivalent();
         self::assertSame(2, array_column($rested['state']['resources'], 'currentValue', 'id')['pool']);
         self::assertSame($state['progressions'], $rested['state']['progressions']);

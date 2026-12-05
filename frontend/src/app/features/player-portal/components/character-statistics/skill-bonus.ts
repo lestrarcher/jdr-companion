@@ -1,4 +1,5 @@
-import type { CharacterAbilityScore, CharacterTraining } from '@core/services/character-api.service';
+import type { CharacterAbilityScore, CharacterTraining, ConditionalModifier } from '@core/services/character-api.service';
+import { resolveRollModifiers } from './roll-modifiers';
 type Ability = 'strength' | 'dexterity' | 'constitution' | 'intelligence' | 'wisdom' | 'charisma';
 type Skill = { slug: string; name: string; ability: Ability };
 type Stat = Skill & { bonus: number; proficient: boolean; expertise: boolean };
@@ -55,7 +56,7 @@ export function getBeastBonus(raw: unknown, definition: Skill, type: 'SKILL' | '
     return null;
   }
 
-export function buildStats(definitions: Skill[], type: 'SKILL' | 'SAVING_THROW', abilities: CharacterAbilityScore[], training: CharacterTraining | null, proficiencyBonus: number, beastProficiencies: unknown): Stat[] {
+export function buildStats(definitions: Skill[], type: 'SKILL' | 'SAVING_THROW', abilities: CharacterAbilityScore[], training: CharacterTraining | null, proficiencyBonus: number, beastProficiencies: unknown, modifiers: readonly ConditionalModifier[] = []): Stat[] {
     const proficiencies = training?.proficiencies ?? [];
     const expertIds = new Set((training?.expertises ?? []).map(expertise => expertise.proficiencyId));
     return definitions.map(definition => {
@@ -71,12 +72,15 @@ export function buildStats(definitions: Skill[], type: 'SKILL' | 'SAVING_THROW',
         ...definition,
         proficient: !!proficiency || beastBonus !== null,
         expertise: expertise && !useBeast,
-        bonus: useBeast ? beastBonus : characterBonus,
+        bonus: (useBeast ? beastBonus : characterBonus) + resolveRollModifiers(modifiers, {
+          category: type === 'SKILL' ? 'skill' : 'saving-throw',
+          scopes: [type === 'SKILL' ? definition.slug : definition.ability], ability: definition.ability,
+        }).bonus,
       };
     });
   }
 
-export function athleticsBonus(abilities: CharacterAbilityScore[], training: CharacterTraining | null, proficiencyBonus: number, beastProficiencies: unknown): number | null {
+export function athleticsBonus(abilities: CharacterAbilityScore[], training: CharacterTraining | null, proficiencyBonus: number, beastProficiencies: unknown, modifiers: readonly ConditionalModifier[] = []): number | null {
   if (!abilities.some(a => a.ability === 'strength')) return null;
-  return buildStats([{ slug: 'athletics', name: 'Athlétisme', ability: 'strength' }], 'SKILL', abilities, training, proficiencyBonus, beastProficiencies)[0].bonus;
+  return buildStats([{ slug: 'athletics', name: 'Athlétisme', ability: 'strength' }], 'SKILL', abilities, training, proficiencyBonus, beastProficiencies, modifiers)[0].bonus;
 }

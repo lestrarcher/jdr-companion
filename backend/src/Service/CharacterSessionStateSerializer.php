@@ -15,6 +15,9 @@ final readonly class CharacterSessionStateSerializer
         private CharacterActiveEffectRepository $activeEffectRepository,
         private CharacterSpellSlotStateService $spellSlotStateService,
         private PlayerSpellDirectory $spellDirectory,
+        private CharacterActiveEffectSerializer $effectSerializer,
+        private CharacterAbilityCalculator $abilityCalculator,
+        private CharacterTemporaryEffectActivation $effectActivation,
     ) {
     }
 
@@ -40,9 +43,33 @@ final readonly class CharacterSessionStateSerializer
         unset($sessionState[SpellCastReceipts::STATE_KEY]);
         $sessionState['exhaustionLevel'] = $sessionState['exhaustionLevel'] ?? 0;
         $progressions = $this->extractProgressionValues($sessionState);
+        $activeEffects = $this->activeEffectRepository->findBy(['targetCharacter' => $character]);
+        $modifiers = [];
+        if (array_filter($activeEffects, static fn ($effect) => $effect->getDefinitionVersion() !== null)) {
+            foreach (\App\Enum\Ability::cases() as $ability) {
+                $modifiers[$ability->value] = $this->abilityCalculator->calculate($character, $ability, progressionValues: $progressions)->modifier();
+            }
+        }
+        $effectProjection = $this->effectSerializer->serialize($activeEffects,
+            \App\Dto\TemporaryEffectContext::fromEquipment($character, $modifiers));
+        $temporaryArmorEffects = [];
+        foreach ($effectProjection['activeEffectModifiers']['contributions'] as $contribution) {
+            if (!in_array($contribution['type'], ['armor-class-formula', 'armor-class-bonus'], true)) continue;
+            $temporaryArmorEffects[] = ['identity' => $contribution['identity'], 'source' => $contribution['source'],
+                'effects' => [$contribution['formula'] ?? ['key' => $contribution['key'], 'label' => $contribution['source'],
+                    'type' => 'bonus', 'value' => $contribution['value'], 'stackingKey' => $contribution['definitionKey']]]];
+        }
         $profile = $dashboard
             ? $this->profileSerializer->serializeForDashboard($character, $progressions)
-            : $this->profileSerializer->serialize($character, $progressions);
+            : $this->profileSerializer->serialize($character, $progressions, $temporaryArmorEffects,
+                $effectProjection['activeEffectModifiers']['contributions']);
+        if (!$dashboard) {
+            $activations = $this->effectActivation->available($state);
+            foreach ($profile['features'] as &$feature) {
+                if (isset($activations[$feature['slug']])) $feature['temporaryEffect'] = $activations[$feature['slug']];
+            }
+            unset($feature);
+        }
         $maximums = $this->spellSlotStateService->effectiveMaximums($character, $sessionState);
         $resources = [];
         $spellSlots = [];
@@ -73,8 +100,6 @@ final readonly class CharacterSessionStateSerializer
 
         $sessionState['hitPoints']['effectiveMaximum'] = $this->hitPointStateService->effectiveMaximum($character, $sessionState);
 
-        $activeEffects = $this->activeEffectRepository->findBy(['targetCharacter' => $character]);
-
         $data = [
             'id' => $state->getId(),
             'revision' => $state->getRevision(),
@@ -89,20 +114,7 @@ final readonly class CharacterSessionStateSerializer
             ],
             'character' => $profile,
             ...($dashboard ? [] : ['spells' => $this->spellDirectory->forCharacter($character, $sessionState)]),
-            'activeEffects' => array_map(
-                static fn ($effect): array => [
-                    'id' => $effect->getId(),
-                    'type' => $effect->getType(),
-                    'amount' => $effect->getAmount(),
-                    'sourceCharacter' => $effect->getSourceCharacter() !== null
-                        ? [
-                            'id' => $effect->getSourceCharacter()->getId(),
-                            'name' => $effect->getSourceCharacter()->getName(),
-                        ]
-                        : null,
-                ],
-                $activeEffects,
-            ),
+            ...$effectProjection,
             'participating' => $state->isParticipating(),
             'levelUpAllowed' => $state->isLevelUpAllowed(),
             'state' => $sessionState,

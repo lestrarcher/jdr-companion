@@ -27,7 +27,8 @@ final class PublicCharacterMagicItemController extends AbstractController
 {
     private const ATTUNEMENT_LIMIT = 3;
 
-    public function __construct(private readonly SpellbookLibrary $spellbookLibrary, private readonly PactTomeLibrary $pactTomes, private readonly \App\Service\CharacterEquipmentService $equipment, private readonly \App\Service\ItemInfusionArmorEffects $infusionEffects, private readonly \App\Service\CharacterSessionStateSynchronizer $states) {}
+    public function __construct(private readonly SpellbookLibrary $spellbookLibrary, private readonly PactTomeLibrary $pactTomes, private readonly \App\Service\CharacterEquipmentService $equipment, private readonly \App\Service\ItemInfusionArmorEffects $infusionEffects, private readonly \App\Service\CharacterSessionStateSynchronizer $states,
+        private readonly \App\Service\CharacterActiveEffectService $activeEffects) {}
 
     #[Route(
         '/public/characters/{accessToken}/magic-items',
@@ -351,6 +352,7 @@ final class PublicCharacterMagicItemController extends AbstractController
             }
 
             $this->equipment->equip($character, $ownedItem, $payload['equipped']);
+            $this->activeEffects->onEquipmentChanged($character);
         }
 
         if (array_key_exists('attuned', $payload)) {

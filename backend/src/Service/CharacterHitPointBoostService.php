@@ -50,6 +50,7 @@ readonly class CharacterHitPointBoostService
                 sourceCharacter: $caster,
                 type: $effectType,
                 amount: $amount,
+                originSession: $targetState->getGameSession(),
             );
 
             $this->entityManager->persist($effect);
@@ -58,6 +59,7 @@ readonly class CharacterHitPointBoostService
         }
 
         $existingEffect->setSourceCharacter($caster);
+        $existingEffect->setOriginSession($targetState->getGameSession());
         $existingEffect->setAmount($amount);
     }
 }

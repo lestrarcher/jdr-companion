@@ -134,7 +134,27 @@ export interface CharacterProgressionSummary {
   }>;
 }
 
+export interface TemporaryEffectActivation {
+  key: string;
+  version: number;
+  resourceSlug: string | null;
+  current: number;
+  maximum: number | null;
+  unavailableReason: string | null;
+}
+
+export interface ConditionalModifier {
+  identity?: string;
+  effectId?: number;
+  key: string;
+  type: `${'skill' | 'ability-check' | 'saving-throw'}-${'advantage' | 'disadvantage' | 'bonus'}`;
+  scope: string;
+  source: string;
+  value?: number;
+}
+
 export interface CharacterFeatureSummary {
+  temporaryEffect?: TemporaryEffectActivation;
   id: number;
   slug: string;
   name: string;
@@ -189,11 +209,13 @@ export interface CharacterTraining {
 }
 
 export interface CharacterMovement {
+  temporaryBonuses?: Array<{source: string; value: number}>;
   walkingSpeed: number | null;
   movementSpeeds: Record<string, number>;
 }
 
 export interface CharacterProfile extends CharacterApiResponse {
+  conditionalModifiers?: ConditionalModifier[];
   abilityAdjustments?: CharacterAbilityAdjustment[];
   movement?: CharacterMovement | null;
   weapons?: import('../models/character-weapon.model').CharacterWeapon[];

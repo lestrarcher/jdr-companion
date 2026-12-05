@@ -1,0 +1,98 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Dto;
+
+final readonly class TemporaryEffectDefinition
+{
+    /** @param list<TemporaryEffectModifier> $modifiers */
+    private function __construct(
+        public string $key,
+        public int $version,
+        public string $name,
+        public string $sourceType,
+        public string $sourceKey,
+        public string $target,
+        public string $durationLabel,
+        public string $stackingGroup,
+        public bool $endOnShortRest,
+        public bool $endOnLongRest,
+        public array $equipmentConditions,
+        public array $modifiers,
+        public ?array $activation,
+        public array $manualEndConditions,
+    ) {}
+
+    public static function fromArray(array $data): self
+    {
+        $required = ['key', 'version', 'name', 'sourceType', 'sourceKey', 'target', 'durationLabel',
+            'stackingGroup', 'manualRemoval', 'endOnShortRest', 'endOnLongRest', 'equipmentConditions', 'modifiers'];
+        if (array_diff($required, array_keys($data)) || array_diff(array_keys($data), [...$required, 'activation', 'manualEndConditions'])) {
+            throw new \InvalidArgumentException('Champs de définition invalides.');
+        }
+        foreach (['key', 'stackingGroup'] as $field) {
+            if (!is_string($data[$field]) || !preg_match('/\A[a-z][a-z0-9-]{0,49}\z/', $data[$field])) {
+                throw new \InvalidArgumentException('Clé de définition invalide.');
+            }
+        }
+        foreach (['name', 'sourceKey', 'durationLabel'] as $field) {
+            if (!is_string($data[$field]) || trim($data[$field]) === '' || mb_strlen($data[$field]) > 200) {
+                throw new \InvalidArgumentException('Libellé ou source invalide.');
+            }
+        }
+        if (!is_int($data['version']) || $data['version'] < 1
+            || !in_array($data['sourceType'], ['spell', 'class-feature'], true)
+            || !in_array($data['target'], ['self', 'character'], true)
+            || $data['manualRemoval'] !== true || !is_bool($data['endOnShortRest']) || !is_bool($data['endOnLongRest'])) {
+            throw new \InvalidArgumentException('Politique de définition invalide.');
+        }
+        $conditions = $data['equipmentConditions'];
+        if (!is_array($conditions) || !array_is_list($conditions)
+            || array_filter($conditions, static fn ($c) => !is_string($c) || !in_array($c, ['no-armor', 'no-medium-heavy-armor', 'no-shield'], true))
+            || count(array_unique($conditions)) !== count($conditions)
+            || (in_array('no-armor', $conditions, true) && in_array('no-medium-heavy-armor', $conditions, true))) {
+            throw new \InvalidArgumentException('Conditions d’équipement invalides.');
+        }
+        if (!is_array($data['modifiers']) || !array_is_list($data['modifiers']) || $data['modifiers'] === [] || count($data['modifiers']) > 20) {
+            throw new \InvalidArgumentException('Liste de modificateurs invalide.');
+        }
+        $modifiers = $keys = [];
+        foreach ($data['modifiers'] as $row) {
+            if (!is_array($row)) throw new \InvalidArgumentException('Modificateur invalide.');
+            $modifier = TemporaryEffectModifier::fromArray($row);
+            if (isset($keys[$modifier->key])) throw new \InvalidArgumentException('Clé de modificateur dupliquée.');
+            $keys[$modifier->key] = true;
+            $modifiers[] = $modifier;
+        }
+        $activation = $data['activation'] ?? null;
+        if (array_key_exists('activation', $data) && (!is_array($activation)
+            || count($activation) !== 3 || ($activation['type'] ?? null) !== 'bonus_action'
+            || ($activation['uses'] ?? null) !== 'proficiency-bonus' || ($activation['recharge'] ?? null) !== 'long-rest'
+            || $data['sourceType'] !== 'class-feature' || $data['target'] !== 'self')) {
+            throw new \InvalidArgumentException('Configuration d’activation invalide.');
+        }
+        $manual = $data['manualEndConditions'] ?? [];
+        if (!is_array($manual) || !array_is_list($manual) || count($manual) > 10
+            || array_filter($manual, static fn ($label) => !is_string($label) || trim($label) === '' || mb_strlen($label) > 300)) {
+            throw new \InvalidArgumentException('Conditions de fin manuelle invalides.');
+        }
+        return new self($data['key'], $data['version'], $data['name'], $data['sourceType'], $data['sourceKey'],
+            $data['target'], $data['durationLabel'], $data['stackingGroup'], $data['endOnShortRest'],
+            $data['endOnLongRest'], $conditions, $modifiers, $activation, $manual);
+    }
+
+    public function equipmentFailure(TemporaryEffectContext $context): ?string
+    {
+        foreach ($this->equipmentConditions as $condition) {
+            $failed = match ($condition) {
+                'no-armor' => $context->armorType !== null,
+                // Unknown armor is not assumed to be light.
+                'no-medium-heavy-armor' => in_array($context->armorType, ['medium', 'heavy', 'unknown'], true),
+                'no-shield' => $context->shield,
+            };
+            if ($failed) return $condition;
+        }
+        return null;
+    }
+}

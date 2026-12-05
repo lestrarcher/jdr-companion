@@ -295,17 +295,13 @@ public function terminateActiveEffect(
         return $this->json( ['message' => 'Personnage introuvable.'], Response::HTTP_NOT_FOUND, );
     }
 
-    if (!$effect instanceof CharacterActiveEffect) {
-        return $this->json( ['message' => 'Effet actif introuvable.'], Response::HTTP_NOT_FOUND, );
-    }
-
     $this->denyAccessUnlessGranted( CampaignVoter::MANAGE, $gameSession->getCampaign(), );
 
     if ( $character->getCampaign()->getId() !== $gameSession->getCampaign()->getId() ) {
         return $this->json( ['message' => 'Le personnage ne fait pas partie de cette campagne.'], Response::HTTP_BAD_REQUEST, );
     }
 
-    if ( $effect->getTargetCharacter()->getId() !== $character->getId() ) {
+    if ( $effect !== null && $effect->getTargetCharacter()->getId() !== $character->getId() ) {
         return $this->json( ['message' => 'Cet effet n’appartient pas à ce personnage.'], Response::HTTP_BAD_REQUEST, );
     }
 
@@ -320,25 +316,17 @@ public function terminateActiveEffect(
             function () use (
                 $entityManager,
                 $sessionState,
-                $effect,
+                $effectId,
                 $activeEffectService,
             ): JsonResponse {
+                $entityManager->lock($sessionState->getCharacter(), LockMode::PESSIMISTIC_WRITE);
                 $entityManager->lock(
                     $sessionState,
                     LockMode::PESSIMISTIC_WRITE,
                 );
 
-                $entityManager->lock(
-                    $effect,
-                    LockMode::PESSIMISTIC_WRITE,
-                );
-
-                $activeEffectService->terminate(
-                    $sessionState,
-                    $effect,
-                );
-
-                $entityManager->remove($effect);
+                $entityManager->refresh($sessionState);
+                $activeEffectService->remove($sessionState, $effectId);
                 $entityManager->flush();
 
                 return $this->json( $this->sessionStateSerializer->serialize( $sessionState, true, ), );

@@ -1,4 +1,7 @@
 import { buildStats } from './skill-bonus';
+import { resolveRollModifiers } from './roll-modifiers';
+import { NgTemplateOutlet } from '@angular/common';
+import { RollIndicators } from './roll-indicators';
 import { calculateInitiative } from './initiative';
 import { Component, computed, input, signal } from '@angular/core';
 import { CharacterAbilityScore, CharacterArmorClass, CharacterMovement, CharacterFeatSummary, CharacterFeatureSummary, CharacterTraining } from '@core/services/character-api.service';
@@ -51,10 +54,25 @@ function initialOrdering(): Ordering {
 @Component({
   selector: 'app-character-statistics',
   standalone: true,
+  imports: [NgTemplateOutlet, RollIndicators],
   templateUrl: './character-statistics.html',
   styleUrl: './character-statistics.scss',
 })
 export class CharacterStatistics {
+  readonly conditionalModifiers = input<import('@core/services/character-api.service').ConditionalModifier[]>([]);
+  readonly constitutionSave = computed(() => this.saves().find(stat => stat.ability === 'constitution')!);
+  readonly concentrationBonuses = computed(() => resolveRollModifiers(this.conditionalModifiers(), {category: 'saving-throw', scopes: ['constitution:concentration']}).bonuses);
+  readonly concentrationBonus = computed(() => this.constitutionSave().bonus + this.concentrationBonuses().reduce((sum, m) => sum + (m.value ?? 0), 0));
+  readonly concentrationSources = computed(() => ['JdS de Constitution : ' + this.format(this.constitutionSave().bonus),
+    resolveRollModifiers(this.conditionalModifiers(), {category: 'saving-throw', scopes: ['constitution', 'constitution:concentration']}).details].filter(Boolean).join(' ; '));
+  rollDetails(stat: Skill) {
+    return resolveRollModifiers(this.conditionalModifiers(), {category: stat.slug.startsWith('saving-throw-') ? 'saving-throw' : 'skill',
+      scopes: [stat.slug.startsWith('saving-throw-') ? stat.ability : stat.slug], ability: stat.ability});
+  }
+  abilityCheck(ability: string) {
+    const roll = resolveRollModifiers(this.conditionalModifiers(), {category: 'ability-check', scopes: [ability]});
+    return {...roll, bonus: (this.abilities().find(a => a.ability === ability)?.modifier ?? 0) + roll.bonus};
+  }
   armorContributionLabel(part: NonNullable<CharacterArmorClass['contributions']>[number]): string {
     if (part.kind === 'ability') return 'Bonus ' + part.label.replace(' retenue', '');
     if (part.kind === 'base' && part.source === 'Sans armure') return 'Base';
@@ -97,6 +115,10 @@ export class CharacterStatistics {
   readonly saves = computed(() => this.build(SAVES, 'SAVING_THROW'));
   readonly skills = computed(() => this.build(SKILLS, 'SKILL'));
   readonly trainedSaves = computed(() => this.saves().filter(stat => stat.proficient).sort(compare));
+  readonly summarySaves = computed(() => this.saves().filter(stat => stat.proficient || stat.ability === 'constitution'
+    || this.conditionalModifiers().some(m => m.type.startsWith('saving-throw-') && m.scope === stat.ability)).sort(compare));
+  readonly summarySkills = computed(() => this.skills().filter(stat => stat.proficient
+    || this.rollDetails(stat).contributions.length > 0).sort(compare));
   readonly trainedSkills = computed(() => this.skills().filter(stat => stat.proficient).sort(compare));
   readonly alphabeticalSaves = computed(() => [...this.saves()].sort(compare));
   readonly alphabeticalSkills = computed(() => [...this.skills()].sort(compare));
@@ -143,6 +165,6 @@ export class CharacterStatistics {
   }
 
   private build(definitions: Skill[], type: 'SKILL' | 'SAVING_THROW'): Stat[] {
-    return buildStats(definitions, type, this.abilities(), this.training(), this.proficiencyBonus(), this.beastProficiencies());
+    return buildStats(definitions, type, this.abilities(), this.training(), this.proficiencyBonus(), this.beastProficiencies(), this.conditionalModifiers());
   }
 }

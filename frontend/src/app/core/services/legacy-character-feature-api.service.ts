@@ -55,7 +55,17 @@ export interface ResourceRuleListResponse {
   rules: TrackableResourceRule[];
 }
 
+export interface RollModifierDefinition {
+  key: string;
+  type: import('./character-api.service').ConditionalModifier['type'];
+  scope: string;
+  value?: number;
+  ability?: string;
+  minimum?: number;
+}
+export interface RollModifierScopes { skills: {value: string; label: string}[]; abilities: {value: string; label: string}[]; }
 export interface CharacterFeatureDefinition {
+  rollModifiers?: RollModifierDefinition[];
   editable?: boolean;
   id: number;
   slug: string;
@@ -88,6 +98,7 @@ export interface CharacterFeatureRule {
 }
 
 export interface FeatureListResponse {
+  rollModifierScopes?: RollModifierScopes;
   features: CharacterFeatureDefinition[];
   resources: TrackableResourceDefinition[];
   activationTypes: EnumChoice<FeatureActivationType>[];
@@ -105,6 +116,7 @@ export interface FeatureRuleListResponse {
 }
 
 export interface SaveFeaturePayload {
+  rollModifiers?: RollModifierDefinition[];
   slug: string;
   name: string;
   description?: string | null;

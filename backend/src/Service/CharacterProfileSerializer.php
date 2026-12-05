@@ -39,9 +39,11 @@ final readonly class CharacterProfileSerializer
     public function serialize(
         Character $character,
         array $progressionValues = [],
+        array $temporaryArmorEffects = [],
+        array $temporaryContributions = [],
     ): array {
         return CharacterFeatureReadContext::read($character, $progressionValues, $this->featureResolver,
-            fn (CharacterFeatureReadContext $context): array => $this->serializeInContext($character, $progressionValues, $context));
+            fn (CharacterFeatureReadContext $context): array => $this->serializeInContext($character, $progressionValues, $context, $temporaryArmorEffects, $temporaryContributions));
     }
 
     /** Dedicated MJ projection: no spell directory, attacks, training or action catalogue. */
@@ -108,11 +110,17 @@ final readonly class CharacterProfileSerializer
         );
     }
 
-    private function serializeInContext(Character $character, array $progressionValues, CharacterFeatureReadContext $featureContext): array
+    private function serializeInContext(Character $character, array $progressionValues, CharacterFeatureReadContext $featureContext, array $temporaryArmorEffects = [], array $temporaryContributions = []): array
     {
         $resources = $this->serializeResources($character, $progressionValues, $featureContext);
         $features = $featureContext->rulesFor($character, $progressionValues);
-        $armorEffects = $this->infusionArmorEffects->resolve($character);
+        $rollAbilities = [];
+        foreach ($features as $rule) foreach ($rule->getFeatureDefinition()->getRollModifiers() as $modifier) {
+            if (isset($modifier['ability']) && !isset($rollAbilities[$modifier['ability']])) {
+                $rollAbilities[$modifier['ability']] = $this->abilityCalculator->calculate($character, Ability::from($modifier['ability']), progressionValues: $progressionValues, featureContext: $featureContext)->modifier();
+            }
+        }
+        $armorEffects = [...$this->infusionArmorEffects->resolve($character), ...$temporaryArmorEffects];
         foreach ($features as $rule) {
             $feature = $rule->getFeatureDefinition();
             if ($feature->getActivationType() !== \App\Enum\FeatureActivationType::Passive || $feature->getArmorClassEffects() === null) continue;
@@ -139,8 +147,9 @@ final readonly class CharacterProfileSerializer
             'movement' => $this->movementCalculator->calculate($character, array_map(
                 static fn (CharacterFeatureRule $rule): string => $rule->getFeatureDefinition()->getSlug(),
                 $features,
-            )),
+            ), $temporaryContributions),
             'armorClass' => $this->armorClassCalculator->calculate($character, $armorEffects),
+            'conditionalModifiers' => CharacterRollModifierCollector::collect(CharacterRollModifierCollector::fromFeatures($features, $rollAbilities), CharacterRollModifierCollector::fromEquipment($character), $temporaryContributions),
             'training' => $training,
             'weapons' => $this->weaponCalculator->calculate($character, $training, $this->infusionArmorEffects->itemProperties($character, true), $features),
             'hitPoints' => $this->hitPointCalculator->calculate($character, $progressionValues, $featureContext)->toArray(),

@@ -5,11 +5,12 @@
     @if (!resource().consumptionType || resource().consumptionType === 'counter') {
       <div class="linked-resource power-resource-row"><span class="linked-resource-label">Utilisations restantes</span>
         <div class="linked-resource-controls">
-          <button type="button" aria-label="Utiliser une charge" [disabled]="readonly() || resource().currentValue <= 0" (click)="adjust(-1)">−</button>
+          @if (!activation()) { <button type="button" aria-label="Utiliser une charge" [disabled]="readonly() || resource().currentValue <= 0" (click)="adjust(-1)">−</button> }
           <strong>{{ resource().currentValue }} / {{ resource().maximumValue }}</strong>
           @if (canIncrease()) { <button type="button" aria-label="Restaurer une charge" [disabled]="readonly() || resource().currentValue >= resource().maximumValue" (click)="adjust(1)">+</button> }
         </div>
       </div>
     }
+    <app-temporary-effect-activation [activation]="activation()" [readonly]="readonly()" (activated)="effectActivated.emit($event)" />
   </div>
 </dialog>

@@ -1,0 +1,18 @@
+:host { display: block; }
+:host:not(:has(.effects, [role="alert"])) { display: none; }
+.effects { border: 1px solid #a78b594d; background: #10111a; padding: 1rem; display: grid; gap: .75rem; }
+h2 { color: #dfbf80; font-size: 1.15rem; margin: 0; }
+.effect-grid { display: flex; flex-wrap: wrap; gap: .5rem; }
+.effect-card { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .3rem; width: 7rem; min-height: 5rem; text-align: center; overflow-wrap: anywhere; }
+.effect-card i { color: #dfbf80; font-size: 1.3rem; }
+.effect-card strong { font-size: .8rem; }
+small { color: #cdb482; font-size: .75rem; }
+dialog { box-sizing: border-box; width: min(30rem, calc(100% - 1rem)); max-height: calc(100dvh - 2rem); overflow: auto; padding: 1rem; border: 1px solid #be94428c; border-radius: .85rem; background: #090a10; color: #f4ead5; }
+dialog::backdrop { background: #04050ad1; backdrop-filter: blur(4px); }
+header, .actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
+dialog small { display: block; margin: .4rem 0; }
+p { margin: .5rem 0; font-size: .9rem; }
+.actions { justify-content: flex-end; margin-top: 1rem; }
+button { color: inherit; background: #232837; border: 1px solid #a78b5980; border-radius: .3rem; padding: .45rem .7rem; font: inherit; cursor: pointer; }
+button:disabled { opacity: .5; cursor: default; }
+button:focus-visible { outline: 2px solid #dfbf80; outline-offset: 2px; }
