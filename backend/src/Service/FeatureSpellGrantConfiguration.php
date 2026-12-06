@@ -22,7 +22,7 @@ final readonly class FeatureSpellGrantConfiguration
 
     public function configure(array $feature, array $grant, mixed $casting, int $baseLevel): array
     {
-        if (!is_array($casting) || array_is_list($casting) || array_diff(array_keys($casting), ['freeUses','rechargeType','castingLevel','standardSlot','progression','freeMaximumType','freeScalingAbility','freeMinimumMaximum'])
+        if (!is_array($casting) || array_is_list($casting) || array_diff(array_keys($casting), ['atWill','freeUses','rechargeType','castingLevel','standardSlot','progression','freeMaximumType','freeScalingAbility','freeMinimumMaximum'])
             || !is_int($casting['freeUses'] ?? null) || $casting['freeUses'] < 0 || $casting['freeUses'] > 1000
             || !is_bool($casting['standardSlot'] ?? null)) throw new BadRequestHttpException('Méthodes de lancement invalides.');
         $uses = $casting['freeUses']; $managedId = $grant['managed_resource_id'] ?? null;
@@ -39,6 +39,20 @@ final readonly class FeatureSpellGrantConfiguration
             'multiplier'=>1, 'minimum_maximum'=>$maximumType === 'ability-modifier' ? $minimum : 0, 'scaling_ability'=>$ability];
         $resourceId = null; $methods = [];
         $existingRules = $grant['casting_rules'] === null ? [] : json_decode($grant['casting_rules'], true, 512, JSON_THROW_ON_ERROR);
+        if (array_key_exists('atWill', $casting) && !is_bool($casting['atWill'])) {
+            throw new BadRequestHttpException('Mode à volonté invalide.');
+        }
+        if ($casting['atWill'] ?? false) {
+            if ($baseLevel !== 0 || $freeEnabled || $casting['standardSlot'] || ($casting['progression'] ?? null) !== null
+                || ($casting['castingLevel'] ?? null) !== 0 || isset($existingRules['restrictions'])) {
+                throw new BadRequestHttpException('Mode à volonté incompatible avec cette configuration.');
+            }
+            if ($managedId === null && $grant['resource_definition_id'] !== null) {
+                throw new BadRequestHttpException('Ressource externe : conserver sa méthode gratuite ou désactiver l’octroi.');
+            }
+            // Keep the managed pool and its history for a later reactivation.
+            return ['casting_rules'=>null, 'resource_definition_id'=>null, 'managed_resource_id'=>$managedId];
+        }
         $cost = 1;
         if (!$freeEnabled && $managedId === null && $grant['resource_definition_id'] !== null) {
             throw new BadRequestHttpException('Ressource externe : conserver sa méthode gratuite ou désactiver l’octroi.');

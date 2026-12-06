@@ -83,10 +83,12 @@ export interface FeatureSpellGrant {
   classId: number | null;
   className: string | null;
   schools: string[];
+  spellIds?: number[];
   unlockLevel: number;
   castingAbility: string | null;
 }
 export interface GrantCastingConfiguration {
+  atWill?: boolean;
   freeUses: number;
   freeMaximumType?: 'fixed' | 'proficiency-bonus' | 'ability-modifier';
   freeScalingAbility?: string | null;
@@ -98,4 +100,4 @@ export interface GrantCastingConfiguration {
 }
 export type FeatureSpellGrantPayload = (
   | { mode: 'fixed'; spellId: number; unlockLevel: number; castingAbility: string | null }
-  | { mode: 'choice'; spellLevel: number; classId: number | null; schools: string[]; unlockLevel: number; castingAbility: string | null }) & { casting?: GrantCastingConfiguration };
+  | { mode: 'choice'; spellLevel: number; classId: number | null; schools: string[]; spellIds?: number[]; unlockLevel: number; castingAbility: string | null }) & { casting?: GrantCastingConfiguration };
