@@ -32,6 +32,7 @@ export class CharacterActiveEffects {
     }
     // Older responses keep their descriptions; no classification by text.
     if (!effect?.contributions?.length) benefits.push(...effect?.benefits ?? []);
+    benefits.push(...effect?.informationalBenefits ?? []);
     if (effect && !effect.definitionVersion && effect.amount) benefits.push(`Maximum de PV : +${effect.amount}`);
     const endings = [...effect?.manualEndConditions ?? []];
     if (effect?.endOnShortRest) endings.push('Fin au repos court ou long');

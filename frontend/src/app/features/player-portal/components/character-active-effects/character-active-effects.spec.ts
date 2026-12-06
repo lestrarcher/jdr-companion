@@ -7,6 +7,22 @@ import { installNativeDialogStub } from '../../../../../testing/native-dialog';
 installNativeDialogStub();
 afterEach(() => TestBed.resetTestingModule());
 describe('Shared effect details', () => {
+  it('shows informational benefits and concentration without numeric contributions in player and GM modes', () => {
+    const f = TestBed.createComponent(CharacterActiveEffects);
+    f.componentRef.setInput('effects', [{id: 8, type: 'bless', name: 'Bénédiction', definitionVersion: 1, amount: 0,
+      durationLabel: 'Jusqu’à 1 minute', concentration: true, sourceCharacter: {id: 2, name: 'Prêtre'},
+      contributions: [], informationalBenefits: ['1d4 aux jets d’attaque et de sauvegarde.'], endOnShortRest: true}]);
+    for (const compact of [false, true]) {
+      f.componentRef.setInput('compact', compact); f.detectChanges();
+      f.nativeElement.querySelector('.effect-card').click(); f.detectChanges();
+      const dialog = f.nativeElement.querySelector('dialog');
+      expect(dialog.textContent).toContain('1d4'); expect(dialog.textContent).toContain('Concentration du lanceur');
+      expect(dialog.textContent).toContain('Prêtre'); expect(dialog.textContent).toContain('Jusqu’à 1 minute');
+      expect(dialog.textContent).not.toContain('Maximum de PV');
+      expect(dialog.querySelector('app-damage-affinities')).toBeNull();
+      dialog.querySelector('[aria-label="Fermer"]').click();
+    }
+  });
   it.each([false, true])('groups actual Rage benefits and resistances (bear: %s)', bear => {
     const types = bear ? Object.keys(DAMAGE_TYPES).filter(t => t !== 'psychic') : ['bludgeoning', 'piercing', 'slashing'];
     const f = TestBed.createComponent(CharacterActiveEffects);

@@ -22,13 +22,16 @@ final readonly class TemporaryEffectDefinition
         public array $modifiers,
         public ?array $activation,
         public array $manualEndConditions,
+        public array $informationalBenefits,
+        public bool $concentration,
+        public ?array $spellApplication,
     ) {}
 
     public static function fromArray(array $data): self
     {
         $required = ['key', 'version', 'name', 'sourceType', 'sourceKey', 'target', 'durationLabel',
             'stackingGroup', 'manualRemoval', 'endOnShortRest', 'endOnLongRest', 'equipmentConditions', 'modifiers'];
-        if (array_diff($required, array_keys($data)) || array_diff(array_keys($data), [...$required, 'activation', 'manualEndConditions'])) {
+        if (array_diff($required, array_keys($data)) || array_diff(array_keys($data), [...$required, 'activation', 'manualEndConditions', 'informationalBenefits', 'concentration', 'spellApplication'])) {
             throw new \InvalidArgumentException('Champs de définition invalides.');
         }
         foreach (['key', 'stackingGroup'] as $field) {
@@ -54,7 +57,24 @@ final readonly class TemporaryEffectDefinition
             || (in_array('no-armor', $conditions, true) && in_array('no-medium-heavy-armor', $conditions, true))) {
             throw new \InvalidArgumentException('Conditions d’équipement invalides.');
         }
-        if (!is_array($data['modifiers']) || !array_is_list($data['modifiers']) || $data['modifiers'] === [] || count($data['modifiers']) > 20) {
+        $information = $data['informationalBenefits'] ?? [];
+        if (!is_array($information) || !array_is_list($information) || count($information) > 10
+            || array_filter($information, static fn ($text) => !is_string($text) || trim($text) === '' || mb_strlen($text) > 500)
+            || (array_key_exists('concentration', $data) && !is_bool($data['concentration']))) {
+            throw new \InvalidArgumentException('Informations d’effet invalides.');
+        }
+        $application = $data['spellApplication'] ?? null;
+        if (array_key_exists('spellApplication', $data)) {
+            if (!is_array($application) || count($application) !== 4 || $data['sourceType'] !== 'spell' || $data['target'] !== 'character'
+                || !is_string($application['importKey'] ?? null) || trim($application['importKey']) === '' || strlen($application['importKey']) > 200
+                || !is_int($application['baseLevel'] ?? null) || $application['baseLevel'] < 1 || $application['baseLevel'] > 9
+                || !is_int($application['maximumTargets'] ?? null) || $application['maximumTargets'] < 1
+                || !is_int($application['additionalTargetsPerLevel'] ?? null) || $application['additionalTargetsPerLevel'] < 0
+                || $application['maximumTargets'] + (9 - $application['baseLevel']) * $application['additionalTargetsPerLevel'] > 12) {
+                throw new \InvalidArgumentException('Politique de ciblage invalide.');
+            }
+        }
+        if (!is_array($data['modifiers']) || !array_is_list($data['modifiers']) || ($data['modifiers'] === [] && $information === []) || count($data['modifiers']) > 20) {
             throw new \InvalidArgumentException('Liste de modificateurs invalide.');
         }
         $modifiers = $keys = [];
@@ -81,7 +101,7 @@ final readonly class TemporaryEffectDefinition
         }
         return new self($data['key'], $data['version'], $data['name'], $data['sourceType'], $data['sourceKey'],
             $data['target'], $data['durationLabel'], $data['stackingGroup'], $data['endOnShortRest'],
-            $data['endOnLongRest'], $conditions, $modifiers, $activation, $manual);
+            $data['endOnLongRest'], $conditions, $modifiers, $activation, $manual, $information, $data['concentration'] ?? false, $application);
     }
 
     public function equipmentFailure(TemporaryEffectContext $context): ?string

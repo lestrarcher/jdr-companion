@@ -41,7 +41,7 @@ final readonly class CharacterSpellCastExecutor
                 try {
                     $command = SpellCastReceipts::normalizeCommand($command);
                 } catch (\InvalidArgumentException $error) {
-                    throw new UnprocessableEntityHttpException('invalid_command', $error);
+                    throw new UnprocessableEntityHttpException(in_array($error->getMessage(), ['invalid_targets', 'duplicate_targets'], true) ? $error->getMessage() : 'invalid_command', $error);
                 }
                 $this->effects->lockCharacters($session, $command);
                 PlayerCharacterAccess::lockForMutation($this->em, $session);

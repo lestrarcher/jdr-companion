@@ -33,6 +33,8 @@ export interface CharacterActionsState {
 }
 
 export interface CharacterActiveEffectSummary {
+  informationalBenefits?: string[];
+  concentration?: boolean;
   contributions?: Array<{key: string; type: string; scope?: string; label: string}>;
   manualEndConditions?: string[];
   name?: string;
@@ -62,6 +64,7 @@ interface CharacterActionTargetsResponse {
 }
 
 export interface PlayerSpell {
+  temporaryEffect?: {key: string; targeting: {baseLevel: number; maximumTargets: number; additionalTargetsPerLevel: number}};
   castingRulesResolution?: { provenance?: { type: string; id: number; ruleIds: number[] } | null };
   castingAvailability?: SpellCastingAvailability;
   key?: string;

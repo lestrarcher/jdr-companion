@@ -152,6 +152,12 @@ export class PlayerSpells implements OnInit, OnChanges {
     const method = this.chosenCastMethod(); const spell = this.castingSpell();
     if (!this.canCast() || !spell?.key || !method || isDivineSmite(spell)) return;
     const effect = spellHitPointEffect(spell);
+    const policy = spell.temporaryEffect?.targeting;
+    const hasTargets = !!policy || !!effect;
+    const minimumLevel = policy?.baseLevel ?? (effect === 'mage-armor' ? 1 : effect === 'aid' ? 2 : 6);
+    const maximumTargets = policy
+      ? policy.maximumTargets + (method.castingLevel - policy.baseLevel) * policy.additionalTargetsPerLevel
+      : effect === 'mage-armor' ? 1 : effect === 'aid' ? 3 : 12;
     if (selection?.metamagic && !method.metamagics?.some(option => option.key === selection.metamagic && option.status === 'available')) return;
     if (selection?.metamagics?.some(key => !method.metamagics?.some(option => option.key === key && option.status === 'available'))) return;
     if (method.kind === 'progression' && method.costMode === 'variable') {
@@ -160,13 +166,13 @@ export class PlayerSpells implements OnInit, OnChanges {
     }
     const targets = selection?.targetCharacterIds;
     const roll = selection?.hitPointRoll;
-    if (effect && (!targets || targets.length < 1 || targets.length > (effect === 'mage-armor' ? 1 : effect === 'aid' ? 3 : 12)
+    if (hasTargets && (!targets || targets.length < 1 || targets.length > maximumTargets
       || targets.some(id => !Number.isInteger(id) || id < 1) || new Set(targets).size !== targets.length
-      || method.castingLevel < (effect === 'mage-armor' ? 1 : effect === 'aid' ? 2 : 6)
+      || method.castingLevel < minimumLevel
       || effect === 'feast' && (roll === undefined || !Number.isInteger(roll) || roll < 2 || roll > 20))) return;
     this.pendingCast.set({ command: createSpellCastCommand({ revision: Math.max(this.revision(), this.view()?.revision ?? 0),
       sourceKey: spell.key, method: method.kind, castingLevel: method.castingLevel,
-      ...(effect ? { targetCharacterIds: targets } : {}),
+      ...(hasTargets ? { targetCharacterIds: targets } : {}),
       ...(method.kind === 'progression' && method.costMode === 'variable'
         ? { progressionCost: selection?.progressionCost }
         : {}),
@@ -214,12 +220,21 @@ export class PlayerSpells implements OnInit, OnChanges {
           : 'Résultat incertain. Réessayez la même commande pour vérifier le lancement sans le payer deux fois.');
 
         if (error.status === 422 && typeof reason === 'string' && reason.trim()) {
+          const targetMessages: Record<string, string> = {
+            invalid_targets: 'La liste des bénéficiaires est invalide.',
+            duplicate_targets: 'Un personnage ne peut être sélectionné plusieurs fois.',
+            invalid_spell_targets: 'Le nombre de bénéficiaires est invalide pour ce niveau de lancement.',
+            invalid_spell_target: 'Un bénéficiaire ne participe pas à cette session ou n’est plus disponible.',
+            invalid_effect_casting_level: 'Ce niveau de lancement est insuffisant pour cet effet.',
+          };
           if (
             reason.startsWith('metamagic_') ||
             reason.startsWith('sorcery_points_') ||
             reason === 'insufficient_sorcery_points'
           ) {
             this.castError.set(metamagicReasonLabel(reason));
+          } else if (targetMessages[reason]) {
+            this.castError.set(targetMessages[reason]);
           } else if (!/^[a-z0-9_]+$/i.test(reason.trim())) {
             this.castError.set(reason.trim());
           }

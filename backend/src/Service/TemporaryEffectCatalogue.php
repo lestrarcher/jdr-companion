@@ -35,4 +35,13 @@ final class TemporaryEffectCatalogue
     {
         return [$this->get('bladesong', 1), $this->get('rage', 1)];
     }
+
+    public function forSpell(?string $importKey): ?TemporaryEffectDefinition
+    {
+        // Explicit current versions; historical definitions remain readable by occurrences.
+        foreach ([$this->get('mage-armor', 1), $this->get('bless', 1)] as $definition) {
+            if ($importKey !== null && ($definition->spellApplication['importKey'] ?? null) === $importKey) return $definition;
+        }
+        return null;
+    }
 }

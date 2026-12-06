@@ -187,8 +187,12 @@ final class MageArmorCastingTest extends TestCase
         self::assertSame(13, $this->view($this->target)['character']['armorClass']['value']);
     }
 
-    public function testItemChargeCastingUsesTheSameEffectTransaction(): void
+    public static function chargedEffects(): array { return [[false], [true]]; }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('chargedEffects')]
+    public function testItemChargeCastingUsesTheSameEffectTransaction(bool $bless): void
     {
+        if ($bless) $this->prepareBless();
         $item = (new MagicItem($this->caster->getCharacter()->getCampaign(), 'Wand', null))->setMaximumCharges(3);
         $owned = (new CharacterMagicItem($this->caster->getCharacter(), $item))->setCurrentCharges(3);
         $this->caster->getCharacter()->addMagicItem($owned);
@@ -200,9 +204,94 @@ final class MageArmorCastingTest extends TestCase
         $this->cast($command);
         self::assertSame(2, $owned->getCurrentCharges());
         self::assertSame(2, $this->caster->getState()['resources'][0]['currentValue']);
-        self::assertSame(16, $this->view($this->target)['character']['armorClass']['value']);
+        self::assertSame($bless ? 13 : 16, $this->view($this->target)['character']['armorClass']['value']);
+        self::assertSame($bless ? 'bless' : 'mage-armor', $this->view($this->target)['activeEffects'][0]['type']);
         self::assertTrue($this->cast($command)['replayed']);
         self::assertSame(2, $owned->getCurrentCharges());
+    }
+
+    private function prepareBless(): array
+    {
+        $character = $this->caster->getCharacter();
+        $previous = $this->em->find(CharacterSpellAcquisition::class, (int) substr($this->source, strlen('acquisition:')));
+        $this->spell = (new SpellDefinition('bless', 'Bénédiction', 1, SpellSchool::Enchantment, '1 action', '9 m', '1 minute', 'Fixture'))
+            ->setImportKey('aidedd-2014:benediction');
+        $acquisition = new CharacterSpellAcquisition($character, $this->spell, $previous->getPolicyDefinition(), $previous->getClassLevel(),
+            $character->getCampaign()->getOwner(), 'manual-reconciliation', 'known', 'Fixture');
+        $this->em->remove($previous); $this->em->persist($this->spell); $this->em->persist($acquisition);
+        $class = $character->getClassLevels()->first()->getCharacterClass();
+        for ($i = 2; $i <= 5; ++$i) {
+            $level = new CharacterClassLevel($character, $class, $i, null, 4, HitPointGainMethod::Average);
+            $character->addClassLevel($level); $this->em->persist($level);
+        }
+        $state = $this->caster->getState();
+        $state['resources'] = array_map(fn ($level) => ['id'=>'spell-slot-'.$level, 'currentValue'=>2], [1,2,3]);
+        $this->caster->setState($state);
+        $targets = [$this->caster, $this->target];
+        for ($i = 1; $i <= 4; ++$i) {
+            $target = new Character($character->getCampaign(), 'blessed-'.$i, 'Blessed '.$i, Character::TYPE_PLAYER);
+            $session = new CharacterSessionState($this->caster->getGameSession(), $target, $this->target->getState());
+            $this->em->persist($target); $this->em->persist($session); $targets[] = $session;
+        }
+        $this->em->flush();
+        $this->source = 'acquisition:'.$acquisition->getId();
+        return $targets;
+    }
+
+    public static function blessingLevels(): array { return [[1,3], [2,4], [3,5]]; }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('blessingLevels')]
+    public function testBlessTargetsReplayAndUnchangedStatistics(int $level, int $maximum): void
+    {
+        $targets = $this->prepareBless();
+        $ids = array_map(fn ($s) => $s->getCharacter()->getId(), $targets);
+        $overrides = ['castingLevel'=>$level, 'targetCharacterIds'=>array_slice($ids, 0, $maximum)];
+        $this->reject($this->command(null, array_replace($overrides, ['targetCharacterIds'=>array_slice($ids, 0, $maximum + 1)])), 'invalid_spell_targets');
+        $this->reject($this->command(null, array_replace($overrides, ['targetCharacterIds'=>[$ids[0], $ids[0]]])), 'duplicate_targets');
+        $this->reject($this->command(null, array_replace($overrides, ['targetCharacterIds'=>[$ids[0], 2147483647]])), 'invalid_spell_target');
+        $this->target->setParticipating(false); $this->em->flush();
+        $this->reject($this->command(null, $overrides), 'invalid_spell_target');
+        $this->target->setParticipating(true); $this->em->flush();
+        $directory = $this->service(\App\Service\PlayerSpellDirectory::class)->forCharacter($this->caster->getCharacter(), $this->caster->getState());
+        self::assertSame(['importKey'=>'aidedd-2014:benediction', 'baseLevel'=>1, 'maximumTargets'=>3, 'additionalTargetsPerLevel'=>1], $directory[0]['temporaryEffect']['targeting']);
+        $before = $this->view($this->target)['character'];
+        $revision = $this->target->getRevision();
+        $command = $this->command(null, $overrides);
+        $this->cast($command);
+        self::assertSame($maximum, $this->effects());
+        self::assertGreaterThan($revision, $this->target->getRevision());
+        self::assertSame(1, $this->caster->getState()['resources'][$level - 1]['currentValue']);
+        self::assertTrue($this->cast($command)['replayed']);
+        self::assertSame($maximum, $this->effects());
+        self::assertSame(1, $this->caster->getState()['resources'][$level - 1]['currentValue']);
+        self::assertSame($before, $this->view($this->target)['character']);
+        $id = $this->target->getId(); $this->em->detach($this->target);
+        $this->target = $this->em->find(CharacterSessionState::class, $id);
+        $view = $this->view($this->target);
+        self::assertSame('Bénédiction', $view['activeEffects'][0]['name']);
+        self::assertTrue($view['activeEffects'][0]['concentration']);
+        self::assertSame([], $view['activeEffects'][0]['contributions']);
+        self::assertStringContainsString('1d4', $view['activeEffects'][0]['informationalBenefits'][0]);
+        self::assertSame([], $view['activeEffectModifiers']['contributions'] ?? []);
+    }
+
+    public function testBlessOccurrencesManualRemovalAndBothRests(): void
+    {
+        $this->prepareBless();
+        $command = $this->command(); $this->cast($command);
+        $this->cast($this->command());
+        $view = $this->view($this->target);
+        self::assertCount(2, $view['activeEffects']);
+        self::assertNotNull($view['activeEffects'][1]['exclusionReason']);
+        $this->em->wrapInTransaction(fn () => $this->service(CharacterActiveEffectService::class)->remove($this->target, $view['activeEffects'][0]['id']));
+        self::assertNull($this->view($this->target)['activeEffects'][0]['exclusionReason']);
+        self::assertSame(0, $this->caster->getState()['resources'][0]['currentValue']);
+        $this->em->wrapInTransaction(fn () => $this->service(CharacterRestService::class)->apply($this->target, 'short-rest'));
+        self::assertSame([], $this->view($this->target)['activeEffects']);
+        $this->cast($this->command(null, ['castingLevel'=>2]));
+        $this->em->wrapInTransaction(fn () => $this->service(CharacterRestService::class)->apply($this->target, 'long-rest'));
+        self::assertSame([], $this->view($this->target)['activeEffects']);
+        self::assertSame(1, $this->caster->getState()['resources'][1]['currentValue']);
     }
 
     private function reject(array $command, ?string $reason = null): void
