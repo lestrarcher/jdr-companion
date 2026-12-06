@@ -215,7 +215,7 @@ final class MageArmorCastingTest extends TestCase
         $character = $this->caster->getCharacter();
         $previous = $this->em->find(CharacterSpellAcquisition::class, (int) substr($this->source, strlen('acquisition:')));
         $this->spell = (new SpellDefinition('bless', 'Bénédiction', 1, SpellSchool::Enchantment, '1 action', '9 m', '1 minute', 'Fixture'))
-            ->setImportKey('aidedd-2014:benediction');
+            ->setImportKey('aidedd-2014:benediction')->setConcentration(true);
         $acquisition = new CharacterSpellAcquisition($character, $this->spell, $previous->getPolicyDefinition(), $previous->getClassLevel(),
             $character->getCampaign()->getOwner(), 'manual-reconciliation', 'known', 'Fixture');
         $this->em->remove($previous); $this->em->persist($this->spell); $this->em->persist($acquisition);
@@ -281,10 +281,11 @@ final class MageArmorCastingTest extends TestCase
         $command = $this->command(); $this->cast($command);
         $this->cast($this->command());
         $view = $this->view($this->target);
-        self::assertCount(2, $view['activeEffects']);
-        self::assertNotNull($view['activeEffects'][1]['exclusionReason']);
+        self::assertCount(1, $view['activeEffects']); // Recasting ends the previous concentration.
+        $concentration = $this->caster->getCharacter()->getConcentration();
         $this->em->wrapInTransaction(fn () => $this->service(CharacterActiveEffectService::class)->remove($this->target, $view['activeEffects'][0]['id']));
-        self::assertNull($this->view($this->target)['activeEffects'][0]['exclusionReason']);
+        self::assertSame([], $this->view($this->target)['activeEffects']);
+        self::assertSame($concentration, $this->caster->getCharacter()->getConcentration());
         self::assertSame(0, $this->caster->getState()['resources'][0]['currentValue']);
         $this->em->wrapInTransaction(fn () => $this->service(CharacterRestService::class)->apply($this->target, 'short-rest'));
         self::assertSame([], $this->view($this->target)['activeEffects']);
@@ -292,6 +293,128 @@ final class MageArmorCastingTest extends TestCase
         $this->em->wrapInTransaction(fn () => $this->service(CharacterRestService::class)->apply($this->target, 'long-rest'));
         self::assertSame([], $this->view($this->target)['activeEffects']);
         self::assertSame(1, $this->caster->getState()['resources'][1]['currentValue']);
+    }
+
+    public function testConcentrationReplacementReplayRefusalAndIndependentOccurrences(): void
+    {
+        $targets = $this->prepareBless();
+        $ids = array_map(fn ($s) => $s->getCharacter()->getId(), array_slice($targets, 0, 3));
+        $first = $this->command(null, ['targetCharacterIds'=>$ids]);
+        $this->cast($first);
+        $old = $this->caster->getCharacter()->getConcentration();
+        self::assertCount(3, $old['effectIds']);
+        $this->em->refresh($this->caster->getCharacter());
+        self::assertSame($old, $this->caster->getCharacter()->getConcentration());
+        self::assertSame('Bénédiction', $this->view($this->caster)['concentration']['name']);
+        self::assertArrayNotHasKey('effectIds', $this->view($this->caster)['concentration']);
+        $this->reject($this->command(null, ['targetCharacterIds'=>[2147483647]]), 'invalid_spell_target');
+        self::assertSame($old, $this->caster->getCharacter()->getConcentration());
+        $foreign = $independent = null;
+        $this->em->wrapInTransaction(function () use (&$foreign, &$independent): void {
+            $effects = $this->service(CharacterActiveEffectService::class);
+            $foreign = $effects->apply($this->target, $this->target->getCharacter(), $this->target->getGameSession(), 'bless', 1);
+            $independent = $effects->apply($this->target, $this->caster->getCharacter(), $this->caster->getGameSession(), 'mage-armor', 1);
+            $this->em->flush();
+            $this->service(\App\Service\CharacterConcentration::class)->start($this->target, $this->spell, '33333333-3333-4333-8333-333333333333', [$foreign]);
+        });
+        $other = $this->target->getCharacter()->getConcentration();
+        $this->cast($this->command());
+        $current = $this->caster->getCharacter()->getConcentration();
+        self::assertNotSame($old['id'], $current['id']);
+        self::assertSame(3, $this->effects()); // New Bless, other caster's Bless, independent Mage Armor.
+        foreach ($old['effectIds'] as $id) self::assertNull($this->em->find(CharacterActiveEffect::class, $id));
+        self::assertTrue($this->cast($first)['replayed']);
+        self::assertSame($current, $this->caster->getCharacter()->getConcentration());
+        $service = $this->service(\App\Service\CharacterConcentration::class);
+        $this->em->wrapInTransaction(fn () => $service->end($this->caster, $old['id']));
+        self::assertSame($current, $this->caster->getCharacter()->getConcentration());
+        $this->em->wrapInTransaction(fn () => $service->end($this->caster, $current['id']));
+        $this->em->wrapInTransaction(fn () => $service->end($this->caster, $current['id']));
+        self::assertNull($this->caster->getCharacter()->getConcentration());
+        self::assertSame(2, $this->effects());
+        self::assertSame($other, $this->target->getCharacter()->getConcentration());
+        self::assertNotNull($this->em->find(CharacterActiveEffect::class, $independent->getId()));
+    }
+
+    public static function concentrationRests(): array { return [['short-rest'], ['long-rest']]; }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('concentrationRests')]
+    public function testCasterRestEndsEffectsOnOtherBeneficiaries(string $rest): void
+    {
+        $targets = $this->prepareBless();
+        $this->cast($this->command(null, ['targetCharacterIds'=>[$this->target->getCharacter()->getId(), $targets[2]->getCharacter()->getId()]]));
+        $this->em->wrapInTransaction(fn () => $this->service(CharacterRestService::class)->apply($this->caster, $rest));
+        self::assertNull($this->caster->getCharacter()->getConcentration());
+        self::assertSame(0, $this->effects());
+    }
+
+    public function testConcentrationMetadataWithoutImplementedEffectAndNonConcentrationCast(): void
+    {
+        $this->prepareBless(); $this->cast($this->command());
+        $current = $this->caster->getCharacter()->getConcentration();
+        // A second acquired spell has no catalogue effect; metadata alone controls concentration.
+        $previous = $this->em->find(CharacterSpellAcquisition::class, (int) substr($this->source, strlen('acquisition:')));
+        $spell = new SpellDefinition('informative-only', 'Sort sans effet implémenté', 1, SpellSchool::Divination, '1 action', 'soi', '1 minute', 'Fixture');
+        $acquisition = new CharacterSpellAcquisition($this->caster->getCharacter(), $spell, $previous->getPolicyDefinition(), $previous->getClassLevel(),
+            $this->caster->getCharacter()->getCampaign()->getOwner(), 'manual-reconciliation', 'known', 'Fixture');
+        $this->em->remove($previous); $this->em->persist($spell); $this->em->persist($acquisition); $this->em->flush();
+        $this->source = 'acquisition:'.$acquisition->getId();
+        $command = $this->command(); unset($command['targetCharacterIds']);
+        $this->cast($command);
+        self::assertSame($current, $this->caster->getCharacter()->getConcentration());
+        $spell->setConcentration(true); $this->em->flush();
+        $command = $this->command(null, ['castingLevel'=>2]); unset($command['targetCharacterIds']);
+        $this->cast($command);
+        self::assertSame(0, $this->effects());
+        self::assertSame([], $this->caster->getCharacter()->getConcentration()['effectIds']);
+        self::assertSame($spell->getName(), $this->view($this->caster)['concentration']['name']);
+    }
+
+    public function testFailurePersistingConcentrationRollsBackCostsReceiptsAndEffects(): void
+    {
+        $this->prepareBless(); $this->cast($this->command());
+        $before = $this->db->fetchAllAssociative('SELECT id, state, revision FROM character_session_state ORDER BY id');
+        $previous = $this->db->fetchOne('SELECT concentration::text FROM character WHERE id = ?', [$this->caster->getCharacter()->getId()]);
+        $effects = $this->db->fetchAllAssociative('SELECT * FROM character_active_effect ORDER BY id');
+        // Temporary table constraint fails on replacement, after effects and costs were flushed.
+        $this->db->executeStatement("ALTER TABLE character ADD CHECK (concentration IS NULL OR concentration->>'id' = '".$this->caster->getCharacter()->getConcentration()['id']."')");
+        try { $this->cast($this->command()); self::fail('Constraint must reject replacement'); }
+        catch (\Doctrine\DBAL\Exception\DriverException) {}
+        self::assertSame($before, $this->db->fetchAllAssociative('SELECT id, state, revision FROM character_session_state ORDER BY id'));
+        self::assertSame($previous, $this->db->fetchOne('SELECT concentration::text FROM character WHERE id = ?', [$this->caster->getCharacter()->getId()]));
+        self::assertSame($effects, $this->db->fetchAllAssociative('SELECT * FROM character_active_effect ORDER BY id'));
+    }
+
+    public function testConcentrationEndpointsRespectAccessAndOnlyTerminateTheRequestedCaster(): void
+    {
+        $this->prepareBless(); $this->cast($this->command());
+        $id = $this->caster->getCharacter()->getConcentration()['id'];
+        $controller = $this->service(\App\Controller\CharacterConcentrationController::class);
+        $access = $this->service(\App\Service\PlayerCharacterAccess::class);
+        // A beneficiary cannot terminate the source concentration through their own token.
+        $controller->player($this->target->getAccessToken(), $id, $access);
+        self::assertSame(1, $this->effects());
+        $response = $controller->player($this->caster->getAccessToken(), $id, $access);
+        self::assertNull(json_decode($response->getContent(), true)['concentration']);
+        self::assertSame(0, $this->effects());
+        $this->cast($this->command());
+        $new = $this->caster->getCharacter()->getConcentration()['id'];
+        $controller->player($this->caster->getAccessToken(), $id, $access);
+        self::assertSame($new, $this->caster->getCharacter()->getConcentration()['id']);
+        $tokens = $this->service('security.token_storage');
+        $foreign = (new User())->setEmail('foreign-concentration@example.invalid')->setPassword('unused');
+        $this->em->persist($foreign); $this->em->flush();
+        $tokens->setToken(new \Symfony\Component\Security\Core\Authentication\Token\UsernamePasswordToken($foreign, 'main', ['ROLE_USER']));
+        $sessions = $this->service(\App\Repository\GameSessionRepository::class);
+        $states = $this->service(\App\Repository\CharacterSessionStateRepository::class);
+        try { $controller->gm($this->caster->getGameSession()->getId(), $this->caster->getCharacter()->getId(), $new, $sessions, $states); self::fail('Foreign GM accepted'); }
+        catch (\Symfony\Component\Security\Core\Exception\AccessDeniedException) {}
+        self::assertSame(1, $this->effects());
+        $tokens->setToken(new \Symfony\Component\Security\Core\Authentication\Token\UsernamePasswordToken($this->caster->getCharacter()->getCampaign()->getOwner(), 'main', ['ROLE_USER']));
+        $response = $controller->gm($this->caster->getGameSession()->getId(), $this->caster->getCharacter()->getId(), $new, $sessions, $states);
+        self::assertNull(json_decode($response->getContent(), true)['concentration']);
+        self::assertSame(0, $this->effects());
+        self::assertSame(0, $this->caster->getState()['resources'][0]['currentValue']);
     }
 
     private function reject(array $command, ?string $reason = null): void

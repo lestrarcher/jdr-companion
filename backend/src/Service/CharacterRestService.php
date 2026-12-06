@@ -29,6 +29,7 @@ final readonly class CharacterRestService
         private MagicItemRechargeService $itemRechargeService,
         private ItemInfusions $infusions,
         private WildShapeSessionService $wildShape,
+        private CharacterConcentration $concentration,
     ) {
     }
 
@@ -58,6 +59,7 @@ final readonly class CharacterRestService
         }
 
         $state = $this->wildShape->afterRest($state);
+        $this->concentration->end($sessionState);
         $this->itemRechargeService->apply($character, $restType);
         $sessionState->setState($state);
     }

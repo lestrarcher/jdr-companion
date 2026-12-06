@@ -16,7 +16,7 @@ describe('Shared effect details', () => {
       f.componentRef.setInput('compact', compact); f.detectChanges();
       f.nativeElement.querySelector('.effect-card').click(); f.detectChanges();
       const dialog = f.nativeElement.querySelector('dialog');
-      expect(dialog.textContent).toContain('1d4'); expect(dialog.textContent).toContain('Concentration du lanceur');
+      expect(dialog.textContent).toContain('1d4'); expect(dialog.textContent).toContain('concentration du lanceur');
       expect(dialog.textContent).toContain('Prêtre'); expect(dialog.textContent).toContain('Jusqu’à 1 minute');
       expect(dialog.textContent).not.toContain('Maximum de PV');
       expect(dialog.querySelector('app-damage-affinities')).toBeNull();

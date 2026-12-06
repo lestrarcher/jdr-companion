@@ -116,6 +116,7 @@ final readonly class CharacterSessionStateSerializer
             'character' => $profile,
             ...($dashboard ? [] : ['spells' => $this->spellDirectory->forCharacter($character, $sessionState)]),
             ...$effectProjection,
+            'concentration' => CharacterConcentration::summary($character),
             'participating' => $state->isParticipating(),
             'levelUpAllowed' => $state->isLevelUpAllowed(),
             'state' => $sessionState,

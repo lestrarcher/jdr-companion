@@ -4,10 +4,11 @@ import { CharacterApiResponse } from '@core/services/character-api.service';
 
 import { ActiveEffectTermination, MaximumHitPointAdjustment, SessionCharacterView } from '../session-character.models';
 import { CharacterActiveEffects } from '../../../../player-portal/components/character-active-effects/character-active-effects';
+import { CharacterConcentration } from '../../../../player-portal/components/character-concentration/character-concentration';
 
 @Component({
   selector: 'app-active-character-card',
-  imports: [CharacterActiveEffects],
+  imports: [CharacterActiveEffects, CharacterConcentration],
   templateUrl: './active-character-card.html',
   styleUrl: './active-character-card.scss',
 })
@@ -30,6 +31,8 @@ export class ActiveCharacterCard {
   readonly removalRequested = output<SessionCharacterView>();
   readonly maximumHitPointsRequested = output<MaximumHitPointAdjustment>();
   readonly activeEffectTerminationRequested = output<ActiveEffectTermination>();
+  readonly concentrationTerminationRequested = output<{ character: SessionCharacterView; id: string }>();
+  readonly endingConcentration = input(false);
 
   protected readonly maximumHitPointAmount = signal(0);
   readonly endingActiveEffectId = input<number | null>(null);

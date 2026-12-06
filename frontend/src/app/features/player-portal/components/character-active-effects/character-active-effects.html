@@ -21,7 +21,7 @@
   @if (selected(); as effect) {
     <header><h2>{{ effectName(effect) }}</h2><button type="button" aria-label="Fermer" (click)="close()">×</button></header>
     <p>{{ effect.durationLabel }}</p>
-    @if (effect.concentration) { <p>Concentration du lanceur — suivi manuel.</p> }
+    @if (effect.concentration) { <p>Nécessite la concentration du lanceur.</p> }
         @if (effect.sourceCharacter; as source) { <small>Source : {{ source.name }}</small> }
         @if (sections().benefits.length) {
           <section class="detail-section"><h3>Bénéfices</h3><ul>@for (benefit of sections().benefits; track benefit) { <li>{{ benefit }}</li> }</ul></section>

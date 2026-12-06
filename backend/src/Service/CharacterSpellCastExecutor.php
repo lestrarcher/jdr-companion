@@ -22,6 +22,7 @@ final readonly class CharacterSpellCastExecutor
         private CharacterSpellHitPointEffects $effects,
         private CharacterSessionStateSynchronizer $synchronizer,
         private TemporaryEffectRestrictions $temporaryRestrictions,
+        private CharacterConcentration $concentration,
     ) {}
 
     /**
@@ -219,8 +220,15 @@ final readonly class CharacterSpellCastExecutor
                 // The receipt makes zero-cost acceptance a durable state change too.
                 $session->setState($state);
                 // Apply after setting cost + receipt, so self-targeting preserves both.
-                $this->effects->apply($session, $effect);
+                $applied = $this->effects->apply($session, $effect);
                 $this->em->flush();
+                $spell = $this->em->find(\App\Entity\SpellDefinition::class, $validation['source']['spellId']);
+                if ($spell?->isConcentration()) {
+                    // A distinct identity also prevents a stale stop from another session
+                    // matching a reused request ID. Replays return before this point.
+                    $this->concentration->start($session, $spell, bin2hex(random_bytes(18)), $applied);
+                    $this->em->flush();
+                }
                 return [
                     'cast'=>$cast,
                     'revision'=>$session->getRevision(),

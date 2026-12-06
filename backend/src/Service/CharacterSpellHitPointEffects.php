@@ -91,15 +91,18 @@ final readonly class CharacterSpellHitPointEffects
         return ['type'=>$type, 'version'=>$definition?->version, 'amount'=>$amount, 'targets'=>$targets];
     }
 
-    public function apply(CharacterSessionState $caster, ?array $effect): void
+    /** @return list<CharacterActiveEffect> Newly applied versioned occurrences. */
+    public function apply(CharacterSessionState $caster, ?array $effect): array
     {
-        if ($effect === null) return;
+        if ($effect === null) return [];
+        $applied = [];
         foreach ($effect['targets'] as $target) {
             if (($effect['version'] ?? null) !== null) {
-                $this->temporaryEffects->apply($target, $caster->getCharacter(), $caster->getGameSession(), $effect['type'], $effect['version']);
+                $applied[] = $this->temporaryEffects->apply($target, $caster->getCharacter(), $caster->getGameSession(), $effect['type'], $effect['version']);
             } else {
                 $this->boost->applyHitPointBoost($caster->getCharacter(), $target, $effect['type'], $effect['amount']);
             }
         }
+        return $applied;
     }
 }

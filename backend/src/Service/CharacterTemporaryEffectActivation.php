@@ -19,6 +19,7 @@ final readonly class CharacterTemporaryEffectActivation
         private CharacterActiveEffectRepository $effects,
         private CharacterActiveEffectService $lifecycle,
         private EntityManagerInterface $em,
+        private CharacterConcentration $concentration,
     ) {}
 
     public function available(CharacterSessionState $session): array
@@ -89,6 +90,12 @@ final readonly class CharacterTemporaryEffectActivation
             else $state['resources'][$index]['currentValue'] = $activation['current'] - 1;
         }
         $this->lifecycle->apply($session, $session->getCharacter(), $session->getGameSession(), $key, $activation['version']);
+        foreach ($this->catalogue->get($key, $activation['version'])->modifiers as $modifier) {
+            if ($modifier->type === \App\Enum\TemporaryEffectModifierType::Restriction && $modifier->scope === 'concentration') {
+                $this->concentration->end($session);
+                break;
+            }
+        }
         $session->setState($state);
     }
 }

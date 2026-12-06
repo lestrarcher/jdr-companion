@@ -189,6 +189,8 @@
       </div>
     </header>
 
+    <app-character-concentration [concentration]="character().sessionState?.concentration ?? null" [readonly]="endingConcentration()"
+      (ended)="concentrationTerminationRequested.emit({character: character(), id: $event})" />
     @if (activeEffects().length > 0) {
       <app-character-active-effects [effects]="activeEffects()" [compact]="true" [readonly]="endingActiveEffectId() !== null"
         (removed)="activeEffectTerminationRequested.emit({character: character(), effectId: $event})" />

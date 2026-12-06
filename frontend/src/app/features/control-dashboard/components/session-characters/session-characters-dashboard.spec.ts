@@ -48,6 +48,22 @@ describe('MJ lightweight session projection', () => {
     expect(component.sessionStates()[0].spells).toBeUndefined();
   });
 
+  it('ends a caster concentration and refreshes the other beneficiaries', () => {
+    component.refreshCharacters(true);
+    http.expectOne(url).flush({states:[{...state(1), concentration:{id:'cast-1', spellId:12, name:'Bénédiction'}}, state(2, false)]});
+    fixture.detectChanges();
+    const card = fixture.nativeElement.querySelector('app-character-concentration');
+    expect(card.textContent).toContain('Bénédiction');
+    card.querySelector('button').click();
+    const request = http.expectOne('/api/sessions/2/characters/1/concentration/cast-1');
+    expect(request.request.method).toBe('DELETE');
+    request.flush({...state(1), concentration:null, revision:5});
+    http.expectOne(url).flush({states:[{...state(1), concentration:null, activeEffects:[], revision:5}, {...state(2, false), activeEffects:[]}]});
+    fixture.detectChanges();
+    expect(card.querySelector('section')).toBeNull();
+    expect(component.sessionStates()[1].activeEffects).toEqual([]);
+  });
+
   it('opens shared effect details from the compact MJ card and keeps direct termination', () => {
     const effects = fixture.nativeElement.querySelector('app-active-character-card app-character-active-effects');
     expect(effects.querySelector('.effects').textContent).toContain('Aide');

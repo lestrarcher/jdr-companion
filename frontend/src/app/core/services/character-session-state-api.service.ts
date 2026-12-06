@@ -107,7 +107,10 @@ export interface PlayerSpell {
   prepared: boolean | null;
 }
 
+export interface ActiveConcentration { id: string; spellId: number; name: string; }
+
 export interface CharacterSessionStateApiResponse {
+  concentration?: ActiveConcentration | null;
   spells: PlayerSpell[];
   id: number;
   revision: number;
@@ -146,6 +149,13 @@ export type DashboardCharacterSessionState = Omit<CharacterSessionStateApiRespon
   providedIn: 'root',
 })
 export class CharacterSessionStateApiService {
+  endConcentration(accessToken: string, id: string) {
+    return this.http.delete<CharacterSessionStateApiResponse>(`${this.apiUrl}/public/characters/${encodeURIComponent(accessToken)}/concentration/${encodeURIComponent(id)}`);
+  }
+
+  endCharacterConcentration(sessionId: number, characterId: number, id: string) {
+    return this.http.delete<CharacterSessionStateApiResponse>(`${this.apiUrl}/sessions/${sessionId}/characters/${characterId}/concentration/${encodeURIComponent(id)}`);
+  }
   setInspiration(sessionId: number, characterId: number, inspiration: boolean, revision: number): Observable<CharacterSessionStateApiResponse> {
     return this.http.patch<CharacterSessionStateApiResponse>(
       `${this.apiUrl}/sessions/${sessionId}/characters/${characterId}/inspiration`,

@@ -265,7 +265,7 @@
     ],
     "concentration": true,
     "manualEndConditions": [
-      "Terminer l’effet lorsque la concentration du lanceur prend fin (retrait manuel)."
+      "L’effet prend fin lorsque la concentration du lanceur se termine."
     ],
     "spellApplication": {
       "importKey": "aidedd-2014:benediction",
