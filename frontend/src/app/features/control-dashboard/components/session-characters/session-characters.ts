@@ -912,6 +912,19 @@ export class SessionCharacters implements OnInit {
     return fallback;
   }
 
+  protected readonly endingConcentration = signal(false);
+  protected terminateConcentration(event: { character: SessionCharacterView; id: string }): void {
+    if (this.endingConcentration()) return;
+    this.endingConcentration.set(true);
+    this.clearCharacterFeedback();
+    this.characterSessionStateApi.endCharacterConcentration(this.sessionId(), event.character.character.id, event.id)
+      .pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.endingConcentration.set(false)))
+      .subscribe({
+        next: state => { this.upsertState(state); this.refreshCharacters(true); },
+        error: error => this.characterActionError.set(this.apiError(error, 'Impossible de terminer la concentration.')),
+      });
+  }
+
   protected terminateActiveEffect(
   termination: ActiveEffectTermination,
 ): void {

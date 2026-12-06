@@ -1,4 +1,6 @@
 import { CharacterActiveEffects } from './components/character-active-effects/character-active-effects';
+import { CharacterConcentration } from './components/character-concentration/character-concentration';
+import { ActiveConcentration } from '@core/services/character-session-state-api.service';
 import { divineSmiteSpell } from './components/player-spells/divine-smite';
 import { PlayerTurn } from './components/player-turn/player-turn';
 import { PlayerPortalTabs, type PlayerPortalTab } from './components/player-portal-tabs/player-portal-tabs';
@@ -65,6 +67,7 @@ type SaveStatus =
     CharacterProgressions,
     CharacterResources,
     CharacterActiveEffects,
+    CharacterConcentration,
     ResourceSlotDialog,
     CharacterStoredValues,
     CharacterVitals,
@@ -122,6 +125,19 @@ export class PlayerPortal {
 
   protected readonly sessionStatus = signal<SessionStatus | null>(null);
   protected readonly activeEffects = signal<CharacterActiveEffectSummary[]>([]);
+  protected readonly concentration = signal<ActiveConcentration | null>(null);
+  protected endConcentration(id: string): void {
+    if (!this.canEdit() || this.saveStatus() === 'saving' || this.saveStatus() === 'error'
+      || this.pendingRestRequest() || this.preparationPending()) return;
+    this.effectRemoving.set(true);
+    this.effectRemovalError.set(null);
+    this.characterSessionStateApi.endConcentration(this.accessToken, id).pipe(
+      takeUntilDestroyed(this.destroyRef), finalize(() => this.effectRemoving.set(false)),
+    ).subscribe({
+      next: response => this.adoptSpellCast(response),
+      error: () => { this.effectRemovalError.set('Impossible de terminer la concentration.'); this.loadCharacter(false); },
+    });
+  }
   protected readonly effectRemoving = signal(false);
   protected readonly effectRemovalError = signal<string | null>(null);
   protected readonly conditionalModifiers = signal<import('@core/services/character-api.service').ConditionalModifier[]>([]);
@@ -395,6 +411,7 @@ export class PlayerPortal {
     this.hitPointAdjustment.set(response.state.hitPoints.maximumAdjustment ?? 0);
     this.movement.set(response.character.movement ?? null);
     this.activeEffects.set(response.activeEffects ?? []);
+    this.concentration.set(response.concentration ?? null);
     this.conditionalModifiers.set(response.character.conditionalModifiers ?? []);
     this.armorClass.set(response.character.armorClass ?? null);
     this.training.set(response.character.training ?? null);
@@ -740,6 +757,7 @@ export class PlayerPortal {
           this.hitPointAdjustment.set(response.state.hitPoints.maximumAdjustment ?? 0);
     this.movement.set(response.character.movement ?? null);
           this.activeEffects.set(response.activeEffects ?? []);
+          this.concentration.set(response.concentration ?? null);
           this.conditionalModifiers.set(response.character.conditionalModifiers ?? []);
           this.armorClass.set(response.character.armorClass ?? null);
           this.training.set(response.character.training ?? null);
@@ -834,6 +852,7 @@ export class PlayerPortal {
                 this.hitPointAdjustment.set(response.state.hitPoints.maximumAdjustment ?? 0);
     this.movement.set(response.character.movement ?? null);
                 this.activeEffects.set(response.activeEffects ?? []);
+                this.concentration.set(response.concentration ?? null);
                 this.conditionalModifiers.set(response.character.conditionalModifiers ?? []);
                 this.armorClass.set(response.character.armorClass ?? null);
                 this.training.set(response.character.training ?? null);
@@ -941,6 +960,7 @@ export class PlayerPortal {
       this.hitPointAdjustment.set(response.state.hitPoints.maximumAdjustment ?? 0);
     this.movement.set(response.character.movement ?? null);
       this.activeEffects.set(response.activeEffects ?? []);
+      this.concentration.set(response.concentration ?? null);
       this.conditionalModifiers.set(response.character.conditionalModifiers ?? []);
       this.armorClass.set(response.character.armorClass ?? null);
       this.training.set(response.character.training ?? null);

@@ -2,7 +2,7 @@ import { Component, input, inject } from '@angular/core';
 import { FormsModule, ControlContainer } from '@angular/forms';
 import type { FeatureDefinitionManager } from '../../feature-definition-manager';
 
-type EditorContext = Pick<FeatureDefinitionManager, 'abilityLabels' | 'addSpellGrant' | 'choiceAllowed' | 'configureCasting' | 'editSpellGrant' | 'editingGrantId' | 'enableSpellGrant' | 'freeCasting' | 'freeLevel' | 'freeMaximumType' | 'freeMinimumMaximum' | 'freeRecharge' | 'freeScalingAbility' | 'freeUses' | 'grantCastingAbility' | 'grantClassId' | 'grantClasses' | 'grantMode' | 'grantSchool' | 'grantSpellId' | 'grantSpellLevel' | 'grantSpells' | 'grantUnlockLevel' | 'progressionCasting' | 'progressionCost' | 'progressionCostMode' | 'progressionInputLabel' | 'progressionLevel' | 'progressionOverdraft' | 'readOnly' | 'removeSpellGrant' | 'selectedFeatureId' | 'spellGrantEditing' | 'spellGrantError' | 'spellGrantLoading' | 'spellGrants' | 'standardCasting' | 'startSpellGrant'>;
+type EditorContext = Pick<FeatureDefinitionManager, 'abilityLabels' | 'addSpellGrant' | 'choiceAllowed' | 'configureCasting' | 'editSpellGrant' | 'editingGrantId' | 'enableSpellGrant' | 'freeCasting' | 'freeLevel' | 'freeMaximumType' | 'freeMinimumMaximum' | 'freeRecharge' | 'freeScalingAbility' | 'freeUses' | 'grantCastingAbility' | 'grantClassId' | 'grantClasses' | 'grantMode' | 'grantExplicit' | 'grantAllowedSpellIds' | 'grantSchools' | 'isCantripGrant' | 'grantSpellId' | 'grantSpellLevel' | 'grantSpells' | 'grantUnlockLevel' | 'progressionCasting' | 'progressionCost' | 'progressionCostMode' | 'progressionInputLabel' | 'progressionLevel' | 'progressionOverdraft' | 'readOnly' | 'removeSpellGrant' | 'selectedFeatureId' | 'spellGrantEditing' | 'spellGrantError' | 'spellGrantLoading' | 'spellGrants' | 'standardCasting' | 'startSpellGrant'>;
 
 @Component({
   selector: 'app-feature-spells',
@@ -44,8 +44,18 @@ export class FeatureSpells {
   protected get grantClasses() { return this.editor().grantClasses; }
   protected get grantMode() { return this.editor().grantMode; }
   protected set grantMode(value: EditorContext['grantMode']) { this.editor().grantMode = value; }
-  protected get grantSchool() { return this.editor().grantSchool; }
-  protected set grantSchool(value: EditorContext['grantSchool']) { this.editor().grantSchool = value; }
+  protected get grantExplicit() { return this.editor().grantExplicit; }
+  protected set grantExplicit(value: boolean) { this.editor().grantExplicit = value; }
+  protected get grantAllowedSpellIds() { return this.editor().grantAllowedSpellIds; }
+  protected spellSearch = '';
+  protected get matchingSpells() { return this.grantSpells().filter(spell => spell.level === Number(this.grantSpellLevel) && spell.name.toLocaleLowerCase().includes(this.spellSearch.toLocaleLowerCase())); }
+  protected toggleAllowedSpell(id: number, checked: boolean): void {
+    this.editor().grantAllowedSpellIds = checked ? [...new Set([...this.grantAllowedSpellIds, id])] : this.grantAllowedSpellIds.filter(value => value !== id);
+  }
+  protected spellName(id: number): string { return this.grantSpells().find(spell => spell.id === id)?.name ?? `Sort #${id}`; }
+  protected get grantSchools() { return this.editor().grantSchools; }
+  protected get isCantripGrant() { return this.editor().isCantripGrant; }
+  protected set grantSchools(value: EditorContext['grantSchools']) { this.editor().grantSchools = value; }
   protected get grantSpellId() { return this.editor().grantSpellId; }
   protected set grantSpellId(value: EditorContext['grantSpellId']) { this.editor().grantSpellId = value; }
   protected get grantSpellLevel() { return this.editor().grantSpellLevel; }

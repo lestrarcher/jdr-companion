@@ -1,0 +1,8 @@
+:host { display: block; }
+section { display: flex; align-items: center; gap: .65rem; padding: .7rem; margin-bottom: .75rem; border: 1px solid var(--border-color, #665538); border-radius: .6rem; }
+div { flex: 1; min-width: 0; }
+h2 { font-size: .75rem; margin: 0 0 .2rem; opacity: .8; }
+strong { font-size: .9rem; overflow-wrap: anywhere; }
+i { color: var(--accent-color, #b99759); }
+button { font: inherit; font-size: .8rem; color: inherit; background: transparent; border: 1px solid currentColor; border-radius: .35rem; padding: .3rem .5rem; cursor: pointer; }
+button:disabled { opacity: .45; cursor: default; }

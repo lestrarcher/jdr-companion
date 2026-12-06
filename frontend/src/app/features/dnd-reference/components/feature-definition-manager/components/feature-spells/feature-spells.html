@@ -11,7 +11,7 @@
               <div class="feature-spell-grant-row__content">
                 <strong>{{ grant.mode === 'fixed' ? (grant.spellName || 'Sort #' + grant.spellId) : 'Sort au choix' }}</strong>
                 <span>Déblocage : niveau {{ grant.unlockLevel }}
-                  @if (grant.mode === 'choice') { · Sort de niveau {{ grant.spellLevel }} · {{ grant.className || 'Toutes les classes' }} · {{ grant.schools.length ? grant.schools.join(', ') : 'Toutes les écoles' }} }
+                  @if (grant.mode === 'choice') { · Sort de niveau {{ grant.spellLevel }} @if (grant.spellIds?.length) { · @for (id of grant.spellIds; track id) { {{ spellName(id) }}@if (!$last) { / } } } @else { · {{ grant.className || 'Toutes les classes' }} · {{ grant.schools.length ? grant.schools.join(', ') : 'Toutes les écoles' }} } }
                   @if (grant.castingAbility) { · {{ abilityLabels[grant.castingAbility] || grant.castingAbility }} }
                 </span>
               </div>
@@ -45,21 +45,42 @@
                   <label>Niveau du sort (0 = mineur)
                     <input type="number" name="grantSpellLevel" min="0" max="9" step="1" [(ngModel)]="grantSpellLevel" />
                   </label>
+                  <label>Mode de sélection
+                    <select name="grantExplicit" [(ngModel)]="grantExplicit">
+                      <option [ngValue]="false">Selon des critères</option>
+                      <option [ngValue]="true">Parmi des sorts précis</option>
+                    </select>
+                  </label>
+                  @if (grantExplicit) {
+                    <label>Rechercher un sort<input name="spellSearch" [(ngModel)]="spellSearch" placeholder="Nom du sort" /></label>
+                    @for (id of grantAllowedSpellIds; track id) {
+                      <div class="feature-spell-grant-row"><strong>{{ spellName(id) }}</strong><button type="button" class="grant-button" (click)="toggleAllowedSpell(id, false)">Retirer</button></div>
+                    }
+                    <label>Ajouter un sort
+                      <select #allowedSpell (change)="toggleAllowedSpell(+allowedSpell.value, true); allowedSpell.value = ''">
+                        <option value="">Sélectionner…</option>
+                        @for (spell of matchingSpells; track spell.id) {
+                          @if (!grantAllowedSpellIds.includes(spell.id)) { <option [value]="spell.id">{{ spell.name }}</option> }
+                        }
+                      </select>
+                    </label>
+                    <p>Un seul sort pourra être choisi parmi cette liste.</p>
+                  } @else {
                   <label>Liste de sorts (facultative)
                     <select name="grantClassId" [(ngModel)]="grantClassId">
                       <option [ngValue]="null">Toutes les classes</option>
                       @for (klass of grantClasses(); track klass.id) { <option [ngValue]="klass.id">{{ klass.name }}</option> }
                     </select>
                   </label>
-                  <label>École (facultative)
-                    <select name="grantSchool" [(ngModel)]="grantSchool">
-                      <option value="">Toutes les écoles</option>
+                  <label>Écoles (facultatives — aucune sélection = toutes)
+                    <select multiple name="grantSchools" [(ngModel)]="grantSchools" size="8">
                       <option value="abjuration">Abjuration</option><option value="conjuration">Invocation</option>
                       <option value="divination">Divination</option><option value="enchantment">Enchantement</option>
                       <option value="evocation">Évocation</option><option value="illusion">Illusion</option>
                       <option value="necromancy">Nécromancie</option><option value="transmutation">Transmutation</option>
                     </select>
                   </label>
+                }
                 }
                 <label>Caractéristique d'incantation
                   <select name="grantCastingAbility" [(ngModel)]="grantCastingAbility">
@@ -73,9 +94,12 @@
                 <label>Déblocage au niveau
                   <input type="number" name="grantUnlockLevel" min="1" max="20" step="1" [(ngModel)]="grantUnlockLevel" />
                 </label>
-                <label><input type="checkbox" name="configureCasting" [(ngModel)]="configureCasting" />Configurer les méthodes de lancement</label>
-                @if (configureCasting) {
-                  <label><input type="checkbox" name="freeCasting" [(ngModel)]="freeCasting" />Lancement sans emplacement</label>
+                @if (!isCantripGrant) {
+                  <label><input type="checkbox" name="configureCasting" [(ngModel)]="configureCasting" />Configurer les méthodes de lancement</label>
+                }
+                @if (isCantripGrant && !freeCasting && !progressionCasting) { <p>À volonté — aucune ressource consommée.</p> }
+                @if (configureCasting || isCantripGrant) {
+                  <label><input type="checkbox" name="freeCasting" [(ngModel)]="freeCasting" />Utilisations limitées sans emplacement</label>
                   @if (freeCasting) {
                     <label>Calcul des utilisations gratuites
                       <select name="freeMaximumType" [(ngModel)]="freeMaximumType">
@@ -97,7 +121,7 @@
                       <label>Minimum d’utilisations<input type="number" name="freeMinimumMaximum" min="0" max="1000" step="1" [(ngModel)]="freeMinimumMaximum" /></label>
                     }
                     <label>Récupération<select name="freeRecharge" [(ngModel)]="freeRecharge"><option value="long-rest">Repos long</option><option value="short-rest">Repos court ou long</option></select></label>
-                    <label>Niveau gratuit (vide : niveau de base du sort)<input type="number" name="freeLevel" min="0" max="9" step="1" [(ngModel)]="freeLevel" /></label>
+                    @if (!isCantripGrant) { <label>Niveau gratuit (vide : niveau de base du sort)<input type="number" name="freeLevel" min="0" max="9" step="1" [(ngModel)]="freeLevel" /></label> }
                   }
                   @if (!choiceAllowed() || progressionCasting) {
                     <label><input type="checkbox" name="progressionCasting" [(ngModel)]="progressionCasting" />Consommer les charges de la progression</label>
@@ -108,11 +132,11 @@
                       } @else {
                         <label>Libellé de saisie<input name="progressionInputLabel" maxlength="200" [(ngModel)]="progressionInputLabel" /></label>
                       }
-                      <label>Niveau de lancement (vide : niveau du sort)<input type="number" name="progressionLevel" min="0" max="9" step="1" [(ngModel)]="progressionLevel" /></label>
+                      @if (!isCantripGrant) { <label>Niveau de lancement (vide : niveau du sort)<input type="number" name="progressionLevel" min="0" max="9" step="1" [(ngModel)]="progressionLevel" /></label> }
                       <label><input type="checkbox" name="progressionOverdraft" [(ngModel)]="progressionOverdraft" />Autoriser un coût supérieur au solde (plafonné au minimum)</label>
                     }
                   }
-                  <label><input type="checkbox" name="standardCasting" [(ngModel)]="standardCasting" />Lancement avec emplacement classique</label>
+                  @if (!isCantripGrant) { <label><input type="checkbox" name="standardCasting" [(ngModel)]="standardCasting" />Lancement avec emplacement classique</label> }
                   <p>Chaque nouvel octroi dispose de son propre compteur. Désactiver puis réactiver conserve les utilisations restantes.</p>
                 }
                 <button type="button" class="grant-button grant-button--primary" [disabled]="spellGrantLoading()" (click)="addSpellGrant()">Enregistrer le sort</button>

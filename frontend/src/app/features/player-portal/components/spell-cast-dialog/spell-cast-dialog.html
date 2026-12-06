@@ -182,9 +182,10 @@
       </section>
     }
   }
-  @if (hitPointEffect() && !pending() && !success()) {
+  @if (hasTargets() && !pending() && !success()) {
     <app-spell-target-picker [accessToken]="accessToken()" [maximum]="maximumTargets()" [locked]="locked()"
       (changed)="updateTargets($event)" />
+    @if (targetIds().length > maximumTargets()) { <p role="alert">Sélectionnez au maximum {{ maximumTargets() }} bénéficiaires pour ce niveau de lancement.</p> }
     @if (hitPointEffect() === 'feast') {
       <label class="roll-input" for="spell-cast-hit-point-roll">Résultat des 2d10
         <input id="spell-cast-hit-point-roll" type="number" min="2" max="20" step="1" inputmode="numeric"

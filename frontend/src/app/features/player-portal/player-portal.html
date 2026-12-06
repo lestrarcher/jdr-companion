@@ -179,6 +179,7 @@
                     }
                   </div>
                   <div class="spell-resource-column">
+                    <app-character-concentration [concentration]="concentration()" [readonly]="!canEdit() || saveStatus() === 'saving' || saveStatus() === 'error' || !!pendingRestRequest() || preparationPending()" (ended)="endConcentration($event)" />
                     <app-character-active-effects [effects]="activeEffects()" [readonly]="!canEdit() || saveStatus() === 'saving' || saveStatus() === 'error' || !!pendingRestRequest() || preparationPending()" [error]="effectRemovalError()" (removed)="removeActiveEffect($event)" />
                     @if (hasMagic()) {
                     <section class="magic-section" aria-labelledby="magic-section-title">

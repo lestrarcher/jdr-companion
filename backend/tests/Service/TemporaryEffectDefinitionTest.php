@@ -29,6 +29,17 @@ final class TemporaryEffectDefinitionTest extends TestCase
         $catalogue->get('bladesong', 2);
     }
 
+    public function testInformationalEffectHasNoMechanicalContributions(): void
+    {
+        $catalogue = new TemporaryEffectCatalogue();
+        $definition = $catalogue->get('bless', 1);
+        self::assertSame([], $definition->modifiers);
+        self::assertNotEmpty($definition->informationalBenefits);
+        self::assertTrue($definition->concentration);
+        self::assertSame($definition, $catalogue->forSpell('aidedd-2014:benediction'));
+        self::assertSame(3, $definition->spellApplication['maximumTargets']);
+    }
+
     public function testExplicitModifiersStackAcrossPilotsButNotOccurrences(): void
     {
         $campaign = new Campaign((new User())->setEmail('effects@example.invalid'), 'effects', 'Effects');
@@ -104,6 +115,9 @@ final class TemporaryEffectDefinitionTest extends TestCase
     public static function invalidDefinitions(): iterable
     {
         yield [['version' => 0]];
+        yield [['informationalBenefits' => ['']]];
+        yield [['concentration' => 'true']];
+        yield [['spellApplication' => ['importKey'=>'test', 'baseLevel'=>1, 'maximumTargets'=>3, 'additionalTargetsPerLevel'=>2]]];
         yield [['endOnShortRest' => 'false']];
         yield [['manualRemoval' => false]];
         yield [['remainingMinutes' => 480]];

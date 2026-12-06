@@ -142,6 +142,34 @@ final class TemporaryEffectsTest extends TestCase
         self::assertSame(2, $uses()); self::assertCount(0, $this->rows());
     }
 
+    public function testRageEndsConcentrationAndRemoteEffectsOnlyAfterSuccessfulActivation(): void
+    {
+        $this->grantRage();
+        $remote = new CharacterSessionState($this->state->getGameSession(), $this->source, $this->state->getState());
+        $spell = (new \App\Entity\SpellDefinition('concentration-test', 'Concentration', 1, \App\Enum\SpellSchool::Enchantment, '1 action', '9 m', '1 minute', 'Fixture'))->setConcentration(true);
+        $this->em->persist($remote); $this->em->persist($spell);
+        $effect = $this->effects->apply($remote, $this->state->getCharacter(), $this->state->getGameSession(), 'bless', 1);
+        $independent = $this->effects->apply($remote, $this->source, $this->state->getGameSession(), 'mage-armor', 1);
+        $this->em->flush();
+        $concentration = $this->service(\App\Service\CharacterConcentration::class);
+        $concentration->start($this->state, $spell, '44444444-4444-4444-8444-444444444444', [$effect]); $this->em->flush();
+        $before = $this->state->getCharacter()->getConcentration();
+        $state = $this->state->getState(); $state['resources'][] = ['id'=>'rage', 'currentValue'=>0];
+        $this->state->setState($state); $this->em->flush();
+        $activation = $this->service(\App\Service\CharacterTemporaryEffectActivation::class);
+        try { $activation->activate($this->state, 'rage'); self::fail('Exhausted Rage accepted'); }
+        catch (\DomainException) {}
+        self::assertSame($before, $this->state->getCharacter()->getConcentration());
+        self::assertNotNull($this->em->find(CharacterActiveEffect::class, $effect->getId()));
+        $state['resources'][array_key_last($state['resources'])]['currentValue'] = 1;
+        $this->state->setState($state); $this->em->flush();
+        $effectId = $effect->getId();
+        $activation->activate($this->state, 'rage'); $this->em->flush();
+        self::assertNull($this->state->getCharacter()->getConcentration());
+        self::assertNull($this->em->find(CharacterActiveEffect::class, $effectId));
+        self::assertNotNull($this->em->find(CharacterActiveEffect::class, $independent->getId()));
+    }
+
     public function testRageActivationRollsBackCostAndEffectTogether(): void
     {
         $this->grantRage();

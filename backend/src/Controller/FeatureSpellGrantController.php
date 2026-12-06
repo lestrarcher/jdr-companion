@@ -39,7 +39,16 @@ final class FeatureSpellGrantController extends AbstractController
             return ['enabled'=>(bool)$r['enabled'], 'managedResourceId'=>$r['managed_resource_id'] === null ? null : (int)$r['managed_resource_id'],
                 'freeMaximumType'=>$resource ? $resource['maximum_type'] : 'fixed', 'freeScalingAbility'=>$resource ? $resource['scaling_ability'] : null, 'freeMinimumMaximum'=>$resource ? (int)$resource['minimum_maximum'] : 0,
                 'freeUses'=>$resource ? (int)$resource['base_maximum'] : 0, 'rechargeType'=>$resource ? $resource['recharge_type'] : 'long-rest',
-                'id'=>(int)$r['id'],'mode'=>$r['mode'],'spellId'=>$r['spell_id']===null?null:(int)$r['spell_id'],'spellName'=>$r['spell_name'],'spellLevel'=>$r['spell_level']===null?null:(int)$r['spell_level'],'classId'=>$r['class_id']===null?null:(int)$r['class_id'],'className'=>$r['class_name'],'schools'=>$r['schools']===null?[]:json_decode($r['schools'],true),'unlockLevel'=>(int)$r['unlock_level'],'castingAbility'=>$r['casting_ability'], 'castingRules'=>$r['casting_rules']===null?null:json_decode($r['casting_rules'],true,512,JSON_THROW_ON_ERROR), 'resourceDefinitionId'=>$r['resource_definition_id']===null?null:(int)$r['resource_definition_id']];},$rows);
+                'id'=>(int)$r['id'],'mode'=>$r['mode'],'spellId'=>$r['spell_id']===null?null:(int)$r['spell_id'],'spellName'=>$r['spell_name'],'spellLevel'=>$r['spell_level']===null?null:(int)$r['spell_level'],'classId'=>$r['class_id']===null?null:(int)$r['class_id'],'className'=>$r['class_name'],'spellIds'=>$r['allowed_spell_ids']===null?[]:json_decode($r['allowed_spell_ids'],true,512,JSON_THROW_ON_ERROR),'schools'=>$r['schools']===null?[]:json_decode($r['schools'],true),'unlockLevel'=>(int)$r['unlock_level'],'castingAbility'=>$r['casting_ability'], 'castingRules'=>$r['casting_rules']===null?null:json_decode($r['casting_rules'],true,512,JSON_THROW_ON_ERROR), 'resourceDefinitionId'=>$r['resource_definition_id']===null?null:(int)$r['resource_definition_id']];},$rows);
+    }
+    private function allowedSpells(array $feature, mixed $ids, int $level): ?string
+    {
+        if (!is_array($ids) || !array_is_list($ids)) throw new BadRequestHttpException('Liste de sorts invalide.');
+        if ($ids === []) return null;
+        foreach ($ids as $id) {
+            if (!is_int($id) || $id < 1 || !$this->db->fetchOne("SELECT 1 FROM spell_definition WHERE id=? AND level=? AND (origin='OFFICIAL' OR (origin='CUSTOM' AND owner_id=?))", [$id,$level,$feature['owner_id']])) throw new BadRequestHttpException('Sort inaccessible ou de niveau incompatible.');
+        }
+        return json_encode(array_values(array_unique($ids)), JSON_THROW_ON_ERROR);
     }
     private function allowsChoice(int $featureId): bool
     {
@@ -88,7 +97,7 @@ final class FeatureSpellGrantController extends AbstractController
         if (!in_array($mode,['fixed','choice'],true) || !is_int($level) || $level<1 || $level>20) throw new BadRequestHttpException('Mode ou niveau invalide.');
         $ability=$v['castingAbility']??null;
         if ($ability!==null && !in_array($ability,['INT','WIS','CHA','STR','DEX','CON','CHOICE'],true)) throw new BadRequestHttpException('Caractéristique d’incantation invalide.');
-        $spellId=null; $spellLevel=null; $classId=null; $schools=null;
+        $spellId=null; $spellLevel=null; $classId=null; $schools=null; $allowedSpells=null;
         if ($mode==='fixed') {
             $spellId=$v['spellId']??null;
             if (!is_int($spellId) || !$this->db->fetchOne("SELECT 1 FROM spell_definition WHERE id=? AND (origin='OFFICIAL' OR owner_id=?)",[$spellId,$this->getUser()->getId()])) throw new BadRequestHttpException('Sort inaccessible.');
@@ -98,12 +107,14 @@ final class FeatureSpellGrantController extends AbstractController
             foreach ($schools as $school) if (!is_string($school) || !in_array($school,array_column(\App\Enum\SpellSchool::cases(),'value'),true)) throw new BadRequestHttpException('École invalide.');
             $schools=$schools===[]?null:json_encode(array_values(array_unique($schools)),JSON_THROW_ON_ERROR);
         }
+        if ($mode==='fixed' && array_key_exists('spellIds',$v)) throw new BadRequestHttpException('Liste réservée aux choix.');
+        if ($mode==='choice') $allowedSpells=$this->allowedSpells($feature,$v['spellIds']??[],$spellLevel);
         $baseLevel = $mode === 'fixed' ? (int)$this->db->fetchOne('SELECT level FROM spell_definition WHERE id=?', [$spellId]) : $spellLevel;
         $configuration = $this->castingConfiguration($feature, $v['castingRules'] ?? null, $v['resourceDefinitionId'] ?? null, $baseLevel);
         if (isset($v['casting']) && (array_key_exists('castingRules',$v) || array_key_exists('resourceDefinitionId',$v))) throw new BadRequestHttpException('Configurations incompatibles.');
-        $this->db->transactional(function () use ($featureId, $mode, $spellId, $spellLevel, $classId, $schools, $level, $ability, $featureSpells, $characters, $configuration, $v, $feature, $baseLevel): void {
+        $this->db->transactional(function () use ($featureId, $mode, $spellId, $spellLevel, $classId, $schools, $allowedSpells, $level, $ability, $featureSpells, $characters, $configuration, $v, $feature, $baseLevel): void {
             $this->validateChoiceSource($featureId, $mode);
-            $this->db->insert('feature_spell_grant',['feature_id'=>$featureId,'mode'=>$mode,'spell_id'=>$spellId,'spell_level'=>$spellLevel,'class_id'=>$classId,'schools'=>$schools,'unlock_level'=>$level,'casting_ability'=>$ability,...$configuration]);
+            $this->db->insert('feature_spell_grant',['feature_id'=>$featureId,'mode'=>$mode,'spell_id'=>$spellId,'spell_level'=>$spellLevel,'class_id'=>$classId,'schools'=>$schools,'allowed_spell_ids'=>$allowedSpells,'unlock_level'=>$level,'casting_ability'=>$ability,...$configuration]);
             $grantId = (int)$this->db->lastInsertId();
             if (array_key_exists('casting', $v)) {
                 $grant = $this->db->fetchAssociative('SELECT * FROM feature_spell_grant WHERE id=?', [$grantId]);
@@ -120,7 +131,7 @@ final class FeatureSpellGrantController extends AbstractController
     {
         $feature=$this->feature($featureId,$scope); $this->editable($feature,$scope);
         $payload=$request->toArray();
-        if ($payload === [] || array_is_list($payload) || array_diff(array_keys($payload), ['castingRules','resourceDefinitionId','casting','castingAbility','enabled','spellId','spellLevel','classId','schools','unlockLevel'])) throw new BadRequestHttpException('Champs de configuration invalides.');
+        if ($payload === [] || array_is_list($payload) || array_diff(array_keys($payload), ['castingRules','resourceDefinitionId','casting','castingAbility','enabled','spellId','spellLevel','classId','schools','spellIds','unlockLevel'])) throw new BadRequestHttpException('Champs de configuration invalides.');
         if (array_key_exists('casting',$payload) && (array_key_exists('castingRules',$payload) || array_key_exists('resourceDefinitionId',$payload))) throw new BadRequestHttpException('Configurations incompatibles.');
         $this->db->transactional(function () use ($feature,$featureId,$id,$payload,$featureSpells,$characters): void {
             $candidates = $this->reconciler?->prepare([$featureId]);
@@ -152,6 +163,11 @@ final class FeatureSpellGrantController extends AbstractController
                     foreach ($value as $school) if (!in_array($school,array_column(\App\Enum\SpellSchool::cases(),'value'),true)) throw new BadRequestHttpException('École invalide.');
                     $structural['schools'] = $value === [] ? null : json_encode(array_values(array_unique($value)),JSON_THROW_ON_ERROR);
                 }
+            }
+            if (array_key_exists('spellIds',$payload) && $grant['mode'] !== 'choice') throw new BadRequestHttpException('Liste réservée aux choix.');
+            if ($grant['mode']==='choice' && (array_key_exists('spellIds',$payload) || array_key_exists('spellLevel',$payload))) {
+                $ids = array_key_exists('spellIds',$payload) ? $payload['spellIds'] : json_decode($grant['allowed_spell_ids'] ?? '[]',true,512,JSON_THROW_ON_ERROR);
+                $structural['allowed_spell_ids']=$this->allowedSpells($feature,$ids,(int)($structural['spell_level']??$grant['spell_level']));
             }
             $grant = array_replace($grant, $structural);
             $rules=array_key_exists('castingRules',$payload) ? $payload['castingRules'] : ($grant['casting_rules']===null ? null : json_decode($grant['casting_rules'],true,512,JSON_THROW_ON_ERROR));

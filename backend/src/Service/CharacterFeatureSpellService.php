@@ -157,7 +157,7 @@ final readonly class CharacterFeatureSpellService
         $byGrant = array_column($rows,null,'grant_id');
         $pending=[];
         foreach ($grants as $g) if ($g['mode']==='choice' && !isset($byGrant[$g['id']])) {
-            $pending[]=['grantId'=>(int)$g['id'],'featureName'=>$g['feature_name'],'spellLevel'=>(int)$g['spell_level'],'classId'=>$g['class_id']===null?null:(int)$g['class_id'],'schools'=>$g['schools']===null?[]:json_decode($g['schools'],true),'castingAbility'=>$g['casting_ability']];
+            $pending[]=['grantId'=>(int)$g['id'],'featureName'=>$g['feature_name'],'spellLevel'=>(int)$g['spell_level'],'classId'=>$g['class_id']===null?null:(int)$g['class_id'],'spellIds'=>json_decode($g['allowed_spell_ids']??'[]',true,512,JSON_THROW_ON_ERROR),'schools'=>$g['schools']===null?[]:json_decode($g['schools'],true),'castingAbility'=>$g['casting_ability']];
         }
         $castingResolver = new CharacterFeatureSpellCastingResolver($this->db, $this->features);
         return ['known'=>array_map(function ($r) use ($character, $progressionValues, $castingResolver) {
@@ -183,6 +183,8 @@ final readonly class CharacterFeatureSpellService
         if ($grant['class_id']!==null) { $sql.=' AND EXISTS (SELECT 1 FROM spell_class_list_entry e WHERE e.spell_id=s.id AND e.character_class_id=?)'; $params[]=$grant['class_id']; }
         $schools=$grant['schools']===null?[]:json_decode($grant['schools'],true);
         if ($schools!==[]) { $sql.=' AND s.school IN ('.implode(',',array_fill(0,count($schools),'?')).')'; $params=[...$params,...$schools]; }
+        $ids=json_decode($grant['allowed_spell_ids'] ?? '[]',true,512,JSON_THROW_ON_ERROR);
+        if ($ids!==[]) { $sql.=' AND s.id IN ('.implode(',',array_fill(0,count($ids),'?')).')'; $params=[...$params,...$ids]; }
         // A spell may be granted by several different features, but one feature
         // should not offer the same spell twice through separate choice slots.
         if ($excludeDuplicates) {

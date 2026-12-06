@@ -338,7 +338,12 @@ export class FeatureDefinitionManager {
   public grantSpellId: number | null = null;
   public grantSpellLevel = 0;
   public grantClassId: number | null = null;
-  public grantSchool = '';
+  public grantSchools: string[] = [];
+  public grantExplicit = false;
+  public grantAllowedSpellIds: number[] = [];
+  public get isCantripGrant(): boolean {
+    return (this.grantMode === 'fixed' ? this.grantSpells().find(spell => spell.id === Number(this.grantSpellId))?.level : Number(this.grantSpellLevel)) === 0;
+  }
   public grantUnlockLevel = 1;
   public editingGrantId: number | null = null;
   private editedGrant: FeatureSpellGrant | null = null;
@@ -361,7 +366,7 @@ export class FeatureDefinitionManager {
   public startSpellGrant(): void {
     this.editedGrant = null;
     this.grantMode = 'fixed'; this.grantSpellId = null; this.grantUnlockLevel = 1;
-    this.grantSpellLevel = 0; this.grantClassId = null; this.grantSchool = '';
+    this.grantSpellLevel = 0; this.grantClassId = null; this.grantSchools = []; this.grantExplicit = false; this.grantAllowedSpellIds = [];
     this.editingGrantId = null; this.configureCasting = true;
     this.freeCasting = false; this.freeUses = 1; this.freeMaximumType = 'fixed'; this.freeScalingAbility = 'wisdom'; this.freeMinimumMaximum = 0; this.freeRecharge = 'long-rest';
     this.progressionCasting = false; this.progressionCostMode = 'variable'; this.progressionCost = 1;
@@ -374,7 +379,8 @@ export class FeatureDefinitionManager {
     this.editedGrant = grant;
     this.editingGrantId = grant.id; this.grantMode = grant.mode;
     this.grantSpellId = grant.spellId; this.grantSpellLevel = grant.spellLevel ?? 0;
-    this.grantClassId = grant.classId; this.grantSchool = grant.schools?.[0] ?? '';
+    this.grantClassId = grant.classId; this.grantSchools = [...(grant.schools ?? [])];
+    this.grantAllowedSpellIds = [...(grant.spellIds ?? [])]; this.grantExplicit = this.grantAllowedSpellIds.length > 0;
     this.grantUnlockLevel = grant.unlockLevel; this.grantCastingAbility = grant.castingAbility ?? '';
     const free = grant.castingRules?.methods.find(method => method.kind === 'resource');
     const progression = grant.castingRules?.methods.find(method => method.kind === 'progression');
@@ -425,31 +431,31 @@ export class FeatureDefinitionManager {
     if (this.grantMode === 'choice' && !this.choiceAllowed()) {
       this.spellGrantError.set('Une progression ne peut accorder que des sorts fixes.'); return;
     }
+    if (this.grantMode === 'choice' && this.grantExplicit && (!this.grantAllowedSpellIds.length || this.grantAllowedSpellIds.some(id => !this.grantSpells().some(spell => spell.id === id && spell.level === Number(this.grantSpellLevel))))) {
+      this.spellGrantError.set('Sélectionne au moins un sort du niveau indiqué.'); return;
+    }
     const payload: FeatureSpellGrantPayload = this.grantMode === 'fixed'
       ? { mode: 'fixed', spellId: Number(this.grantSpellId), unlockLevel: Number(this.grantUnlockLevel), castingAbility: this.grantCastingAbility || null }
-      : { mode: 'choice', spellLevel: Number(this.grantSpellLevel), classId: this.grantClassId ? Number(this.grantClassId) : null, schools: this.grantSchool ? [this.grantSchool] : [], unlockLevel: Number(this.grantUnlockLevel), castingAbility: this.grantCastingAbility || null };
+      : { mode: 'choice', spellLevel: Number(this.grantSpellLevel), classId: !this.grantExplicit && this.grantClassId ? Number(this.grantClassId) : null, schools: this.grantExplicit ? [] : [...this.grantSchools], spellIds: this.grantExplicit ? [...this.grantAllowedSpellIds] : [], unlockLevel: Number(this.grantUnlockLevel), castingAbility: this.grantCastingAbility || null };
     if (!Number.isInteger(payload.unlockLevel) || payload.unlockLevel < 1 || payload.unlockLevel > 20 || (payload.mode === 'fixed' && (!payload.spellId || payload.spellId < 1))) {
       this.spellGrantError.set('Vérifie le sort et le niveau de déblocage.'); return;
     }
-    if (payload.mode === 'choice' && this.editedGrant && this.grantSchool === (this.editedGrant.schools?.[0] ?? '')) {
-      payload.schools = this.editedGrant.schools;
-    }
     this.spellGrantLoading.set(true); this.spellGrantError.set(null);
-    const casting = this.configureCasting ? {
+    const casting = this.isCantripGrant && !this.freeCasting && !this.progressionCasting ? {
+      atWill: true, freeUses: 0, rechargeType: this.freeRecharge, castingLevel: 0, standardSlot: false,
+    } : (this.configureCasting || this.isCantripGrant) ? {
       freeUses: this.freeCasting && this.freeMaximumType === 'fixed' ? Number(this.freeUses) : 0, rechargeType: this.freeRecharge,
       ...(this.freeCasting && this.freeMaximumType !== 'fixed' ? { freeMaximumType: this.freeMaximumType,
         ...(this.freeMaximumType === 'ability-modifier' ? { freeScalingAbility: this.freeScalingAbility, freeMinimumMaximum: Number(this.freeMinimumMaximum) } : {}) } : {}),
-      castingLevel: this.freeLevel === null ? (this.grantMode === 'fixed' ? this.grantSpells().find(spell => spell.id === this.grantSpellId)?.level ?? 0 : this.grantSpellLevel) : Number(this.freeLevel),
-      standardSlot: this.standardCasting,
+      castingLevel: this.isCantripGrant ? 0 : this.freeLevel === null ? (this.grantMode === 'fixed' ? this.grantSpells().find(spell => spell.id === this.grantSpellId)?.level ?? 0 : this.grantSpellLevel) : Number(this.freeLevel),
+      standardSlot: !this.isCantripGrant && this.standardCasting,
       ...(this.progressionCasting ? { progression: {
         kind: 'progression' as const, costMode: this.progressionCostMode,
         ...(this.progressionCostMode === 'fixed' ? { cost: Number(this.progressionCost) } : {}),
-        castingLevel: this.progressionLevel ?? (this.grantSpells().find(spell => spell.id === Number(this.grantSpellId))?.level ?? this.grantSpellLevel),
+        castingLevel: this.isCantripGrant ? 0 : this.progressionLevel ?? (this.grantSpells().find(spell => spell.id === Number(this.grantSpellId))?.level ?? this.grantSpellLevel),
         allowOverdraft: this.progressionOverdraft, inputLabel: this.progressionInputLabel.trim() || 'Coût',
       } } : this.editedGrant?.castingRules?.methods.some(method => method.kind === 'progression') ? { progression: null } : {}),
     } : undefined;
-    console.log('Progression casting:', this.progressionCasting);
-console.log('Casting payload:', casting);
     const request = this.editingGrantId === null
       ? this.api.addFeatureSpellGrant(featureId, { ...payload, ...(casting ? { casting } : {}) })
       : this.api.configureFeatureSpellGrant(featureId, this.editingGrantId, { ...Object.fromEntries(Object.entries(payload).filter(([key]) => key !== 'mode')), ...(casting ? { casting } : {}) });

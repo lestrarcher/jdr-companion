@@ -36,6 +36,8 @@ final readonly class CharacterActiveEffectSerializer
                 'sourceType' => $definition?->sourceType,
                 'sourceKey' => $definition?->sourceKey,
                 'benefits' => array_map($this->describe(...), $contributions),
+                'informationalBenefits' => $definition?->informationalBenefits ?? [],
+                'concentration' => $definition?->concentration ?? false,
                 'contributions' => array_map(fn ($modifier) => $modifier + ['label' => $this->describe($modifier)], $contributions),
                 'exclusionReason' => $this->exclusionReason($effect->getId(), $projection['excluded']),
                 'manualRemoval' => true,

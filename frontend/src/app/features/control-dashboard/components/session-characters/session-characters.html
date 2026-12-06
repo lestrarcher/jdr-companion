@@ -141,6 +141,8 @@
             (removalRequested)="removeFromSession($event)"
             (maximumHitPointsRequested)="adjustMaximumHitPoints($event)"
             [endingActiveEffectId]="endingActiveEffectId()"
+            [endingConcentration]="endingConcentration()"
+            (concentrationTerminationRequested)="terminateConcentration($event)"
             (activeEffectTerminationRequested)="terminateActiveEffect($event)"
           />
         } @empty {

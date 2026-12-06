@@ -1,6 +1,7 @@
 [
   {
     "key": "mage-armor",
+    "spellApplication": {"importKey": "aidedd-2014:armure-de-mage", "baseLevel": 1, "maximumTargets": 1, "additionalTargetsPerLevel": 0},
     "version": 1,
     "name": "Armure de mage",
     "sourceType": "spell",
@@ -244,5 +245,33 @@
         ]
       }
     ]
+  },
+  {
+    "key": "bless",
+    "version": 1,
+    "name": "Bénédiction",
+    "sourceType": "spell",
+    "sourceKey": "bless",
+    "target": "character",
+    "durationLabel": "Jusqu’à 1 minute",
+    "stackingGroup": "bless",
+    "manualRemoval": true,
+    "endOnShortRest": true,
+    "endOnLongRest": true,
+    "equipmentConditions": [],
+    "modifiers": [],
+    "informationalBenefits": [
+      "Ajoutez 1d4 aux jets d’attaque et aux jets de sauvegarde pendant l’effet. Plusieurs Bénédictions ne cumulent pas leurs bonus."
+    ],
+    "concentration": true,
+    "manualEndConditions": [
+      "L’effet prend fin lorsque la concentration du lanceur se termine."
+    ],
+    "spellApplication": {
+      "importKey": "aidedd-2014:benediction",
+      "baseLevel": 1,
+      "maximumTargets": 3,
+      "additionalTargetsPerLevel": 1
+    }
   }
 ]

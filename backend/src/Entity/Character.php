@@ -33,6 +33,13 @@ class Character
     #[ORM\Column(options: ['default' => false])]
     private bool $inspiration = false;
 
+    /** Server-owned, character-wide concentration; independent of any session payload. */
+    #[ORM\Column(type: 'json', nullable: true)]
+    private ?array $concentration = null;
+
+    public function getConcentration(): ?array { return $this->concentration; }
+    public function setConcentration(?array $concentration): void { $this->concentration = $concentration; }
+
     public function hasInspiration(): bool
     {
         return $this->inspiration;

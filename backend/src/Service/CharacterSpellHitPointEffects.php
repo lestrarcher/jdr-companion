@@ -16,6 +16,7 @@ final readonly class CharacterSpellHitPointEffects
         private EntityManagerInterface $em,
         private CharacterHitPointBoostService $boost,
         private CharacterActiveEffectService $temporaryEffects,
+        private TemporaryEffectCatalogue $catalogue,
     ) {}
 
     /** Before locking the caster: overlapping/crossed casts share one character lock order.
@@ -37,10 +38,10 @@ final readonly class CharacterSpellHitPointEffects
     public function prepare(CharacterSessionState $caster, array $command, array $validation): ?array
     {
         $spell = $this->em->find(SpellDefinition::class, $validation['source']['spellId']);
-        $type = match ($spell?->getImportKey()) {
+        $definition = $this->catalogue->forSpell($spell?->getImportKey());
+        $type = $definition?->key ?? match ($spell?->getImportKey()) {
             'aidedd-2014:aide' => CharacterActiveEffect::TYPE_AID,
             'aidedd-2014:festin-des-heros' => CharacterActiveEffect::TYPE_HEROES_FEAST,
-            'aidedd-2014:armure-de-mage' => 'mage-armor',
             default => null,
         };
         if ($type === null) {
@@ -50,18 +51,21 @@ final readonly class CharacterSpellHitPointEffects
             return null;
         }
         $aid = $type === CharacterActiveEffect::TYPE_AID;
-        $mageArmor = $type === 'mage-armor';
+        $policy = $definition?->spellApplication;
+        $baseLevel = $policy['baseLevel'] ?? ($aid ? 2 : 6);
+        $maximum = $policy === null ? ($aid ? 3 : 12)
+            : $policy['maximumTargets'] + ($validation['castingLevel'] - $baseLevel) * $policy['additionalTargetsPerLevel'];
         $ids = $command['targetCharacterIds'] ?? [];
-        if ($ids === [] || count($ids) > ($mageArmor ? 1 : ($aid ? 3 : 12))) {
+        if ($ids === [] || count($ids) > $maximum || count(array_unique($ids)) !== count($ids)) {
             throw new UnprocessableEntityHttpException('invalid_spell_targets');
         }
-        if ($validation['castingLevel'] < ($mageArmor ? 1 : ($aid ? 2 : 6))) {
+        if ($validation['castingLevel'] < $baseLevel) {
             throw new UnprocessableEntityHttpException('invalid_effect_casting_level');
         }
-        if (($aid || $mageArmor) ? isset($command['hitPointRoll']) : !isset($command['hitPointRoll'])) {
+        if (($aid || $definition !== null) ? isset($command['hitPointRoll']) : !isset($command['hitPointRoll'])) {
             throw new UnprocessableEntityHttpException('invalid_spell_hit_point_roll');
         }
-        $amount = $mageArmor ? 0 : ($aid ? 5 * ($validation['castingLevel'] - 1) : $command['hitPointRoll']);
+        $amount = $definition !== null ? 0 : ($aid ? 5 * ($validation['castingLevel'] - 1) : $command['hitPointRoll']);
         $targets = [];
         foreach ($ids as $id) {
             $target = $this->em->getRepository(CharacterSessionState::class)->findOneBy([
@@ -73,9 +77,9 @@ final readonly class CharacterSpellHitPointEffects
             if (!$target->isParticipating()) throw new UnprocessableEntityHttpException('invalid_spell_target');
             $this->em->refresh($target->getCharacter());
             try {
-                if ($mageArmor) {
+                if ($definition !== null) {
                     foreach ($target->getCharacter()->getMagicItems() as $owned) $this->em->refresh($owned);
-                    $this->temporaryEffects->validate($target, $caster->getCharacter(), $caster->getGameSession(), 'mage-armor', 1);
+                    $this->temporaryEffects->validate($target, $caster->getCharacter(), $caster->getGameSession(), $type, $definition->version);
                 } else {
                     $this->boost->validate($target, $type, $amount);
                 }
@@ -84,18 +88,21 @@ final readonly class CharacterSpellHitPointEffects
             }
             $targets[] = $target;
         }
-        return ['type'=>$type, 'amount'=>$amount, 'targets'=>$targets];
+        return ['type'=>$type, 'version'=>$definition?->version, 'amount'=>$amount, 'targets'=>$targets];
     }
 
-    public function apply(CharacterSessionState $caster, ?array $effect): void
+    /** @return list<CharacterActiveEffect> Newly applied versioned occurrences. */
+    public function apply(CharacterSessionState $caster, ?array $effect): array
     {
-        if ($effect === null) return;
+        if ($effect === null) return [];
+        $applied = [];
         foreach ($effect['targets'] as $target) {
-            if ($effect['type'] === 'mage-armor') {
-                $this->temporaryEffects->apply($target, $caster->getCharacter(), $caster->getGameSession(), 'mage-armor', 1);
+            if (($effect['version'] ?? null) !== null) {
+                $applied[] = $this->temporaryEffects->apply($target, $caster->getCharacter(), $caster->getGameSession(), $effect['type'], $effect['version']);
             } else {
                 $this->boost->applyHitPointBoost($caster->getCharacter(), $target, $effect['type'], $effect['amount']);
             }
         }
+        return $applied;
     }
 }

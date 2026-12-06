@@ -47,7 +47,13 @@ export class SpellCastDialog implements AfterViewInit, OnDestroy {
   private readonly choice = signal<string | null>(null);
   private readonly sourceChoice = signal<string | null>(null);
   readonly hitPointEffect = computed(() => spellHitPointEffect(this.spell()));
-  readonly maximumTargets = computed(() => this.hitPointEffect() === 'mage-armor' ? 1 : this.hitPointEffect() === 'aid' ? 3 : 12);
+  readonly targetPolicy = computed(() => this.spell().temporaryEffect?.targeting);
+  readonly hasTargets = computed(() => !!this.targetPolicy() || !!this.hitPointEffect());
+  readonly maximumTargets = computed(() => {
+    const policy = this.targetPolicy();
+    return policy ? policy.maximumTargets + ((this.selected()?.method.castingLevel ?? policy.baseLevel) - policy.baseLevel) * policy.additionalTargetsPerLevel
+      : this.hitPointEffect() === 'mage-armor' ? 1 : this.hitPointEffect() === 'aid' ? 3 : 12;
+  });
   readonly targetIds = signal<number[]>([]);
   readonly hitPointRoll = signal<number | null>(null);
   readonly hitPointBonus = computed(() => {
@@ -85,7 +91,7 @@ export class SpellCastDialog implements AfterViewInit, OnDestroy {
   readonly canConfirm = computed(() => !this.locked() && !!this.selected()
     && this.selectedMetamagics().every(selected => this.metamagics().some(option => option.key === selected.key && option.status === 'available'))
     && this.combinedAffordable() && this.validProgression()
-    && (!this.hitPointEffect() || this.targetIds().length >= 1 && this.targetIds().length <= this.maximumTargets()
+    && (!this.hasTargets() || this.targetIds().length >= 1 && this.targetIds().length <= this.maximumTargets()
       && (this.hitPointEffect() !== 'feast' || this.validRoll())));
   updateTargets(ids: number[]): void { if (!this.locked()) this.targetIds.set([...ids]); }
   updateRoll(value: string): void {
@@ -97,7 +103,7 @@ export class SpellCastDialog implements AfterViewInit, OnDestroy {
       .map((method, index) => ({ source, method,
         key: JSON.stringify([source.key, source.policyId, method.kind, method.castingLevel, method.poolSlug, method.cost, index]) }))
       .filter(({ method }) => method.kind !== 'normal' && method.castingLevel !== null
-        && (!this.hitPointEffect() || method.castingLevel >= (this.hitPointEffect() === 'mage-armor' ? 1 : this.hitPointEffect() === 'aid' ? 2 : 6))
+        && (!this.hasTargets() || method.castingLevel >= (this.targetPolicy()?.baseLevel ?? (this.hitPointEffect() === 'mage-armor' ? 1 : this.hitPointEffect() === 'aid' ? 2 : 6)))
         // Only explicit server reasons establish structural inapplicability.
         // Missing/invalid counters (unknown) must remain visible and disabled.
         && !(method.status === 'unavailable' && [
@@ -194,7 +200,7 @@ export class SpellCastDialog implements AfterViewInit, OnDestroy {
     if (this.canConfirm() && option && option.method.kind !== 'normal' && option.method.castingLevel !== null) this.confirmed.emit({ sourceKey: option.source.key!,
       method: option.method.kind, castingLevel: option.method.castingLevel,
       ...(this.progressionMethod()?.costMode === 'variable' ? { progressionCost: this.progressionCost()! } : {}),
-      ...(this.hitPointEffect() ? { targetCharacterIds: [...this.targetIds()] } : {}),
+      ...(this.hasTargets() ? { targetCharacterIds: [...this.targetIds()] } : {}),
       ...(this.hitPointEffect() === 'feast' ? { hitPointRoll: this.hitPointRoll()! } : {}),
       ...(this.selectedMetamagics().length === 2 ? { metamagics: this.selectedMetamagics().map(option => option.key) }
         : this.selectedMetamagic() ? { metamagic: this.selectedMetamagic()!.key } : {}),

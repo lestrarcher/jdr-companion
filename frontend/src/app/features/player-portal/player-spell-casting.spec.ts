@@ -60,6 +60,22 @@ async function setup(spells:PlayerSpell[]) {
 afterEach(()=>{ TestBed.inject(HttpTestingController).verify({ignoreCancelled:true}); TestBed.resetTestingModule(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe('Spell casting controls',()=>{
+  it.each([1, 2, 3])('sends informational effect beneficiaries at casting level %s', async level => {
+    const entry: PlayerSpell = { ...spell('acquisition:1', [method('standard-slot', level)]),
+      temporaryEffect: { key: 'bless', targeting: { baseLevel: 1, maximumTargets: 3, additionalTargetsPerLevel: 1 } } };
+    const {fixture, http, c} = await setup([entry]);
+    c.openCastDialog(entry); fixture.detectChanges();
+    http.expectOne('/api/public/characters/test/action-targets').flush({targets: [1,2,3,4,5].map(id => ({id, name: `Cible ${id}`}))});
+    await fixture.whenStable();
+    const boxes = fixture.nativeElement.querySelectorAll('app-spell-target-picker input') as NodeListOf<HTMLInputElement>;
+    for (let i = 0; i < level + 2; i++) boxes[i].click();
+    fixture.detectChanges();
+    fixture.nativeElement.querySelector('.cast-confirm').click();
+    const request = http.expectOne(base + '/cast');
+    expect(request.request.body).toEqual({revision:42, requestId:expect.any(String), sourceKey:entry.key,
+      method:'standard-slot', castingLevel:level, targetCharacterIds:Array.from({length:level + 2}, (_, i) => i + 1)});
+    request.flush(castResponse([entry], 'standard-slot', level));
+  });
   it.each([0,3])('keeps the existing cast command for filtered level %s',async level=>{
     const entry={...spell('acquisition:1',[method(level===0?'cantrip':'standard-slot',level)]),level:level===0?0:1};
     const {fixture,http}=await setup([entry]);
@@ -267,6 +283,13 @@ describe('Spell casting controls',()=>{
     c.retryCast(); c.confirmCast(); http.expectNone(base+'/cast');
     expect(c.pendingCast()?.command).toEqual(original); expect(c.castError()).not.toBe('');
     c.dismissCastRefusal(); expect(c.pendingCast()).toBeNull(); expect(c.castChoice()).toBe('');
+  });
+  it.each([
+    ['duplicate_targets', 'plusieurs fois'], ['invalid_spell_target', 'cette session'], ['invalid_spell_targets', 'nombre de bénéficiaires'],
+  ])('preserves explicit target refusal %s', async (reason, message) => {
+    const {c,http}=await setup([spell()]); c.castChoice.set('standard-slot:1'); c.confirmCast();
+    http.expectOne(base+'/cast').flush({message:reason},{status:422,statusText:'Refused'});
+    expect(c.castError()).toContain(message); expect(c.castUncertain()).toBe(false);
   });
   it('warns before losing an uncertain command',async()=>{
     const {c,http}=await setup([spell()]); c.castChoice.set('standard-slot:1'); c.confirmCast();
