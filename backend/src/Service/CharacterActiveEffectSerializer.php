@@ -71,7 +71,11 @@ final readonly class CharacterActiveEffectSerializer
             'armor-class-bonus' => 'CA : +'.$modifier['value'],
             'walking-speed-bonus' => 'Marche : +'.$modifier['value'].' m',
             'weapon-damage-bonus' => 'Dégâts : +'.$modifier['value'].' aux attaques d’arme de corps à corps utilisant la Force (y compris naturelles et à mains nues). Aucun bonus à distance.',
-            'damage-resistance' => 'Résistance : '.match ($modifier['scope']) {
+            'damage-resistance', 'damage-vulnerability', 'damage-immunity' => match ($modifier['type']) {
+                'damage-resistance' => 'Résistance : ',
+                'damage-vulnerability' => 'Vulnérabilité : ',
+                'damage-immunity' => 'Immunité : ',
+            }.match ($modifier['scope']) {
                 'acid'=>'acide', 'bludgeoning'=>'contondant', 'cold'=>'froid', 'fire'=>'feu', 'force'=>'force', 'lightning'=>'foudre', 'necrotic'=>'nécrotique', 'piercing'=>'perforant', 'poison'=>'poison', 'psychic'=>'psychique', 'radiant'=>'radiant', 'slashing'=>'tranchant', 'thunder'=>'tonnerre',
             },
             'restriction' => $modifier['scope'] === 'spellcasting' ? 'Impossible de lancer des sorts.' : 'Impossible de maintenir une concentration sur un sort : abandonner toute concentration dès l’activation.',

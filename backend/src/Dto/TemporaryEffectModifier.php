@@ -40,12 +40,12 @@ final readonly class TemporaryEffectModifier
                 isset($data['ability']) ? Ability::from($data['ability']) : null,
                 $data['minimum'] ?? null, $data['scope']);
         }
-        if (in_array($type, [TemporaryEffectModifierType::WeaponDamageBonus, TemporaryEffectModifierType::DamageResistance, TemporaryEffectModifierType::Restriction], true)) {
+        if (in_array($type, [TemporaryEffectModifierType::WeaponDamageBonus, TemporaryEffectModifierType::DamageResistance, TemporaryEffectModifierType::DamageVulnerability, TemporaryEffectModifierType::DamageImmunity, TemporaryEffectModifierType::Restriction], true)) {
             $allowed = $type === TemporaryEffectModifierType::WeaponDamageBonus ? ['key', 'type', 'scope', 'value'] : ['key', 'type', 'scope'];
             if (array_diff(array_keys($data), $allowed) || !is_string($data['scope'] ?? null)) throw new \InvalidArgumentException('Contribution invalide.');
             $valid = match ($type) {
                 TemporaryEffectModifierType::WeaponDamageBonus => $data['scope'] === 'melee:strength' && is_int($data['value'] ?? null) && $data['value'] > 0 && $data['value'] <= 30,
-                TemporaryEffectModifierType::DamageResistance => \App\Enum\DamageType::tryFrom($data['scope']) !== null,
+                TemporaryEffectModifierType::DamageResistance, TemporaryEffectModifierType::DamageVulnerability, TemporaryEffectModifierType::DamageImmunity => \App\Enum\DamageType::tryFrom($data['scope']) !== null,
                 TemporaryEffectModifierType::Restriction => in_array($data['scope'], ['spellcasting', 'concentration'], true),
             };
             if (!$valid) throw new \InvalidArgumentException('Cible de contribution invalide.');

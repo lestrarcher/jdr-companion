@@ -76,6 +76,39 @@ final class TemporaryEffectDefinitionTest extends TestCase
         self::assertNotNull($catalogue->get('bladesong', 1)->equipmentFailure(new TemporaryEffectContext($target, armorType: 'unknown')));
     }
 
+    public function testDamageAffinityContributions(): void
+    {
+        $target = new Character($this->createMock(Campaign::class), 'hero', 'Hero', Character::TYPE_PLAYER);
+        $context = new TemporaryEffectContext($target);
+        $contributions = [];
+        foreach (['resistance', 'vulnerability', 'immunity'] as $kind) {
+            $modifier = TemporaryEffectModifier::fromArray(['key' => $kind, 'type' => 'damage-'.$kind, 'scope' => 'lightning']);
+            $contributions[] = $modifier->resolveInContext($context) + ['source' => 'Test '.$kind];
+        }
+        $rows = \App\Service\CharacterDamageAffinityCollector::collect(null, [], $contributions);
+        self::assertSame(['resistance', 'vulnerability', 'immunity'], array_column($rows, 'kind'));
+        self::assertSame(['lightning', 'lightning', 'lightning'], array_column($rows, 'damageType'));
+        self::assertSame([], \App\Service\CharacterDamageAffinityCollector::collect(null, [], []));
+    }
+
+    public function testEvolvingAffinitiesIncludeNonPassiveFeatures(): void
+    {
+        $target = new Character($this->createMock(Campaign::class), 'hero', 'Hero', Character::TYPE_PLAYER);
+        $rules = [];
+        $kinds = ['vulnerability', 'normal', 'resistance', 'immunity'];
+        foreach ($kinds as $index => $kind) {
+            $feature = (new \App\Entity\CharacterFeatureDefinition('lightning-'.$index, 'Lightning '.$index))
+                ->setActivationType($index === 0 ? \App\Enum\FeatureActivationType::Passive : \App\Enum\FeatureActivationType::Action)
+                ->configureDamageAffinities([['kind' => $kind, 'damageType' => 'lightning', 'replacementGroup' => 'lightning', 'rank' => $index + 1]]);
+            $rules[] = \App\Entity\CharacterFeatureRule::forCharacter($feature, $target);
+            $expected = $kind === 'normal' ? [] : [$kind];
+            self::assertSame($expected, array_column(\App\Service\CharacterDamageAffinityCollector::collect(null, $rules), 'kind'));
+        }
+        $temporary = [['type' => 'damage-resistance', 'scope' => 'cold', 'source' => 'Temporary']];
+        self::assertSame(['resistance', 'immunity'], array_column(\App\Service\CharacterDamageAffinityCollector::collect(null, $rules, $temporary), 'kind'));
+        self::assertSame(['immunity'], array_column(\App\Service\CharacterDamageAffinityCollector::collect(null, array_reverse($rules)), 'kind'));
+    }
+
     #[DataProvider('invalidModifiers')]
     public function testInvalidModifiersAreRejected(array $modifier): void
     {
@@ -89,6 +122,9 @@ final class TemporaryEffectDefinitionTest extends TestCase
         yield [['key'=>'damage', 'type'=>'weapon-damage-bonus', 'scope'=>'melee:strength', 'value'=>0]];
         yield [['key'=>'damage', 'type'=>'weapon-damage-bonus', 'scope'=>'ranged:strength', 'value'=>2]];
         yield [['key'=>'resist', 'type'=>'damage-resistance', 'scope'=>'unknown']];
+        yield [['key'=>'vulnerable', 'type'=>'damage-vulnerability', 'scope'=>'unknown']];
+        yield [['key'=>'immune', 'type'=>'damage-immunity', 'scope'=>'unknown']];
+        yield [['key'=>'immune', 'type'=>'damage-immunity', 'scope'=>'fire', 'value'=>2]];
         yield [['key'=>'restrict', 'type'=>'restriction', 'scope'=>'unknown']];
         yield [['key'=>'check', 'type'=>'ability-check-advantage', 'scope'=>'strength', 'conditions'=>null]];
         yield [['key'=>'check', 'type'=>'ability-check-advantage', 'scope'=>'strength', 'conditions'=>['unknown']]];
