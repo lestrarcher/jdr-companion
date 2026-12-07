@@ -1,0 +1,32 @@
+<h3>Affinités de dégâts</h3>
+<p>Si l’objet exige une harmonisation, celle-ci est également obligatoire.</p>
+@for (row of rows ?? affinities(); track $index; let i = $index) {
+  <article class="affinity-row">
+    <app-damage-affinities [affinities]="preview(row)" />
+    <span>{{ activations[row.activation] }} @if (row.condition) { — {{ row.condition }} }</span>
+    @if (rows !== null) {
+      <button type="button" [disabled]="busy()" (click)="edit(editor, i)">Modifier</button>
+      <button type="button" [disabled]="busy()" (click)="rows.splice(i, 1)">Supprimer</button>
+    }
+  </article>
+} @empty { <p>Aucune affinité configurée.</p> }
+@if (rows !== null) {
+  <div class="actions">
+    <button type="button" [disabled]="busy() || rows.length >= 100" (click)="edit(editor)">Ajouter une affinité</button>
+    <button type="button" [disabled]="busy()" (click)="cancel()">Annuler</button>
+    <button type="button" [disabled]="busy()" (click)="save()">Enregistrer les affinités</button>
+  </div>
+} @else { <button type="button" (click)="begin()">Gérer les affinités</button> }
+@if (error()) { <p role="alert">{{ error() }}</p> }
+@if (message()) { <p role="status">{{ message() }}</p> }
+<dialog #editor (cancel)="draft = null; error.set('')">
+  @if (draft; as row) {
+    <h3>Affinité de dégâts</h3>
+    <label>Type de dégâts<select [(ngModel)]="row.damageType">@for (type of types; track type[0]) { <option [value]="type[0]">{{ type[1].label }}</option> }</select></label>
+    <label>Affinité<select [(ngModel)]="row.kind"><option value="resistance">Résistance</option><option value="vulnerability">Vulnérabilité</option><option value="immunity">Immunité</option></select></label>
+    <label>Activation<select [(ngModel)]="row.activation"><option value="possession">Possession</option><option value="equipped">Équipement</option><option value="attuned">Harmonisation</option></select></label>
+    <label>Condition descriptive facultative<textarea [(ngModel)]="row.condition" maxlength="1000"></textarea></label>
+    @if (error()) { <p role="alert">{{ error() }}</p> }
+    <div class="actions"><button type="button" (click)="draft = null; error.set(''); editor.close()">Annuler</button><button type="button" (click)="accept(editor)">Valider</button></div>
+  }
+</dialog>

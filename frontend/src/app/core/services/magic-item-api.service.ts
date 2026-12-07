@@ -23,6 +23,13 @@ import {
   MagicItemResponse,
 } from './public-character-magic-item-api.service';
 
+export interface ItemDamageAffinity {
+  kind: 'resistance' | 'vulnerability' | 'immunity';
+  damageType: string;
+  condition: string | null;
+  activation: 'possession' | 'equipped' | 'attuned';
+}
+
 export interface CreateMagicItemAbilityEffectPayload {
   ability: AbilityName;
   operation: AbilityEffectOperation;
@@ -185,6 +192,10 @@ export class MagicItemApiService {
       `${this.apiUrl}/campaigns/${campaignId}/magic-items/${itemId}/spell-grants`,
       {spellGrants},
     ).pipe(map(response => response.item));
+  }
+
+  configureDamageAffinities(campaignId: number, itemId: number, damageAffinities: ItemDamageAffinity[]): Observable<{id: number; damageAffinities: ItemDamageAffinity[]}> {
+    return this.http.put<{id: number; damageAffinities: ItemDamageAffinity[]}>(`${this.apiUrl}/campaigns/${campaignId}/magic-items/${itemId}/damage-affinities`, {damageAffinities});
   }
 
   configureArmor(campaignId: number, itemId: number, armorType: string | null, baseArmorClass: number | null): Observable<MagicItemResponse> {

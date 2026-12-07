@@ -22,7 +22,7 @@
       @else if (error()) { <p class="empty-state" role="alert">{{ error() }}</p> }
       @else {
         @for (item of filtered(); track item.id) {
-          <button type="button" class="feature-card" [class.feature-card--selected]="selected()?.id === item.id" (click)="selected.set(item)">
+          <button type="button" class="feature-card" [class.feature-card--selected]="selected()?.id === item.id" (click)="select(item)">
             <span class="feature-card__activation">Référence · {{ item.rarity || 'Sans rareté' }}</span>
             <span class="feature-card__name">{{ item.name }}</span>
             @if (item.englishName) { <span class="feature-card__resource">{{ item.englishName }}</span> }
@@ -34,12 +34,18 @@
   <div class="reference-manager__content">
     <header class="content-header">
       <div>
-        <span class="eyebrow">Référentiel officiel · Lecture seule</span>
+        <span class="eyebrow">Référentiel officiel</span>
         <h2>{{ selected()?.name || 'Équipement & objets officiels' }}</h2>
         <p>{{ selected()?.englishName || 'Sélectionne un objet dans la bibliothèque pour consulter sa fiche.' }}</p>
       </div>
     </header>
     @if (selected(); as item) {
+      <nav class="item-tabs" aria-label="Configuration de l’objet">
+        @for (name of tabs; track name) {
+          <button type="button" [class.active]="tab() === name" [attr.aria-pressed]="tab() === name" (click)="tab.set(name)">{{ name }}</button>
+        }
+      </nav>
+      @if (tab() === 'Informations') {
       <div class="detail-grid">
         <div class="detail-field"><span>Catégorie</span><strong>{{ item.category }}</strong></div>
         <div class="detail-field"><span>Rareté</span><strong>{{ item.rarity || 'Sans rareté' }}</strong></div>
@@ -47,6 +53,13 @@
         <div class="detail-field"><span>Poids</span><strong>{{ weight(item) }}</strong></div>
       </div>
       <section class="description"><h3>Description</h3><p>{{ item.description || 'Aucune description disponible.' }}</p></section>
+      } @else if (tab() === 'Affinités') {
+        @for (current of [item]; track current.id) {
+          <app-item-affinities [itemId]="current.id" [affinities]="current.damageAffinities ?? []" (saved)="updateAffinities($event)" />
+        }
+      } @else {
+        <p class="empty-state">Configuration de cet onglet à venir.</p>
+      }
     } @else {
       <p class="empty-state intro">{{ loading() ? 'Chargement du référentiel…' : 'Choisis un objet dans la liste de gauche pour afficher ses propriétés et sa description.' }}</p>
     }

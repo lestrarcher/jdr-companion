@@ -26,3 +26,7 @@
 .empty-state { color: #aaa3a7; line-height: 1.6; }
 .intro { margin-top: 1.5rem; }
 @media (max-width: 760px) { .reference-manager { grid-template-columns: 1fr; } .reference-manager__sidebar { border-right: 0; border-bottom: 1px solid rgba(202,165,86,.2); } .feature-list { max-height: 320px; } }
+
+.item-tabs { display:flex; flex-wrap:wrap; gap:.4rem; margin:1rem 0; }
+.item-tabs button { padding:.6rem .8rem; color:#f5efe4; background:rgba(22,21,30,.72); border:1px solid rgba(202,165,86,.25); cursor:pointer; }
+.item-tabs button.active { border-color:#d6b45e; color:#d6b45e; }

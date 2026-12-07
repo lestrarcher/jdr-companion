@@ -7,7 +7,7 @@ use App\Enum\DamageType;
 
 final class CharacterDamageAffinityCollector
 {
-    public static function collect(?CharacterRace $race, iterable $rules, array $temporary = []): array
+    public static function collect(?CharacterRace $race, iterable $rules, array $temporary = [], iterable $items = []): array
     {
         $rows = [];
         $add = static function (array $row, string $identity, string $source) use (&$rows): void {
@@ -22,6 +22,21 @@ final class CharacterDamageAffinityCollector
         foreach ($rules as $rule) {
             $feature = $rule->getFeatureDefinition();
             foreach ($feature->getDamageAffinities() as $row) $add($row, 'feature:'.($feature->getId() ?? $feature->getSlug()), $feature->getName());
+        }
+        foreach ($items as $owned) {
+            $item = $owned->getMagicItem();
+            if ($item === null || ($item->requiresAttunement() && !$owned->isAttuned())) continue;
+            foreach ($item->getDamageAffinities() as $row) {
+                $active = match ($row['activation']) {
+                    'possession' => true,
+                    'equipped' => $owned->isEquipped(),
+                    'attuned' => $owned->isAttuned(),
+                    default => false,
+                };
+                if (!$active) continue;
+                unset($row['activation']);
+                $add($row, 'item:'.($owned->getId() ?? spl_object_id($owned)), $owned->getDisplayName());
+            }
         }
         foreach ($temporary as $row) {
             $kind = match ($row['type'] ?? null) {

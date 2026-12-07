@@ -8,6 +8,7 @@ import {
   signal,
 } from '@angular/core';
 import {
+  FormsModule,
   FormArray,
   FormBuilder,
   ReactiveFormsModule,
@@ -17,6 +18,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { CharacterApiService, CharacterApiResponse } from '@core/services/character-api.service';
 
 import {
+  ItemDamageAffinity,
   CreateMagicItemPayload,
   MagicItemSpellGrantPayload,
   MagicItemSpellGrantResponse,
@@ -32,11 +34,13 @@ import {
   MagicItemResponse,
 } from '@core/services/public-character-magic-item-api.service';
 
+import { DamageAffinities, DAMAGE_TYPES, isDamageType } from '../../../../shared/components/damage-affinities/damage-affinities';
+
 @Component({
   selector: 'app-magic-item-manager',
   standalone: true,
   imports: [
-    ReactiveFormsModule,
+    ReactiveFormsModule, FormsModule, DamageAffinities,
   ],
   templateUrl: './magic-item-manager.html',
   styleUrl: './magic-item-manager.scss',
@@ -129,6 +133,57 @@ export class MagicItemManager implements OnInit {
   protected readonly spellOptions = signal<SpellOption[]>([]);
   protected readonly spellQuery = signal('');
   protected readonly editingItemId = signal<number | null>(null);
+  protected readonly affinityTypes = Object.entries(DAMAGE_TYPES);
+  protected readonly affinityKinds = [{value: 'resistance', label: 'Résistance'}, {value: 'vulnerability', label: 'Vulnérabilité'}, {value: 'immunity', label: 'Immunité'}] as const;
+  protected readonly affinityActivations = {possession: 'Possession', equipped: 'Équipement', attuned: 'Harmonisation'};
+  protected affinityItem: MagicItemResponse | null = null;
+  protected affinityRows: ItemDamageAffinity[] = [];
+  protected affinityDraft: ItemDamageAffinity | null = null;
+  protected affinityIndex = -1;
+  protected affinityError = signal('');
+  protected itemAffinities(item: MagicItemResponse): ItemDamageAffinity[] {
+    return (item as MagicItemResponse & {damageAffinities?: ItemDamageAffinity[]}).damageAffinities ?? [];
+  }
+  protected affinityPreview(row: ItemDamageAffinity) {
+    return isDamageType(row.damageType) ? [{type: row.damageType, kind: row.kind}] : [];
+  }
+  protected openAffinities(item: MagicItemResponse, dialog: HTMLDialogElement): void {
+    this.affinityItem = item;
+    this.affinityRows = structuredClone(this.itemAffinities(item));
+    this.affinityDraft = null;
+    this.affinityError.set('');
+    dialog.showModal();
+  }
+  protected editAffinity(index = -1): void {
+    this.affinityIndex = index;
+    this.affinityError.set('');
+    this.affinityDraft = index < 0 ? {kind: 'resistance', damageType: 'fire', condition: null, activation: 'equipped'} : {...this.affinityRows[index]};
+  }
+  protected acceptAffinity(): void {
+    if (!this.affinityDraft) return;
+    const row = {...this.affinityDraft, condition: this.affinityDraft.condition?.trim() || null};
+    if (new TextEncoder().encode(row.condition ?? '').length > 1000) { this.affinityError.set('Condition trop longue.'); return; }
+    if (this.affinityRows.some((r, i) => i !== this.affinityIndex && r.kind === row.kind && r.damageType === row.damageType && r.activation === row.activation && r.condition === row.condition)) { this.affinityError.set('Cette affinité existe déjà.'); return; }
+    if (this.affinityIndex < 0) this.affinityRows.push(row); else this.affinityRows[this.affinityIndex] = row;
+    this.affinityDraft = null;
+    this.affinityError.set('');
+  }
+  protected saveAffinities(dialog: HTMLDialogElement): void {
+    if (!this.affinityItem || this.submitting() || this.affinityDraft) return;
+    this.submitting.set(true);
+    this.affinityError.set('');
+    this.magicItemApi.configureDamageAffinities(this.campaignId(), this.affinityItem.id, this.affinityRows).subscribe({
+      next: result => {
+        const updated = this.catalog().map(item => item.id === result.id ? {...item, damageAffinities: result.damageAffinities} : item);
+        this.catalog.set(updated);
+        this.catalogChanged.emit(updated);
+        this.submitting.set(false);
+        this.successMessage.set('Affinités enregistrées.');
+        dialog.close();
+      },
+      error: (error: HttpErrorResponse) => { this.submitting.set(false); this.affinityError.set(error.error?.message ?? 'Enregistrement impossible.'); },
+    });
+  }
   protected saveArmor(item: MagicItemResponse, type: string, base: string): void {
     if (this.submitting()) return;
     this.submitting.set(true);

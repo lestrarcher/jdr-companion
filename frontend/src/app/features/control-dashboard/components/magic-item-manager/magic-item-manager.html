@@ -476,6 +476,10 @@
                 </p>
               }
 
+              @for (row of itemAffinities(magicItem); track $index) {
+                <app-damage-affinities [affinities]="affinityPreview(row)" />
+              }
+              <button type="button" class="secondary-button" [disabled]="submitting()" (click)="openAffinities(magicItem, affinityDialog)">Gérer les affinités</button>
               <button type="button" class="secondary-button" (click)="editGrants(magicItem)">Gérer les sorts</button>
               @if (editingItemId() === magicItem.id) {
                 <div class="grant-editor">
@@ -584,3 +588,31 @@
     </section>
   </div>
 </section>
+
+<dialog #affinityDialog class="affinity-dialog" (cancel)="submitting() && $event.preventDefault()">
+  <h3>Affinités — {{ affinityItem?.name }}</h3>
+  @if (affinityItem?.requiresAttunement) { <p>L’harmonisation est également obligatoire pour cet objet.</p> }
+  @for (row of affinityRows; track $index; let i = $index) {
+    <article class="affinity-row">
+      <app-damage-affinities [affinities]="affinityPreview(row)" />
+      <small>{{ affinityActivations[row.activation] }} @if (row.condition) { — {{ row.condition }} }</small>
+      <button type="button" class="secondary-button" [disabled]="submitting() || !!affinityDraft" (click)="editAffinity(i)">Modifier</button>
+      <button type="button" class="secondary-button" [disabled]="submitting() || !!affinityDraft" (click)="affinityRows.splice(i, 1)">Supprimer</button>
+    </article>
+  }
+  @if (affinityDraft; as row) {
+    <label class="field"><span>Type de dégâts</span><select [(ngModel)]="row.damageType" [ngModelOptions]="{standalone: true}">@for (type of affinityTypes; track type[0]) { <option [value]="type[0]">{{ type[1].label }}</option> }</select></label>
+    <label class="field"><span>Affinité</span><select [(ngModel)]="row.kind" [ngModelOptions]="{standalone: true}">@for (kind of affinityKinds; track kind.value) { <option [value]="kind.value">{{ kind.label }}</option> }</select></label>
+    <label class="field"><span>Activation</span><select [(ngModel)]="row.activation" [ngModelOptions]="{standalone: true}"><option value="possession">Possession</option><option value="equipped">Équipement</option><option value="attuned">Harmonisation</option></select></label>
+    <label class="field"><span>Condition facultative (descriptive)</span><textarea [(ngModel)]="row.condition" [ngModelOptions]="{standalone: true}" maxlength="1000"></textarea></label>
+    <button type="button" class="secondary-button" (click)="affinityDraft = null; affinityError.set('')">Annuler la modification</button>
+    <button type="button" class="secondary-button" (click)="acceptAffinity()">Valider</button>
+  } @else {
+    <button type="button" class="secondary-button" [disabled]="submitting() || affinityRows.length >= 100" (click)="editAffinity()">Ajouter une affinité</button>
+  }
+  @if (affinityError()) { <p role="alert">{{ affinityError() }}</p> }
+  <footer class="affinity-actions">
+    <button type="button" class="secondary-button" [disabled]="submitting()" (click)="affinityDialog.close()">Annuler</button>
+    <button type="button" class="primary-button" [disabled]="submitting() || !!affinityDraft" (click)="saveAffinities(affinityDialog)">Enregistrer les affinités</button>
+  </footer>
+</dialog>

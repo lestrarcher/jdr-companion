@@ -3,13 +3,17 @@ import { HttpClient } from '@angular/common/http';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 
+import { ItemAffinities } from './components/item-affinities/item-affinities';
+import { ItemDamageAffinity } from '../../../core/services/magic-item-api.service';
+
 interface Item {
   id: number; name: string; englishName: string | null; description: string | null;
+  damageAffinities?: ItemDamageAffinity[];
   category: string; rarity: string | null; priceCopper: number | null; weightGrams: number | null;
 }
 @Component({
   selector: 'app-item-reference', standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, ItemAffinities],
   templateUrl: './item-reference.html', styleUrl: './item-reference.scss',
 })
 export class ItemReference {
@@ -20,6 +24,14 @@ export class ItemReference {
   readonly query = signal('');
   readonly rarity = signal('all');
   readonly selected = signal<Item | null>(null);
+  readonly tabs = ['Informations', 'Équipement', 'Charges', 'Sorts', 'Armes', 'Armure', 'Bonus', 'Affinités'] as const;
+  readonly tab = signal<string>('Informations');
+  select(item: Item): void { this.selected.set(item); this.tab.set('Informations'); }
+  updateAffinities(result: {id: number; damageAffinities: ItemDamageAffinity[]}): void {
+    this.items.update(items => items.map(item => item.id === result.id ? {...item, damageAffinities: result.damageAffinities} : item));
+    const selected = this.selected();
+    if (selected?.id === result.id) this.selected.set({...selected, damageAffinities: result.damageAffinities});
+  }
   readonly filtered = computed(() => {
     const q = this.query().trim().toLocaleLowerCase();
     return this.items().filter(item =>
