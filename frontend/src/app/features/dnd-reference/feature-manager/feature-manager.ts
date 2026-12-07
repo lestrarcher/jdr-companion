@@ -68,7 +68,7 @@ export class FeatureManager {
   protected readonly activeSection = signal<ManagerSection>(this.official ? 'races' : 'classes');
 
   protected readonly tabs: ManagerTab[] = [
-    ...(this.official ? [{ section: 'items' as const, label: 'Équipement', description: 'Objets et matériel officiels' }] : []),
+    { section: 'items' as const, label: 'Équipement', description: this.official ? 'Objets et matériel officiels' : 'Mes objets personnalisés' },
     {
       section: 'classes',
       label: 'Classes',

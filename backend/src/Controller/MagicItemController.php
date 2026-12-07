@@ -34,7 +34,7 @@ final class MagicItemController
     {
         $campaign = $this->getOwnedCampaign($campaignId, $campaignRepository);
         $item = $entityManager->find(MagicItem::class, $itemId);
-        if (!$item || $item->getCampaign()?->getId() !== $campaign->getId()) {
+        if (!$item || $item->getOrigin() !== \App\Enum\ReferenceOrigin::Custom || $item->getOwner()?->getId() !== $campaign->getOwner()->getId() || $item->getCampaign()?->getId() !== $campaign->getId()) {
             throw $this->createNotFoundException('Objet de campagne introuvable.');
         }
         try { $payload = $request->toArray(); } catch (JsonException) {
@@ -86,6 +86,39 @@ final class MagicItemController
         ], $items)]);
     }
 
+    #[Route('/dnd/custom-items', name: 'api_custom_item_reference', methods: ['GET'])]
+    public function customReference(EntityManagerInterface $em): JsonResponse
+    {
+        $user = $this->getUser();
+        if (!$user instanceof User) throw $this->createAccessDeniedException();
+        $items = $em->getRepository(MagicItem::class)->findBy(['owner' => $user, 'origin' => \App\Enum\ReferenceOrigin::Custom], ['name' => 'ASC']);
+        return $this->json(['items' => array_map(fn (MagicItem $item) => $this->editorItem($item), $items)]);
+    }
+
+    private function editorItem(MagicItem $item): array
+    {
+        return [...$this->serializeItem($item), ...MagicItemConfigurationController::present($item),
+            'englishName' => $item->getEnglishName(), 'priceCopper' => $item->getPriceCopper(), 'weightGrams' => $item->getWeightGrams()];
+    }
+
+    #[Route('/campaigns/{campaignId}/magic-items/{itemId}/information', name: 'api_custom_item_information', methods: ['PUT'])]
+    public function information(int $campaignId, int $itemId, Request $request, CampaignRepository $campaigns, EntityManagerInterface $em): JsonResponse
+    {
+        $campaign = $this->getOwnedCampaign($campaignId, $campaigns);
+        $item = $em->find(MagicItem::class, $itemId);
+        if (!$item || $item->getOrigin() !== \App\Enum\ReferenceOrigin::Custom || $item->getOwner()?->getId() !== $campaign->getOwner()->getId() || $item->getCampaign()?->getId() !== $campaignId) throw $this->createNotFoundException();
+        try {
+            $data = $request->toArray();
+            $name = $data['name'] ?? null;
+            $rarity = is_string($data['rarity'] ?? null) ? MagicItemRarity::tryFrom($data['rarity']) : null;
+            $description = $data['description'] ?? null;
+            if (!is_string($name) || trim($name) === '' || mb_strlen($name) > 150 || !$rarity || ($description !== null && !is_string($description))) throw new \InvalidArgumentException('Informations invalides.');
+            $item->setName($name)->setDescription($description)->setRarity($rarity);
+        } catch (\InvalidArgumentException | \Symfony\Component\HttpFoundation\Exception\JsonException $e) { return $this->json(['message' => $e->getMessage()], 422); }
+        $em->flush();
+        return $this->json($this->editorItem($item));
+    }
+
     #[Route(
         '/campaigns/{campaignId}/magic-items',
         name: 'api_campaign_magic_item_list',
@@ -107,7 +140,7 @@ final class MagicItemController
         $items = $entityManager
             ->getRepository(MagicItem::class)
             ->findBy(
-                ['campaign' => $campaign],
+                ['campaign' => $campaign, 'owner' => $campaign->getOwner(), 'origin' => \App\Enum\ReferenceOrigin::Custom],
                 ['name' => 'ASC'],
             );
 
@@ -371,7 +404,7 @@ final class MagicItemController
     ): JsonResponse {
         $campaign = $this->getOwnedCampaign($campaignId, $campaignRepository);
         $item = $entityManager->find(MagicItem::class, $itemId);
-        if (!$item || $item->getCampaign()?->getId() !== $campaign->getId()) {
+        if (!$item || $item->getOrigin() !== \App\Enum\ReferenceOrigin::Custom || $item->getOwner()?->getId() !== $campaign->getOwner()->getId() || $item->getCampaign()?->getId() !== $campaign->getId()) {
             throw $this->createNotFoundException('Objet de campagne introuvable.');
         }
         return $this->saveSpellGrants($item, $request, $entityManager, $spellCatalogue);

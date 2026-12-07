@@ -1,0 +1,18 @@
+<section class="book-panel">
+  <header><h3>Exemplaires du grimoire</h3><button type="button" [disabled]="busy()" (click)="create()">+ Créer en réserve MJ</button></header>
+  @if (error()) { <p role="alert">{{ error() }}</p> }
+  @if (busy()) { <p>Chargement…</p> }
+  @for (book of books(); track book.id) {
+    <button type="button" class="book-choice" [class.active]="selected() === book.id" (click)="selected.set(book.id); search('')">{{ book.name }} · #{{ book.id }} · {{ book.characterId === null ? 'Réserve MJ' : 'Personnage #' + book.characterId }} · {{ book.spells.length }} sorts</button>
+    @if (selected() === book.id) {
+      @if (book.pactTome) { <p>Grimoire des Ombres : inscriptions en lecture seule ici.</p> }
+      @for (spell of book.spells; track $index) {
+        <div class="spell-row"><span>Niv. {{ spell.level }} — {{ spell.name }}</span>@if (!book.pactTome) { <button type="button" [disabled]="busy()" (click)="edit(book, spell.spellId, false)">Retirer</button> }</div>
+      } @empty { <p>Aucun sort inscrit.</p> }
+      @if (!book.pactTome) {
+        <label>Ajouter un sort<input [ngModel]="query" (ngModelChange)="search($event)" placeholder="Rechercher un sort…" /></label>
+        @for (spell of options(); track spell.id) { <div class="spell-row"><span>Niv. {{ spell.level }} — {{ spell.name }}</span><button type="button" [disabled]="busy()" (click)="edit(book, spell.id, true)">Ajouter</button></div> }
+      }
+    }
+  } @empty { @if (!busy()) { <p>Aucun exemplaire créé.</p> } }
+</section>

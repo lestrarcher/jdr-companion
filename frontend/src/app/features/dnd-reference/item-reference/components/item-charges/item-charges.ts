@@ -1,7 +1,7 @@
 import { Component, inject, input, output, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
-import { ItemConfiguration } from '../../item-configuration';
+import { ItemConfiguration, itemEndpoint } from '../../item-configuration';
 @Component({selector: 'app-item-charges', standalone: true, imports: [FormsModule], templateUrl: './item-charges.html', styleUrl: './item-charges.scss'})
 export class ItemCharges {
   private readonly http = inject(HttpClient);
@@ -18,7 +18,7 @@ export class ItemCharges {
     if (!d || this.busy()) return;
     this.normalize(d);
     this.busy.set(true); this.error.set('');
-    this.http.put<ItemConfiguration>(`/api/dnd/items/${d.id}/charges`, {maximumCharges: d.maximumCharges, rechargeType: d.rechargeType, rechargeFormula: d.rechargeFormula}).subscribe({
+    this.http.put<ItemConfiguration>(`${itemEndpoint(d)}/charges`, {maximumCharges: d.maximumCharges, rechargeType: d.rechargeType, rechargeFormula: d.rechargeFormula}).subscribe({
       next: result => { this.saved.emit(result); this.busy.set(false); dialog.close(); this.draft = null; },
       error: err => { this.busy.set(false); this.error.set(typeof err.error?.message === 'string' ? err.error.message : 'Enregistrement impossible.'); },
     });

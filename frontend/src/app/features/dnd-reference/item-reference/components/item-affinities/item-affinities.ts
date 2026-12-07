@@ -7,6 +7,7 @@ import { DamageAffinities, DAMAGE_TYPES, isDamageType } from '../../../../../sha
 @Component({selector: 'app-item-affinities', standalone: true, imports: [FormsModule, DamageAffinities], templateUrl: './item-affinities.html', styleUrl: './item-affinities.scss'})
 export class ItemAffinities {
   private readonly http = inject(HttpClient);
+  readonly campaignId = input<number | null>(null);
   readonly itemId = input.required<number>();
   readonly affinities = input.required<ItemDamageAffinity[]>();
   readonly saved = output<{id: number; damageAffinities: ItemDamageAffinity[]}>();
@@ -37,7 +38,7 @@ export class ItemAffinities {
   protected save(): void {
     if (!this.rows || this.busy()) return;
     this.busy.set(true); this.error.set('');
-    this.http.put<{id: number; damageAffinities: ItemDamageAffinity[]}>(`/api/dnd/items/${this.itemId()}/damage-affinities`, {damageAffinities: this.rows}).subscribe({
+    this.http.put<{id: number; damageAffinities: ItemDamageAffinity[]}>(`${this.campaignId() == null ? `/api/dnd/items/${this.itemId()}` : `/api/campaigns/${this.campaignId()}/magic-items/${this.itemId()}`}/damage-affinities`, {damageAffinities: this.rows}).subscribe({
       next: result => { this.saved.emit(result); this.rows = null; this.busy.set(false); this.message.set('Affinités enregistrées.'); },
       error: err => { this.busy.set(false); this.error.set(typeof err.error?.message === 'string' ? err.error.message : 'Enregistrement impossible.'); },
     });

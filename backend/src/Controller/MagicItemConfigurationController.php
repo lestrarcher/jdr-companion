@@ -23,12 +23,26 @@ final class MagicItemConfigurationController extends AbstractController
             'rechargeFormula' => $item->getRechargeFormula()];
     }
 
+    #[Route('/campaigns/{campaignId}/magic-items/{itemId}/{section}', name: 'api_custom_item_configuration', requirements: ['campaignId' => '\d+', 'itemId' => '\d+', 'section' => 'equipment|charges'], methods: ['PUT'])]
+    public function custom(int $campaignId, int $itemId, string $section, Request $request, EntityManagerInterface $em): JsonResponse
+    {
+        $item = $em->find(MagicItem::class, $itemId);
+        if (!$item || $item->getOrigin() !== ReferenceOrigin::Custom || $item->getCampaign()?->getId() !== $campaignId || $item->getOwner()?->getId() !== $item->getCampaign()->getOwner()->getId()) throw $this->createNotFoundException();
+        $this->denyAccessUnlessGranted(\App\Security\Voter\CampaignVoter::MANAGE, $item->getCampaign());
+        return $this->save($item, $section, $request, $em);
+    }
+
     #[Route('/dnd/items/{itemId}/{section}', name: 'api_reference_item_configuration', requirements: ['itemId' => '\d+', 'section' => 'equipment|charges'], methods: ['PUT'])]
     public function configure(int $itemId, string $section, Request $request, EntityManagerInterface $em): JsonResponse
     {
         $this->denyAccessUnlessGranted('ROLE_REFERENCE_ADMIN');
         $item = $em->find(MagicItem::class, $itemId);
         if (!$item || $item->getOrigin() !== ReferenceOrigin::Official || $item->getOwner() !== null || $item->getCampaign() !== null) throw $this->createNotFoundException();
+        return $this->save($item, $section, $request, $em);
+    }
+
+    private function save(MagicItem $item, string $section, Request $request, EntityManagerInterface $em): JsonResponse
+    {
         try { $data = $request->toArray(); } catch (\Symfony\Component\HttpFoundation\Exception\JsonException) {
             return $this->json(['message' => 'Objet JSON requis.'], 400);
         }
