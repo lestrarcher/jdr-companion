@@ -124,6 +124,56 @@ final class CampaignSpellbookReserveController extends AbstractController
         return $this->json(['id' => $bookId, 'characterId' => $character->getId()]);
     }
 
+    #[Route('/campaigns/{campaignId}/magic-items/{itemId}/spellbooks', methods: ['GET'])]
+    public function instances(int $campaignId, int $itemId, EntityManagerInterface $em, SpellbookLibrary $library, PactTomeLibrary $pact): JsonResponse
+    {
+        $campaign = $this->campaign($campaignId, $em);
+        $definition = $this->ownedDefinition($campaign, $itemId, $em);
+        $result = [];
+        foreach ($em->getRepository(CharacterMagicItem::class)->findBy(['campaign' => $campaign, 'magicItem' => $definition]) as $book) {
+            $pactEntries = $pact->entries($book);
+            $result[] = ['id' => $book->getId(), 'name' => $book->getDisplayName(),
+                'characterId' => $book->getCharacter()?->getId(),
+                'pactTome' => $book->getPactOwner() !== null || $pactEntries !== [],
+                'spells' => array_merge($library->contents($book), $pactEntries)];
+        }
+        return $this->json(['books' => $result]);
+    }
+
+    #[Route('/campaigns/{campaignId}/magic-items/{itemId}/spellbooks/{bookId}', methods: ['PUT'])]
+    public function editInstances(int $campaignId, int $itemId, int $bookId, Request $request, EntityManagerInterface $em, SpellbookLibrary $library, PactTomeLibrary $pact): JsonResponse
+    {
+        $campaign = $this->campaign($campaignId, $em);
+        $definition = $this->ownedDefinition($campaign, $itemId, $em);
+        try { $data = $request->toArray(); } catch (\Throwable) { return $this->json(['message' => 'JSON invalide.'], 400); }
+        $spellId = $data['spellId'] ?? null;
+        $add = $data['add'] ?? null;
+        if (!is_int($spellId) || !is_bool($add)) return $this->json(['message' => 'Paramètres invalides.'], 422);
+        $spell = $em->find(SpellDefinition::class, $spellId);
+        if (!$spell || $spell->getLevel() < 1 || ($spell->getOwner() !== $this->getUser() && $spell->getOrigin() !== \App\Enum\ReferenceOrigin::Official)) {
+            return $this->json(['message' => 'Sort inaccessible ou invalide.'], 422);
+        }
+        return $em->wrapInTransaction(function () use ($em, $campaign, $definition, $bookId, $spell, $add, $library, $pact): JsonResponse {
+            $book = $em->find(CharacterMagicItem::class, $bookId, LockMode::PESSIMISTIC_WRITE);
+            if (!$book || $book->getCampaign() !== $campaign || $book->getMagicItem() !== $definition) throw $this->createNotFoundException();
+            if ($book->getPactOwner() !== null || $pact->entries($book) !== []) return $this->json(['message' => 'Utilisez la gestion du Grimoire des Ombres.'], 422);
+            if ($add) { $library->inscribe($book, $spell); }
+            else {
+                $entry = $em->getRepository(\App\Entity\SpellbookEntry::class)->findOneBy(['spellbook' => $book, 'spell' => $spell]);
+                if ($entry) $em->remove($entry);
+            }
+            $em->flush();
+            return $this->json(['spells' => $library->contents($book)]);
+        });
+    }
+
+    private function ownedDefinition(Campaign $campaign, int $id, EntityManagerInterface $em): \App\Entity\MagicItem
+    {
+        $item = $em->find(\App\Entity\MagicItem::class, $id);
+        if (!$item || $item->getCampaign() !== $campaign || $item->getOwner() !== $this->getUser() || $item->getCategory() !== 'spellbook') throw $this->createNotFoundException();
+        return $item;
+    }
+
     private function campaign(int $id, EntityManagerInterface $em): Campaign
     {
         $campaign = $em->getRepository(Campaign::class)->find($id);

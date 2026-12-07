@@ -7,8 +7,8 @@
 .eyebrow,.field > span,.detail-field > span { display: block; margin-bottom: .35rem; color: #d6b45e; font-size: .72rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
 .count { color: #aaa3a7; font-size: .8rem; white-space: nowrap; }
 .filters { display: grid; gap: .8rem; margin: 1rem 0; }
-.field input,.field select { width: 100%; box-sizing: border-box; padding: .75rem; border: 1px solid rgba(202,165,86,.25); border-radius: 0; background: rgba(8,8,14,.85); color: #f5efe4; font: inherit; }
-.field input:focus,.field select:focus { outline: 1px solid #d6b45e; }
+.field input,.field select,.field textarea { width: 100%; box-sizing: border-box; padding: .75rem; border: 1px solid rgba(202,165,86,.25); border-radius: 0; background: rgba(8,8,14,.85); color: #f5efe4; font: inherit; }
+.field input:focus,.field select:focus,.field textarea:focus { outline: 1px solid #d6b45e; }
 .feature-list { display: flex; flex: 1; flex-direction: column; gap: .5rem; min-height: 0; max-height: 660px; overflow-y: auto; padding-right: .25rem; scrollbar-color: rgba(202,165,86,.55) transparent; scrollbar-width: thin; }
 .feature-card { display: flex; flex-direction: column; align-items: flex-start; gap: .3rem; width: 100%; padding: .85rem 1rem; border: 1px solid rgba(202,165,86,.18); background: rgba(22,21,30,.72); color: inherit; text-align: left; cursor: pointer; }
 .feature-card:hover { border-color: rgba(202,165,86,.45); background: rgba(202,165,86,.07); }
@@ -26,3 +26,15 @@
 .empty-state { color: #aaa3a7; line-height: 1.6; }
 .intro { margin-top: 1.5rem; }
 @media (max-width: 760px) { .reference-manager { grid-template-columns: 1fr; } .reference-manager__sidebar { border-right: 0; border-bottom: 1px solid rgba(202,165,86,.2); } .feature-list { max-height: 320px; } }
+
+.item-tabs { display:flex; flex-wrap:wrap; gap:.4rem; margin:1rem 0; }
+.item-tabs button { padding:.6rem .8rem; color:#f5efe4; background:rgba(22,21,30,.72); border:1px solid rgba(202,165,86,.25); cursor:pointer; }
+.item-tabs button.active { border-color:#d6b45e; color:#d6b45e; }
+
+.field--wide { grid-column: 1 / -1; }
+.field textarea { min-height: 15rem; resize: vertical; line-height: 1.6; }
+.sidebar-actions,.form-actions { display:flex; align-items:center; gap:.75rem; }
+.form-actions { justify-content:flex-end; }
+.reference-button { padding:.65rem 1rem; border:1px solid rgba(202,165,86,.45); background:rgba(202,165,86,.12); color:#d6b45e; font:inherit; cursor:pointer; }
+.reference-button:disabled { opacity:.5; cursor:default; }
+.add-button { padding:.45rem .8rem; }

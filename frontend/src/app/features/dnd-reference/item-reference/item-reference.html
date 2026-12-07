@@ -2,9 +2,12 @@
   <aside class="reference-manager__sidebar">
     <header class="sidebar-header">
       <div><span class="eyebrow">Bibliothèque</span><h2>Équipement</h2></div>
-      <span class="count">{{ filtered().length }} objet(s)</span>
+      <div class="sidebar-actions"><span class="count">{{ filtered().length }} objet(s)</span>@if (!official()) { <button class="reference-button add-button" type="button" title="Créer un objet" aria-label="Créer un objet" (click)="beginCreate()" [disabled]="saving()">+</button> }</div>
     </header>
     <div class="filters">
+      @if (!official()) {
+        <label class="field"><span>Campagne</span><select [ngModel]="campaignFilter()" (ngModelChange)="campaignFilter.set($event)"><option [ngValue]="null">Toutes mes campagnes</option>@for (c of campaigns(); track c.id) {<option [ngValue]="c.id">{{ c.name }}</option>}</select></label>
+      }
       <label class="field"><span>Rechercher</span>
         <input type="search" placeholder="Nom français ou anglais…" [ngModel]="query()" (ngModelChange)="query.set($event)" />
       </label>
@@ -22,8 +25,8 @@
       @else if (error()) { <p class="empty-state" role="alert">{{ error() }}</p> }
       @else {
         @for (item of filtered(); track item.id) {
-          <button type="button" class="feature-card" [class.feature-card--selected]="selected()?.id === item.id" (click)="selected.set(item)">
-            <span class="feature-card__activation">Référence · {{ item.rarity || 'Sans rareté' }}</span>
+          <button type="button" class="feature-card" [class.feature-card--selected]="selected()?.id === item.id" (click)="select(item)">
+            <span class="feature-card__activation">{{ official() ? 'Référence' : campaignName(item.campaignId) }} · {{ rarityLabel(item.rarity) }}</span>
             <span class="feature-card__name">{{ item.name }}</span>
             @if (item.englishName) { <span class="feature-card__resource">{{ item.englishName }}</span> }
           </button>
@@ -34,19 +37,65 @@
   <div class="reference-manager__content">
     <header class="content-header">
       <div>
-        <span class="eyebrow">Référentiel officiel · Lecture seule</span>
-        <h2>{{ selected()?.name || 'Équipement & objets officiels' }}</h2>
-        <p>{{ selected()?.englishName || 'Sélectionne un objet dans la bibliothèque pour consulter sa fiche.' }}</p>
+        <span class="eyebrow">{{ official() ? 'Référentiel officiel' : 'Mes créations' }}</span>
+        <h2>{{ creating() ? 'Créer un objet' : selected()?.name || (official() ? 'Équipement & objets officiels' : 'Mes objets personnalisés') }}</h2>
+        <p>{{ creating() || (!official() && selected()) ? 'Configure les informations générales de cet objet personnalisé.' : selected()?.englishName || 'Sélectionne un objet dans la bibliothèque pour consulter sa fiche.' }}</p>
       </div>
     </header>
-    @if (selected(); as item) {
+    <ng-template #informationForm>
+<div class="detail-grid">
+        <label class="field"><span>Campagne *</span><select [(ngModel)]="draft.campaignId" [disabled]="!creating()"><option [ngValue]="null">Sélectionner</option>@for (c of campaigns(); track c.id) {<option [ngValue]="c.id">{{ c.name }}</option>}</select></label>
+        <label class="field"><span>Nom *</span><input [(ngModel)]="draft.name" maxlength="150" /></label>
+        <label class="field"><span>Rareté</span><select [(ngModel)]="draft.rarity">@for (r of ['common','uncommon','rare','very-rare','legendary','artifact']; track r) {<option [value]="r">{{ rarityLabel(r) }}</option>}</select></label>
+        @if (creating()) {<label class="field"><span>Catégorie</span><select [(ngModel)]="draft.category"><option value="other">Autre</option><option value="spellbook">Grimoire</option></select></label>} @else {<div class="detail-field"><span>Catégorie</span><strong>{{ categoryLabel(draft.category) }}</strong></div>}
+        <label class="field field--wide"><span>Description</span><textarea [(ngModel)]="draft.description"></textarea></label>
+      </div>
+      <div class="form-actions"><button class="reference-button" type="button" (click)="saveInformation()" [disabled]="saving() || !draft.campaignId || !draft.name.trim()">Enregistrer</button></div>
+      @if (formError()) {<p role="alert">{{ formError() }}</p>}
+</ng-template>
+    @if (creating()) {
+      <ng-container *ngTemplateOutlet="informationForm" />
+    } @else if (selected(); as item) {
+      <nav class="item-tabs" aria-label="Configuration de l’objet">
+        @for (name of (!official() && item.category === 'spellbook' && item.campaignId ? ['Informations', 'Équipement', 'Charges', 'Sorts', 'Grimoire', 'Armes', 'Armure', 'Bonus', 'Affinités'] : tabs); track name) {
+          <button type="button" [class.active]="tab() === name" [attr.aria-pressed]="tab() === name" (click)="tab.set(name)">{{ name }}</button>
+        }
+      </nav>
+      @if (tab() === 'Informations') {
+      @if (!official()) {
+        <ng-container *ngTemplateOutlet="informationForm" />
+      } @else {
       <div class="detail-grid">
-        <div class="detail-field"><span>Catégorie</span><strong>{{ item.category }}</strong></div>
-        <div class="detail-field"><span>Rareté</span><strong>{{ item.rarity || 'Sans rareté' }}</strong></div>
+        <div class="detail-field"><span>Catégorie</span><strong>{{ categoryLabel(item.category) }}</strong></div>
+        <div class="detail-field"><span>Rareté</span><strong>{{ rarityLabel(item.rarity) }}</strong></div>
         <div class="detail-field"><span>Prix</span><strong>{{ price(item) }}</strong></div>
         <div class="detail-field"><span>Poids</span><strong>{{ weight(item) }}</strong></div>
       </div>
       <section class="description"><h3>Description</h3><p>{{ item.description || 'Aucune description disponible.' }}</p></section>
+      }
+      } @else if (!official() && !item.campaignId) { <p>Objet historique sans campagne : configuration indisponible.</p> } @else if (tab() === 'Équipement') {
+        @for (current of [item]; track current.id) {
+          <app-item-equipment [item]="current" (saved)="updateConfiguration($event)" />
+        }
+      } @else if (tab() === 'Charges') {
+        @for (current of [item]; track current.id) {
+          <app-item-charges [item]="current" (saved)="updateConfiguration($event)" />
+        }
+      } @else if (tab() === 'Sorts') {
+        @for (current of [item]; track current.id) {
+          <app-item-spells [item]="current" [grants]="current.spellGrants ?? []" (saved)="updateSpells($event)" />
+        }
+      } @else if (tab() === 'Grimoire' && item.campaignId) {
+        @for (current of [item]; track current.id) {
+          <app-item-spellbook [itemId]="current.id" [campaignId]="item.campaignId" />
+        }
+      } @else if (tab() === 'Affinités') {
+        @for (current of [item]; track current.id) {
+          <app-item-affinities [itemId]="current.id" [campaignId]="current.campaignId ?? null" [affinities]="current.damageAffinities ?? []" (saved)="updateAffinities($event)" />
+        }
+      } @else {
+        <p class="empty-state">Configuration de cet onglet à venir.</p>
+      }
     } @else {
       <p class="empty-state intro">{{ loading() ? 'Chargement du référentiel…' : 'Choisis un objet dans la liste de gauche pour afficher ses propriétés et sa description.' }}</p>
     }

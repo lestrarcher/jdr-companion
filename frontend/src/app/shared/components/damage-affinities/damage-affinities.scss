@@ -1,6 +1,6 @@
 :host { display: block; }
-.affinities { display: grid; grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr)); gap: .45rem; list-style: none; padding: 0; margin: .6rem 0; }
-li { position: relative; display: grid; justify-items: center; gap: .35rem; padding: .65rem .3rem .45rem; border: 1px solid color-mix(in srgb, var(--damage-color) 45%, transparent); border-radius: .45rem; background: linear-gradient(145deg, color-mix(in srgb, var(--damage-color) 12%, #10111a), #10111a); }
+.affinities { display: flex; flex-wrap: wrap; justify-content: center; gap: .45rem; list-style: none; padding: 0; margin: .6rem 0; }
+li { box-sizing: border-box; flex: 0 0 5.5rem; max-width: 100%; position: relative; display: grid; justify-items: center; gap: .35rem; padding: .65rem .3rem .45rem; border: 1px solid color-mix(in srgb, var(--damage-color) 45%, transparent); border-radius: .45rem; background: linear-gradient(145deg, color-mix(in srgb, var(--damage-color) 12%, #10111a), #10111a); }
 .damage-icon { font-size: 1.4rem; color: var(--damage-color); }
 .marker { position: absolute; right: .3rem; top: .25rem; font-size: .8rem; }
 .resistance { color: #85dba0; }

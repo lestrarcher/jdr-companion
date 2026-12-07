@@ -197,7 +197,7 @@ final readonly class PlayerSpellDirectory
                     'spellId' => $spell->getId(), 'name' => $spell->getName(),
                     'level' => $spell->getLevel(), 'school' => $spell->getSchool()->value,
                     'source' => $item->getName(), 'sourceType' => 'item',
-                    'castingAbility' => null, 'spellSaveDc' => null, 'spellAttackBonus' => null,
+                    'castingAbility' => null, 'spellSaveDc' => $grant->getFixedSaveDc(), 'spellAttackBonus' => null,
                     'known' => false, 'inSpellbook' => false, 'prepared' => null,
                     'itemGrant' => [
                         'ownedItemId' => $ownedItem->getId(),

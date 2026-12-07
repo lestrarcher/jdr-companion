@@ -217,6 +217,7 @@ export interface CharacterMovement {
 
 export interface CharacterProfile extends CharacterApiResponse {
   conditionalModifiers?: ConditionalModifier[];
+  damageAffinities?: { damageType: string; kind: "resistance" | "vulnerability" | "immunity"; source: string; condition?: string | null; identity?: string }[];
   abilityAdjustments?: CharacterAbilityAdjustment[];
   movement?: CharacterMovement | null;
   weapons?: import('../models/character-weapon.model').CharacterWeapon[];

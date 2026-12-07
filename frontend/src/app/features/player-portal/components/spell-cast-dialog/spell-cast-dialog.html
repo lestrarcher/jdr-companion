@@ -41,7 +41,7 @@
       <div><dt>Incantation</dt><dd>{{ details.castingTime || '—' }}</dd></div>
       <div><dt>Portée</dt><dd>{{ details.range || '—' }}</dd></div>
       @if (!divineSmite()) {
-        <div><dt>Composantes</dt><dd>{{ componentsLabel(details) }}</dd></div>
+        <div><dt>Composantes</dt><dd>{{ castingStats().sourceType === 'item' ? 'Aucune (objet magique)' : componentsLabel(details) }}</dd></div>
       }
       <div><dt>Durée</dt><dd>{{ details.concentration && !details.duration?.toLowerCase()?.includes('concentration') ? 'Concentration · ' : '' }}{{ details.duration || '—' }}</dd></div>
       @if (!divineSmite()) {
@@ -50,12 +50,12 @@
             <div class="spell-combat-fact"><dt>Bonus d’attaque</dt><dd>{{ signedSpellAttackBonus(stats.spellAttackBonus) }}</dd></div>
           }
           @if (stats.spellSaveDc != null) {
-            <div class="spell-combat-fact"><dt>DD de sauvegarde</dt><dd>{{ stats.spellSaveDc }}</dd></div>
+            <div class="spell-combat-fact"><dt>DD de sauvegarde</dt><dd>{{ stats.spellSaveDc }} @if (stats.sourceType === 'item') { (objet magique) }</dd></div>
           }
         }
       }
     </dl>
-    @if (details.material && details.materialDescription) { <p class="material-detail">{{ details.materialDescription }}</p> }
+    @if (castingStats().sourceType !== 'item' && details.material && details.materialDescription) { <p class="material-detail">{{ details.materialDescription }}</p> }
     @if (details.description) { <p class="spell-description">{{ details.description }}</p> }
     @if (!divineSmite() && higherLevelText()) {
       <section class="higher-levels higher-level-description"><h3>À plus haut niveau</h3>

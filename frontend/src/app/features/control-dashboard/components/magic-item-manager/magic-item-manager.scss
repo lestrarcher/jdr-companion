@@ -447,3 +447,16 @@ textarea {
 .reserve-create__footer > span { color: #a9a097; font-size: .76rem; }
 .reserve-panel .reserve-refresh { display: block; margin-top: .8rem; padding: .35rem 0; min-height: 0; border: 0; background: transparent; color: #c9a85f; font-size: .76rem; }
 @media (max-width: 650px) { .reserve-heading { flex-wrap: wrap; } .reserve-book__actions .reserve-primary { width: 100%; } .reserve-creator__hint { display: none; } }
+
+.affinity-dialog {
+  width: min(36rem, 92vw);
+  max-height: 85vh;
+  overflow: auto;
+  color: inherit;
+  background: #20232b;
+  border: 1px solid #626773;
+  border-radius: 12px;
+  padding: 1.25rem;
+}
+.affinity-dialog::backdrop { background: rgb(0 0 0 / 65%); }
+.affinity-row, .affinity-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-block: .75rem; }

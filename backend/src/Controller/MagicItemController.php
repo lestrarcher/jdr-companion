@@ -34,7 +34,7 @@ final class MagicItemController
     {
         $campaign = $this->getOwnedCampaign($campaignId, $campaignRepository);
         $item = $entityManager->find(MagicItem::class, $itemId);
-        if (!$item || $item->getCampaign()?->getId() !== $campaign->getId()) {
+        if (!$item || $item->getOrigin() !== \App\Enum\ReferenceOrigin::Custom || $item->getOwner()?->getId() !== $campaign->getOwner()->getId() || $item->getCampaign()?->getId() !== $campaign->getId()) {
             throw $this->createNotFoundException('Objet de campagne introuvable.');
         }
         try { $payload = $request->toArray(); } catch (JsonException) {
@@ -70,10 +70,12 @@ final class MagicItemController
             ['name' => 'ASC'],
         );
         return $this->json(['items' => array_map(static fn (MagicItem $item): array => [
-            'id' => $item->getId(),
+            ...MagicItemConfigurationController::present($item),
             'name' => $item->getName(),
             'englishName' => $item->getEnglishName(),
             'armorClassEffects' => $item->getArmorClassEffects(),
+            'damageAffinities' => $item->getDamageAffinities(),
+            'spellGrants' => self::presentSpellGrants($item),
             'weaponProfile' => $item->getWeaponProfile(),
             'armorProfile' => $item->getArmorProfile(),
             'description' => $item->getDescription(),
@@ -82,6 +84,39 @@ final class MagicItemController
             'priceCopper' => $item->getPriceCopper(),
             'weightGrams' => $item->getWeightGrams(),
         ], $items)]);
+    }
+
+    #[Route('/dnd/custom-items', name: 'api_custom_item_reference', methods: ['GET'])]
+    public function customReference(EntityManagerInterface $em): JsonResponse
+    {
+        $user = $this->getUser();
+        if (!$user instanceof User) throw $this->createAccessDeniedException();
+        $items = $em->getRepository(MagicItem::class)->findBy(['owner' => $user, 'origin' => \App\Enum\ReferenceOrigin::Custom], ['name' => 'ASC']);
+        return $this->json(['items' => array_map(fn (MagicItem $item) => $this->editorItem($item), $items)]);
+    }
+
+    private function editorItem(MagicItem $item): array
+    {
+        return [...$this->serializeItem($item), ...MagicItemConfigurationController::present($item),
+            'englishName' => $item->getEnglishName(), 'priceCopper' => $item->getPriceCopper(), 'weightGrams' => $item->getWeightGrams()];
+    }
+
+    #[Route('/campaigns/{campaignId}/magic-items/{itemId}/information', name: 'api_custom_item_information', methods: ['PUT'])]
+    public function information(int $campaignId, int $itemId, Request $request, CampaignRepository $campaigns, EntityManagerInterface $em): JsonResponse
+    {
+        $campaign = $this->getOwnedCampaign($campaignId, $campaigns);
+        $item = $em->find(MagicItem::class, $itemId);
+        if (!$item || $item->getOrigin() !== \App\Enum\ReferenceOrigin::Custom || $item->getOwner()?->getId() !== $campaign->getOwner()->getId() || $item->getCampaign()?->getId() !== $campaignId) throw $this->createNotFoundException();
+        try {
+            $data = $request->toArray();
+            $name = $data['name'] ?? null;
+            $rarity = is_string($data['rarity'] ?? null) ? MagicItemRarity::tryFrom($data['rarity']) : null;
+            $description = $data['description'] ?? null;
+            if (!is_string($name) || trim($name) === '' || mb_strlen($name) > 150 || !$rarity || ($description !== null && !is_string($description))) throw new \InvalidArgumentException('Informations invalides.');
+            $item->setName($name)->setDescription($description)->setRarity($rarity);
+        } catch (\InvalidArgumentException | \Symfony\Component\HttpFoundation\Exception\JsonException $e) { return $this->json(['message' => $e->getMessage()], 422); }
+        $em->flush();
+        return $this->json($this->editorItem($item));
     }
 
     #[Route(
@@ -105,7 +140,7 @@ final class MagicItemController
         $items = $entityManager
             ->getRepository(MagicItem::class)
             ->findBy(
-                ['campaign' => $campaign],
+                ['campaign' => $campaign, 'owner' => $campaign->getOwner(), 'origin' => \App\Enum\ReferenceOrigin::Custom],
                 ['name' => 'ASC'],
             );
 
@@ -369,9 +404,23 @@ final class MagicItemController
     ): JsonResponse {
         $campaign = $this->getOwnedCampaign($campaignId, $campaignRepository);
         $item = $entityManager->find(MagicItem::class, $itemId);
-        if (!$item || $item->getCampaign()?->getId() !== $campaign->getId()) {
+        if (!$item || $item->getOrigin() !== \App\Enum\ReferenceOrigin::Custom || $item->getOwner()?->getId() !== $campaign->getOwner()->getId() || $item->getCampaign()?->getId() !== $campaign->getId()) {
             throw $this->createNotFoundException('Objet de campagne introuvable.');
         }
+        return $this->saveSpellGrants($item, $request, $entityManager, $spellCatalogue);
+    }
+
+    #[Route('/dnd/items/{itemId}/spell-grants', name: 'api_reference_item_spell_grants', requirements: ['itemId' => '\d+'], methods: ['PUT'])]
+    public function referenceSpellGrants(int $itemId, Request $request, EntityManagerInterface $entityManager, SpellCatalogue $spellCatalogue): JsonResponse
+    {
+        $this->denyAccessUnlessGranted('ROLE_REFERENCE_ADMIN');
+        $item = $entityManager->find(MagicItem::class, $itemId);
+        if (!$item || $item->getOrigin() !== \App\Enum\ReferenceOrigin::Official || $item->getOwner() !== null || $item->getCampaign() !== null) throw $this->createNotFoundException();
+        return $this->saveSpellGrants($item, $request, $entityManager, $spellCatalogue, true);
+    }
+
+    private function saveSpellGrants(MagicItem $item, Request $request, EntityManagerInterface $entityManager, SpellCatalogue $spellCatalogue, bool $official = false): JsonResponse
+    {
         try {
             $payload = $request->toArray();
         } catch (\Throwable) {
@@ -384,6 +433,21 @@ final class MagicItemController
             $grants = $this->buildSpellGrants($item, $payload['spellGrants'], $entityManager, $spellCatalogue);
         } catch (\InvalidArgumentException $error) {
             return $this->json(['message' => $error->getMessage()], 422);
+        }
+        if ($official) {
+            foreach ($grants as $grant) {
+                if ($grant->getSpell()->getOrigin() !== \App\Enum\ReferenceOrigin::Official || $grant->getSpell()->getOwner() !== null) return $this->json(['message' => 'Seuls les sorts officiels sont autorisés.'], 422);
+            }
+            // Replacing a limited grant would discard its per-instance usage history.
+            if ($entityManager->getRepository(\App\Entity\CharacterMagicItem::class)->count(['magicItem' => $item]) > 0) {
+                $limited = static fn ($g) => $g->getCostMode() === 'limited';
+                $old = array_values(array_filter(self::presentSpellGrants($item), static fn ($g) => $g['costMode'] === 'limited'));
+                $new = array_values(array_filter($grants, $limited));
+                foreach ($old as $row) {
+                    $match = array_filter($new, static fn ($g) => $g->getSpell()->getId() === $row['spellId'] && $g->getActivation() === $row['activation'] && $g->getCost() === $row['cost'] && $g->getUsesPerReset() === $row['usesPerReset'] && $g->getResetTrigger() === $row['resetTrigger'] && $g->getCastingLevel() === $row['castingLevel'] && $g->getMaxCastingLevel() === $row['maxCastingLevel']);
+                    if (!$match) return $this->json(['message' => 'Un octroi limité déjà attribué ne peut pas être modifié ou supprimé.'], 409);
+                }
+            }
         }
         $entityManager->wrapInTransaction(function () use ($item, $grants, $entityManager): void {
             // Preserve unchanged grant IDs, so future per-instance usage counters remain stable.
@@ -398,7 +462,10 @@ final class MagicItemController
                     && $previous->getCostMode() === $grant->getCostMode()
                     && $previous->getCost() === $grant->getCost()
                     && $previous->getUsesPerReset() === $grant->getUsesPerReset()
-                    && $previous->getResetTrigger() === $grant->getResetTrigger()) {
+                    && $previous->getResetTrigger() === $grant->getResetTrigger()
+                    && $previous->getCastingLevel() === $grant->getCastingLevel()
+                    && $previous->getMaxCastingLevel() === $grant->getMaxCastingLevel()) {
+                    $previous->setFixedSaveDc($grant->getFixedSaveDc());
                     unset($existing[$spellId]);
                     continue;
                 }
@@ -418,7 +485,29 @@ final class MagicItemController
             }
             $entityManager->flush();
         });
+        if ($official) return $this->json(['id' => $item->getId(), 'spellGrants' => self::presentSpellGrants($item)]);
         return $this->json(['item' => $this->serializeItem($item)]);
+    }
+
+    private static function presentSpellGrants(MagicItem $item): array
+    {
+        return array_map(
+                static fn (MagicItemSpellGrant $grant): array => [
+                    'id' => $grant->getId(),
+                    'spellId' => $grant->getSpell()->getId(),
+                    'spellName' => $grant->getSpell()->getName(),
+                    'spellLevel' => $grant->getSpell()->getLevel(),
+                    'activation' => $grant->getActivation(),
+                    'costMode' => $grant->getCostMode(),
+                    'cost' => $grant->getCost(),
+                    'castingLevel' => $grant->getCastingLevel(),
+                    'maxCastingLevel' => $grant->getMaxCastingLevel(),
+                    'fixedSaveDc' => $grant->getFixedSaveDc(),
+                    'usesPerReset' => $grant->getUsesPerReset(),
+                    'resetTrigger' => $grant->getResetTrigger(),
+                ],
+                $item->getSpellGrants()->toArray(),
+            );
     }
 
     /** @return list<MagicItemSpellGrant> */
@@ -434,7 +523,7 @@ final class MagicItemController
         $seen = [];
         $result = [];
         foreach ($payload as $row) {
-            if (!is_array($row) || array_is_list($row) || array_diff(array_keys($row), ['spellId', 'activation', 'costMode', 'cost', 'usesPerReset', 'resetTrigger', 'castingLevel', 'maxCastingLevel'])) {
+            if (!is_array($row) || array_is_list($row) || array_diff(array_keys($row), ['spellId', 'activation', 'costMode', 'cost', 'usesPerReset', 'resetTrigger', 'castingLevel', 'maxCastingLevel', 'fixedSaveDc'])) {
                 throw new \InvalidArgumentException('Octroi de sort invalide.');
             }
             $id = $row['spellId'] ?? null;
@@ -463,7 +552,19 @@ final class MagicItemController
                 || ($castingLevel !== null && !is_int($castingLevel)) || ($maxCastingLevel !== null && !is_int($maxCastingLevel))) {
                 throw new \InvalidArgumentException('Paramètres de sort invalides.');
             }
-            $result[] = new MagicItemSpellGrant($item, $spell, $activation, $mode, $cost, $uses, $reset, $castingLevel, $maxCastingLevel);
+            $dc = $row['fixedSaveDc'] ?? null;
+            if ($dc !== null && !is_int($dc)) {
+                throw new \InvalidArgumentException('DD de sauvegarde invalide.');
+            }
+            // Older clients omit the field; preserve the existing configuration.
+            if (!array_key_exists('fixedSaveDc', $row)) {
+                foreach ($item->getSpellGrants() as $existingGrant) {
+                    if ($existingGrant->getSpell()->getId() === $spell->getId()) $dc = $existingGrant->getFixedSaveDc();
+                }
+            }
+            $grant = new MagicItemSpellGrant($item, $spell, $activation, $mode, $cost, $uses, $reset, $castingLevel, $maxCastingLevel);
+            $grant->setFixedSaveDc($dc);
+            $result[] = $grant;
         }
         return $result;
     }
@@ -627,6 +728,7 @@ final class MagicItemController
             'armorType' => $item->getArmorType(),
             'baseArmorClass' => $item->getBaseArmorClass(),
             'armorClassEffects' => $item->getArmorClassEffects(),
+            'damageAffinities' => $item->getDamageAffinities(),
             'weaponProfile' => $item->getWeaponProfile(),
             'armorProfile' => $item->getArmorProfile(),
             'quantityMode' => $item->getQuantityMode(),
@@ -688,22 +790,7 @@ final class MagicItemController
                         ->toArray(),
                 ),
 
-            'spellGrants' => array_map(
-                static fn (MagicItemSpellGrant $grant): array => [
-                    'id' => $grant->getId(),
-                    'spellId' => $grant->getSpell()->getId(),
-                    'spellName' => $grant->getSpell()->getName(),
-                    'spellLevel' => $grant->getSpell()->getLevel(),
-                    'activation' => $grant->getActivation(),
-                    'costMode' => $grant->getCostMode(),
-                    'cost' => $grant->getCost(),
-                    'castingLevel' => $grant->getCastingLevel(),
-                    'maxCastingLevel' => $grant->getMaxCastingLevel(),
-                    'usesPerReset' => $grant->getUsesPerReset(),
-                    'resetTrigger' => $grant->getResetTrigger(),
-                ],
-                $item->getSpellGrants()->toArray(),
-            ),
+            'spellGrants' => self::presentSpellGrants($item),
 
             'createdAt' =>
                 $item

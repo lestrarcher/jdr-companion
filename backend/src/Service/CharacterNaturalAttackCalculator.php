@@ -151,6 +151,8 @@ final class CharacterNaturalAttackCalculator
             $damage .= ' + '.$extra['dice'].' '.$this->damageType($extra['damageType']);
         }
         $notes = [...($profile['notes'] ?? []), ...$temporary['notes']];
+        $reach = array_sum(array_column(array_filter($temporaryContributions, static fn ($r) => $r['type'] === 'reach-bonus'), 'value'));
+        if ($reach > 0) $notes[] = 'Allonge supplémentaire : +'.($reach * 1.5).' m';
         if (!$proficient) $notes[] = 'Maîtrise non acquise';
         if (!$complete) $notes[] = 'Caractéristique non renseignée.';
         if ($bonus < 0) $notes[] = 'Les dégâts ne peuvent pas être inférieurs à 0.';

@@ -81,6 +81,17 @@ class MagicItem
     #[ORM\Column(type: 'json', nullable: true)]
     private ?array $movementEffects = null;
 
+    #[ORM\Column(type: 'json', options: ['default' => '[]'])]
+    private array $damageAffinities = [];
+
+    public function getDamageAffinities(): array { return $this->damageAffinities; }
+
+    public function configureDamageAffinities(array $rows): void
+    {
+        $this->damageAffinities = \App\Service\ItemDamageAffinitySchema::validate($rows);
+        $this->touch();
+    }
+
     public function getMovementEffects(): ?array { return $this->movementEffects; }
 
     public function getWeaponProfile(): ?array { return $this->weaponProfile; }

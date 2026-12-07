@@ -49,7 +49,7 @@
   <main class="manager-content">
     @switch (activeSection()) {
       @case ('items') {
-        <app-item-reference />
+        <app-item-reference [official]="official" />
       }
       @case ('classes') {
         <app-class-manager />

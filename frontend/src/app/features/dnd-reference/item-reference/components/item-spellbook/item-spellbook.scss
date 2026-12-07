@@ -1,0 +1,8 @@
+:host { display:block; }
+.book-panel { display:grid; gap:.75rem; }
+header,.spell-row { display:flex; align-items:center; justify-content:space-between; gap:.75rem; flex-wrap:wrap; }
+button,input { font:inherit; color:inherit; background:#14131b; border:1px solid #62543b; padding:.5rem .75rem; border-radius:4px; }
+button { cursor:pointer; } button:disabled { opacity:.5; cursor:default; }
+.book-choice { text-align:left; } .active { border-color:#c6ad72; color:#c6ad72; }
+.spell-row { padding:.5rem; border-bottom:1px solid #38332a; }
+label { display:grid; gap:.4rem; }

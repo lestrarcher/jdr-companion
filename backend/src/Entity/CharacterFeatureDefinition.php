@@ -19,6 +19,18 @@ class CharacterFeatureDefinition
     #[ORM\Column(type: 'json', options: ['default' => '[]'])]
     private array $rollModifiers = [];
 
+    #[ORM\Column(type: 'json', options: ['default' => '[]'])]
+    private array $damageAffinities = [];
+
+    public function getDamageAffinities(): array { return $this->damageAffinities; }
+
+    public function configureDamageAffinities(array $affinities): static
+    {
+        $this->damageAffinities = \App\Service\DamageAffinitySchema::validate($affinities);
+        $this->touch();
+        return $this;
+    }
+
     public function getRollModifiers(): array { return $this->rollModifiers; }
 
     public function configureRollModifiers(array $modifiers): static
