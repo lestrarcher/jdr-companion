@@ -1,0 +1,26 @@
+import { Component, inject, input, output, signal } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { FormsModule } from '@angular/forms';
+import { ItemConfiguration } from '../../item-configuration';
+@Component({selector: 'app-item-charges', standalone: true, imports: [FormsModule], templateUrl: './item-charges.html', styleUrl: './item-charges.scss'})
+export class ItemCharges {
+  private readonly http = inject(HttpClient);
+  readonly item = input.required<ItemConfiguration>();
+  readonly saved = output<ItemConfiguration>();
+  protected readonly labels: Record<string,string> = {free:'Libre',hand:'Main',armor:'Armure',one:'Une main',two:'Deux mains',versatile:'Polyvalent',individual:'Individuelle',stackable:'Empilable',legacy:'Historique',none:'Aucune',manual:'Manuelle','short-rest':'Repos court','long-rest':'Repos long',daily:'À l’aube'};
+  protected draft: ItemConfiguration | null = null;
+  protected readonly busy = signal(false);
+  protected readonly error = signal('');
+  protected begin(dialog: HTMLDialogElement): void { this.draft = {...this.item()}; this.error.set(''); dialog.showModal(); }
+  protected normalize(d: ItemConfiguration): void { if (d.maximumCharges === null) d.rechargeType = 'none'; if (d.rechargeType === 'none') d.rechargeFormula = null; }
+  protected save(dialog: HTMLDialogElement): void {
+    const d = this.draft;
+    if (!d || this.busy()) return;
+    this.normalize(d);
+    this.busy.set(true); this.error.set('');
+    this.http.put<ItemConfiguration>(`/api/dnd/items/${d.id}/charges`, {maximumCharges: d.maximumCharges, rechargeType: d.rechargeType, rechargeFormula: d.rechargeFormula}).subscribe({
+      next: result => { this.saved.emit(result); this.busy.set(false); dialog.close(); this.draft = null; },
+      error: err => { this.busy.set(false); this.error.set(typeof err.error?.message === 'string' ? err.error.message : 'Enregistrement impossible.'); },
+    });
+  }
+}

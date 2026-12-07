@@ -53,6 +53,18 @@
         <div class="detail-field"><span>Poids</span><strong>{{ weight(item) }}</strong></div>
       </div>
       <section class="description"><h3>Description</h3><p>{{ item.description || 'Aucune description disponible.' }}</p></section>
+      } @else if (tab() === 'Équipement') {
+        @for (current of [item]; track current.id) {
+          <app-item-equipment [item]="current" (saved)="updateConfiguration($event)" />
+        }
+      } @else if (tab() === 'Charges') {
+        @for (current of [item]; track current.id) {
+          <app-item-charges [item]="current" (saved)="updateConfiguration($event)" />
+        }
+      } @else if (tab() === 'Sorts') {
+        @for (current of [item]; track current.id) {
+          <app-item-spells [item]="current" [grants]="current.spellGrants ?? []" (saved)="updateSpells($event)" />
+        }
       } @else if (tab() === 'Affinités') {
         @for (current of [item]; track current.id) {
           <app-item-affinities [itemId]="current.id" [affinities]="current.damageAffinities ?? []" (saved)="updateAffinities($event)" />

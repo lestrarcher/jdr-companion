@@ -6,14 +6,21 @@ import { FormsModule } from '@angular/forms';
 import { ItemAffinities } from './components/item-affinities/item-affinities';
 import { ItemDamageAffinity } from '../../../core/services/magic-item-api.service';
 
-interface Item {
+import { ItemSpells } from './components/item-spells/item-spells';
+import { MagicItemSpellGrantResponse } from '../../../core/services/magic-item-api.service';
+import { ItemConfiguration } from './item-configuration';
+import { ItemEquipment } from './components/item-equipment/item-equipment';
+import { ItemCharges } from './components/item-charges/item-charges';
+
+interface Item extends ItemConfiguration {
   id: number; name: string; englishName: string | null; description: string | null;
+  spellGrants?: MagicItemSpellGrantResponse[];
   damageAffinities?: ItemDamageAffinity[];
   category: string; rarity: string | null; priceCopper: number | null; weightGrams: number | null;
 }
 @Component({
   selector: 'app-item-reference', standalone: true,
-  imports: [CommonModule, FormsModule, ItemAffinities],
+  imports: [CommonModule, FormsModule, ItemAffinities, ItemEquipment, ItemCharges, ItemSpells],
   templateUrl: './item-reference.html', styleUrl: './item-reference.scss',
 })
 export class ItemReference {
@@ -27,6 +34,16 @@ export class ItemReference {
   readonly tabs = ['Informations', 'Équipement', 'Charges', 'Sorts', 'Armes', 'Armure', 'Bonus', 'Affinités'] as const;
   readonly tab = signal<string>('Informations');
   select(item: Item): void { this.selected.set(item); this.tab.set('Informations'); }
+  updateConfiguration(result: ItemConfiguration): void {
+    this.items.update(items => items.map(item => item.id === result.id ? {...item, ...result} : item));
+    const selected = this.selected();
+    if (selected?.id === result.id) this.selected.set({...selected, ...result});
+  }
+  updateSpells(result: {id: number; spellGrants: MagicItemSpellGrantResponse[]}): void {
+    this.items.update(items => items.map(item => item.id === result.id ? {...item, spellGrants: result.spellGrants} : item));
+    const selected = this.selected();
+    if (selected?.id === result.id) this.selected.set({...selected, spellGrants: result.spellGrants});
+  }
   updateAffinities(result: {id: number; damageAffinities: ItemDamageAffinity[]}): void {
     this.items.update(items => items.map(item => item.id === result.id ? {...item, damageAffinities: result.damageAffinities} : item));
     const selected = this.selected();

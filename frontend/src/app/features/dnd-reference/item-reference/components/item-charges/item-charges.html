@@ -1,0 +1,12 @@
+<section class="summary"><header><h3>Charges</h3><button type="button" (click)="begin(editor)">Modifier</button></header><div class="metrics"><div class="metric"><span>Charges maximales</span><strong>{{ item().maximumCharges ?? 'Aucune' }}</strong></div><div class="metric"><span>Recharge</span><strong>{{ labels[item().rechargeType] ?? 'Non définie' }}</strong></div><div class="metric"><span>Récupération</span><strong>{{ item().rechargeFormula ?? (item().rechargeType === 'none' ? '—' : 'Complète') }}</strong></div></div></section>
+<dialog #editor (cancel)="$event.preventDefault()">
+<h3>Modifier — Charges</h3>
+@if (draft; as d) {
+<fieldset [disabled]="busy()"><label>Maximum de charges (vide = aucune)<input type="number" min="1" step="1" [(ngModel)]="d.maximumCharges" (ngModelChange)="normalize(d)" /></label>
+<label>Recharge<select [(ngModel)]="d.rechargeType" [disabled]="d.maximumCharges === null" (ngModelChange)="normalize(d)"><option value="none">Aucune</option><option value="manual">Manuelle</option><option value="short-rest">Repos court</option><option value="long-rest">Repos long</option><option value="daily">À l’aube</option></select></label>
+<label>Formule (vide = recharge complète)<input [(ngModel)]="d.rechargeFormula" [disabled]="d.rechargeType === 'none'" placeholder="1d6+1" maxlength="50" /></label>
+<p>Les charges restantes sont conservées dans la limite du nouveau maximum. Une nouvelle réserve sur un objet possédé commence à zéro.</p></fieldset>
+@if (error()) { <p role="alert">{{ error() }}</p> }
+<div class="actions"><button type="button" [disabled]="busy()" (click)="editor.close()">Annuler</button><button type="button" [disabled]="busy()" (click)="save(editor)">Enregistrer</button></div>
+}
+</dialog>

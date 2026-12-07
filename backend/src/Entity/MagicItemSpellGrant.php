@@ -52,6 +52,19 @@ class MagicItemSpellGrant
     #[ORM\Column(length: 16, nullable: true)]
     private ?string $resetTrigger;
 
+    #[ORM\Column(nullable: true)]
+    private ?int $fixedSaveDc = null;
+
+    public function getFixedSaveDc(): ?int { return $this->fixedSaveDc; }
+
+    public function setFixedSaveDc(?int $dc): void
+    {
+        if ($dc !== null && ($dc < 1 || $dc > 30)) {
+            throw new \InvalidArgumentException("DD de sauvegarde invalide (1 à 30).");
+        }
+        $this->fixedSaveDc = $dc;
+    }
+
     public function __construct(
         MagicItem $magicItem,
         SpellDefinition $spell,

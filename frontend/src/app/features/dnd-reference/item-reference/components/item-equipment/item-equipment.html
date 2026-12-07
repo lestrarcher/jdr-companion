@@ -1,0 +1,13 @@
+<section class="summary"><header><h3>Équipement</h3><button type="button" (click)="begin(editor)">Modifier</button></header><div class="metrics"><div class="metric"><span>Harmonisation</span><strong>{{ item().requiresAttunement ? 'Requise' : 'Non requise' }}</strong></div><div class="metric"><span>Équipement</span><strong>{{ item().equippable ? 'Équipable' : 'Non équipable' }}</strong></div><div class="metric"><span>Emplacement</span><strong>{{ labels[item().equipmentSlot] ?? 'Non défini' }}</strong></div><div class="metric"><span>Mains</span><strong>{{ labels[item().handUsage ?? ''] ?? 'Non applicable' }}</strong></div><div class="metric"><span>Quantité</span><strong>{{ labels[item().quantityMode] ?? 'Non défini' }}</strong></div></div></section>
+<dialog #editor (cancel)="$event.preventDefault()">
+<h3>Modifier — Équipement</h3>
+@if (draft; as d) {
+<fieldset [disabled]="busy()"><label><span><input type="checkbox" [(ngModel)]="d.requiresAttunement" /> Harmonisation requise</span></label>
+<label><span><input type="checkbox" [(ngModel)]="d.equippable" (ngModelChange)="normalize(d)" /> Équipable</span></label>
+<label>Emplacement<select [(ngModel)]="d.equipmentSlot" [disabled]="!d.equippable" (ngModelChange)="normalize(d)"><option value="free">Libre</option><option value="hand">Main</option><option value="armor">Armure</option></select></label>
+@if (d.equipmentSlot === 'hand') { <label>Mains<select [(ngModel)]="d.handUsage"><option value="one">Une</option><option value="two">Deux</option><option value="versatile">Polyvalent</option></select></label> }
+<p>Le mode de quantité est recalculé automatiquement.</p></fieldset>
+@if (error()) { <p role="alert">{{ error() }}</p> }
+<div class="actions"><button type="button" [disabled]="busy()" (click)="editor.close()">Annuler</button><button type="button" [disabled]="busy()" (click)="save(editor)">Enregistrer</button></div>
+}
+</dialog>

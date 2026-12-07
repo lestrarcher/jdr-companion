@@ -45,6 +45,7 @@ export interface MagicItemSpellGrantPayload {
   cost: number;
   castingLevel?: number | null;
   maxCastingLevel?: number | null;
+  fixedSaveDc?: number | null;
   usesPerReset: number | null;
   resetTrigger: 'dawn' | 'short-rest' | 'long-rest' | 'manual' | null;
 }
