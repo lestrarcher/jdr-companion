@@ -152,6 +152,7 @@ final readonly class CharacterProfileSerializer
             'conditionalModifiers' => CharacterRollModifierCollector::collect(CharacterRollModifierCollector::fromFeatures($features, $rollAbilities), CharacterRollModifierCollector::fromEquipment($character), $temporaryContributions),
             'training' => $training,
             'weapons' => $this->weaponCalculator->calculate($character, $training, $this->infusionArmorEffects->itemProperties($character, true), $features, $temporaryContributions),
+            'damageAffinities' => CharacterDamageAffinityCollector::collect($character->getRace(), $features, $temporaryContributions),
             'damageResistances' => array_values(array_filter($temporaryContributions, static fn ($row) => $row['type'] === 'damage-resistance')),
             'temporaryRestrictions' => array_values(array_filter($temporaryContributions, static fn ($row) => $row['type'] === 'restriction')),
             'hitPoints' => $this->hitPointCalculator->calculate($character, $progressionValues, $featureContext)->toArray(),

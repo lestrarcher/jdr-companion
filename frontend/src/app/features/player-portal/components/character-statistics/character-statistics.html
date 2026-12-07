@@ -172,6 +172,12 @@
         </section>
       </div>
     }
+    @if (affinityCards().length) {
+      <section class="statistics-training" aria-label="Affinités de dégâts">
+        <div class="statistics-training__heading"><h3>Affinités de dégâts</h3></div>
+        <app-damage-affinities [affinities]="affinityCards()" />
+      </section>
+    }
     <section class="statistics-training" aria-label="Autres maîtrises et langues">
       <div class="statistics-training__heading">
         <span class="statistics-eyebrow">Formation du personnage</span>

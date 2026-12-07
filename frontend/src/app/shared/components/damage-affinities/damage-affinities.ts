@@ -17,7 +17,7 @@ export const DAMAGE_TYPES = {
 } as const;
 export type DamageType = keyof typeof DAMAGE_TYPES;
 export type DamageAffinityKind = 'resistance' | 'immunity' | 'vulnerability';
-export interface DamageAffinity { type: DamageType; kind: DamageAffinityKind; source?: string; }
+export interface DamageAffinity { type: DamageType; kind: DamageAffinityKind; source?: string; condition?: string | null; }
 export function isDamageType(value: string | undefined): value is DamageType {
   return value !== undefined && Object.hasOwn(DAMAGE_TYPES, value);
 }
@@ -35,7 +35,7 @@ export class DamageAffinities {
     for (const affinity of this.affinities()) {
       const key = `${affinity.kind}:${affinity.type}`;
       const group = groups.get(key) ?? {affinity, sources: new Set<string>()};
-      if (affinity.source) group.sources.add(affinity.source);
+      if (affinity.source || affinity.condition) group.sources.add([affinity.source, affinity.condition ? `(${affinity.condition})` : ''].filter(Boolean).join(' '));
       groups.set(key, group);
     }
     return [...groups].map(([key, {affinity, sources}]) => {

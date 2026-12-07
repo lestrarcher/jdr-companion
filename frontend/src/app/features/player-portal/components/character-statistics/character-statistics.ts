@@ -1,3 +1,4 @@
+import { DamageAffinities, DamageAffinity, isDamageType } from '../../../../shared/components/damage-affinities/damage-affinities';
 import { buildStats } from './skill-bonus';
 import { resolveRollModifiers } from './roll-modifiers';
 import { NgTemplateOutlet } from '@angular/common';
@@ -54,11 +55,14 @@ function initialOrdering(): Ordering {
 @Component({
   selector: 'app-character-statistics',
   standalone: true,
-  imports: [NgTemplateOutlet, RollIndicators],
+  imports: [NgTemplateOutlet, RollIndicators, DamageAffinities],
   templateUrl: './character-statistics.html',
   styleUrl: './character-statistics.scss',
 })
 export class CharacterStatistics {
+  readonly damageAffinities = input<NonNullable<import('@core/services/character-api.service').CharacterProfile['damageAffinities']>>([]);
+  protected readonly affinityCards = computed(() => this.damageAffinities().flatMap((row): DamageAffinity[] =>
+    isDamageType(row.damageType) ? [{type: row.damageType, kind: row.kind, source: row.source, condition: row.condition}] : []));
   readonly conditionalModifiers = input<import('@core/services/character-api.service').ConditionalModifier[]>([]);
   readonly constitutionSave = computed(() => this.saves().find(stat => stat.ability === 'constitution')!);
   readonly concentrationBonuses = computed(() => resolveRollModifiers(this.conditionalModifiers(), {category: 'saving-throw', scopes: ['constitution:concentration']}).bonuses);

@@ -23,11 +23,11 @@ describe('Damage affinities presentation', () => {
   it('deduplicates identical cards retaining sources without resolving different affinities', () => {
     const f = TestBed.createComponent(DamageAffinities);
     f.componentRef.setInput('affinities', [
-      {type: 'fire', kind: 'immunity', source: 'A'}, {type: 'fire', kind: 'immunity', source: 'B'},
+      {type: 'fire', kind: 'immunity', source: 'A'}, {type: 'fire', kind: 'immunity', source: 'B', condition: 'Non magique'},
       {type: 'cold', kind: 'vulnerability'}, {type: 'cold', kind: 'resistance'},
     ]); f.detectChanges();
     expect(f.nativeElement.querySelectorAll('li')).toHaveLength(3);
-    expect(f.nativeElement.querySelector('.bi-shield-fill').closest('li').title).toContain('A, B');
+    expect(f.nativeElement.querySelector('.bi-shield-fill').closest('li').title).toContain('A, B (Non magique)');
     expect(f.nativeElement.querySelector('.bi-arrow-down.vulnerability')).not.toBeNull();
     f.componentRef.setInput('affinities', []); f.detectChanges();
     expect(f.nativeElement.querySelector('ul')).toBeNull();

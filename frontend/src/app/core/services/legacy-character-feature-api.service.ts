@@ -64,7 +64,15 @@ export interface RollModifierDefinition {
   minimum?: number;
 }
 export interface RollModifierScopes { skills: {value: string; label: string}[]; abilities: {value: string; label: string}[]; }
+export interface DamageAffinityDefinition {
+  kind: 'resistance' | 'vulnerability' | 'immunity' | 'normal';
+  replacementGroup?: string | null;
+  rank?: number | null;
+  damageType: string;
+  condition: string | null;
+}
 export interface CharacterFeatureDefinition {
+  damageAffinities?: DamageAffinityDefinition[];
   rollModifiers?: RollModifierDefinition[];
   editable?: boolean;
   id: number;
@@ -116,6 +124,7 @@ export interface FeatureRuleListResponse {
 }
 
 export interface SaveFeaturePayload {
+  damageAffinities?: DamageAffinityDefinition[];
   rollModifiers?: RollModifierDefinition[];
   slug: string;
   name: string;

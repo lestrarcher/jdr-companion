@@ -1,3 +1,4 @@
+import { FeatureAffinities } from './components/feature-affinities/feature-affinities';
 import { FeatureModifiers } from './components/feature-modifiers/feature-modifiers';
 import { FeatureDetails } from './components/feature-details/feature-details';
 import { FeatureAttacks } from './components/feature-attacks/feature-attacks';
@@ -38,7 +39,7 @@ interface FeatureForm {
 @Component({
   selector: 'app-feature-definition-manager',
   standalone: true,
-  imports: [FormsModule, FeatureModifiers, FeatureDetails, FeatureAttacks, FeatureSpells, FeatureProficiencies, FeatureDirectAssignments, FeatureChoices],
+  imports: [FormsModule, FeatureAffinities, FeatureModifiers, FeatureDetails, FeatureAttacks, FeatureSpells, FeatureProficiencies, FeatureDirectAssignments, FeatureChoices],
   providers: [ReferenceFeatureEditorApiService, ReferenceCatalogueEditorApiService],
   templateUrl: './feature-definition-manager.html',
   styleUrl: './feature-definition-manager.scss',
@@ -142,7 +143,7 @@ export class FeatureDefinitionManager {
     });
   }
 
-  protected readonly activeEditorTab = signal<'general' | 'attacks' | 'spells' | 'proficiencies' | 'assignments' | 'choices' | 'modifiers'>('general');
+  protected readonly activeEditorTab = signal<'general' | 'attacks' | 'spells' | 'proficiencies' | 'assignments' | 'choices' | 'modifiers' | 'affinities'>('general');
   public readonly choicesOpened = signal(false);
   protected readonly choiceRows = signal<CustomChoiceRow[]>([]);
   public readonly choiceRules = signal<{ id: number; sourceName: string; unlockLevel: number }[]>([]);
@@ -475,6 +476,8 @@ export class FeatureDefinitionManager {
     });
   }
 
+  public damageAffinities: import('@core/services/legacy-character-feature-api.service').DamageAffinityDefinition[] = [];
+  public damageAffinitiesEdited = false;
   public rollModifiers: import('@core/services/legacy-character-feature-api.service').RollModifierDefinition[] = [];
   public rollModifierScopes: import('@core/services/legacy-character-feature-api.service').RollModifierScopes = { skills: [], abilities: [] };
   public rollModifiersEdited = false;
@@ -527,6 +530,8 @@ export class FeatureDefinitionManager {
     this.editProficiencies(feature.id);
     this.loadFeatureAssignments(feature.id);
     this.spellGrants.set([]); this.spellGrantEditing.set(false); this.loadSpellGrants(feature.id);
+    this.damageAffinities = structuredClone(feature.damageAffinities ?? []);
+    this.damageAffinitiesEdited = false;
     this.rollModifiers = structuredClone(feature.rollModifiers ?? []);
     this.rollModifiersEdited = false;
     this.attackEffects = structuredClone((feature as CharacterFeatureDefinition & { attackEffects?: FeatureAttackEffect[] }).attackEffects ?? []);
@@ -558,6 +563,8 @@ export class FeatureDefinitionManager {
     this.selectedFeatureId.set(null);
     this.featureAssignments.set([]);
     this.spellGrants.set([]); this.spellGrantEditing.set(false);
+    this.damageAffinities = [];
+    this.damageAffinitiesEdited = false;
     this.rollModifiers = [];
     this.rollModifiersEdited = false;
     this.attackEffects = [];
@@ -579,6 +586,7 @@ export class FeatureDefinitionManager {
     }
 
     const payload: SaveFeaturePayload & { attackEffects?: FeatureAttackEffect[] } = {
+      ...(this.damageAffinitiesEdited ? { damageAffinities: structuredClone(this.damageAffinities) } : {}),
       ...(this.rollModifiersEdited ? { rollModifiers: structuredClone(this.rollModifiers) } : {}),
       ...(this.attackEffectsEdited ? { attackEffects: this.attackEffects.map(effect => {
         const copy = { ...effect };

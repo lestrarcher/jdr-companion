@@ -13,7 +13,7 @@ use Symfony\Component\HttpKernel\Exception\{BadRequestHttpException, ConflictHtt
 /** Personal feature definitions only. Assignments and runtime remain separate. */
 final class CustomReferenceFeatureService
 {
-    private const FIELDS = ['name' => 'name', 'description' => 'description', 'resourceDefinitionId' => 'resource_definition_id', 'attackEffects' => 'attack_effects', 'rollModifiers' => 'roll_modifiers'];
+    private const FIELDS = ['name' => 'name', 'description' => 'description', 'resourceDefinitionId' => 'resource_definition_id', 'attackEffects' => 'attack_effects', 'rollModifiers' => 'roll_modifiers', 'damageAffinities' => 'damage_affinities'];
 
     public function __construct(private readonly Connection $db) {}
 
@@ -61,6 +61,7 @@ final class CustomReferenceFeatureService
             if (!is_string($activation) || FeatureActivationType::tryFrom($activation)===null || !is_bool($visible)) throw new BadRequestHttpException('Activation ou visibilité invalide.');
             unset($payload['activationType'],$payload['visible']);
             $current=['name'=>$row['name']??'','description'=>$row['description']??null,'resourceDefinitionId'=>isset($row['resource_definition_id'])?(int)$row['resource_definition_id']:null];
+            $current['damageAffinities'] = $this->damageAffinities($row ?? []);
             $current['rollModifiers'] = $this->rollModifiers($row ?? []);
             $current['attackEffects'] = $this->attackEffects($row ?? []);
             $data=$this->validate($payload,$current);
@@ -75,6 +76,7 @@ final class CustomReferenceFeatureService
             $this->validateResource($data['resourceDefinitionId'],$actor);
             if ($official && $data['resourceDefinitionId']!==null && !$this->db->fetchOne("SELECT 1 FROM trackable_resource_definition WHERE id=? AND origin='OFFICIAL' AND owner_id IS NULL",[$data['resourceDefinitionId']])) throw new BadRequestHttpException('Une capacité officielle exige une ressource officielle.');
             $columns=['name'=>$data['name'],'description'=>$data['description'],'resource_definition_id'=>$data['resourceDefinitionId'],'activation_type'=>$activation,'visible'=>$visible?'true':'false','updated_at'=>$this->now()];
+            $columns['damage_affinities'] = json_encode($data['damageAffinities'], JSON_THROW_ON_ERROR);
             $columns['roll_modifiers'] = json_encode($data['rollModifiers'], JSON_THROW_ON_ERROR);
             $columns['attack_effects'] = $data['attackEffects'] === null ? null : json_encode($data['attackEffects'], JSON_THROW_ON_ERROR);
             try {
@@ -110,11 +112,11 @@ final class CustomReferenceFeatureService
                 $this->validateResource($data['resourceDefinitionId'], $owner);
                 $id = $this->db->fetchOne(
                     'INSERT INTO character_feature_definition
-                     (slug, name, description, activation_type, visible, custom, origin, owner_id, resource_definition_id, created_at, updated_at, attack_effects, roll_modifiers)
-                     VALUES (?, ?, ?, ?, true, true, ?, ?, ?, ?, ?, ?, ?) RETURNING id',
+                     (slug, name, description, activation_type, visible, custom, origin, owner_id, resource_definition_id, created_at, updated_at, attack_effects, roll_modifiers, damage_affinities)
+                     VALUES (?, ?, ?, ?, true, true, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id',
                     ['custom-'.bin2hex(random_bytes(16)), $data['name'], $data['description'],
                         FeatureActivationType::Passive->value, 'CUSTOM', $owner->getId(),
-                        $data['resourceDefinitionId'], $this->now(), $this->now(), $data['attackEffects'] === null ? null : json_encode($data['attackEffects'], JSON_THROW_ON_ERROR), json_encode($data['rollModifiers'], JSON_THROW_ON_ERROR)],
+                        $data['resourceDefinitionId'], $this->now(), $this->now(), $data['attackEffects'] === null ? null : json_encode($data['attackEffects'], JSON_THROW_ON_ERROR), json_encode($data['rollModifiers'], JSON_THROW_ON_ERROR), json_encode($data['damageAffinities'], JSON_THROW_ON_ERROR)],
                 );
                 return $this->get((int) $id, $owner);
             });
@@ -133,6 +135,7 @@ final class CustomReferenceFeatureService
                 'name' => $row['name'], 'description' => $row['description'],
                 'attackEffects' => $this->attackEffects($row),
                 'rollModifiers' => $this->rollModifiers($row),
+                'damageAffinities' => $this->damageAffinities($row),
                 'resourceDefinitionId' => $row['resource_definition_id'] === null ? null : (int) $row['resource_definition_id'],
             ];
             $data = $this->validate($payload, $current);
@@ -147,6 +150,7 @@ final class CustomReferenceFeatureService
             $this->db->update('character_feature_definition', [
                 'name' => $data['name'], 'description' => $data['description'],
                 'roll_modifiers' => json_encode($data['rollModifiers'], JSON_THROW_ON_ERROR),
+                'damage_affinities' => json_encode($data['damageAffinities'], JSON_THROW_ON_ERROR),
                 'attack_effects' => $data['attackEffects'] === null ? null : json_encode($data['attackEffects'], JSON_THROW_ON_ERROR),
                 'resource_definition_id' => $data['resourceDefinitionId'], 'updated_at' => $this->now(),
             ], ['id' => $id]);
@@ -219,8 +223,9 @@ final class CustomReferenceFeatureService
         if (array_diff(array_keys($payload), array_keys(self::FIELDS)) !== []) {
             throw new BadRequestHttpException('Le payload contient un champ inconnu ou interdit.');
         }
-        $data = array_replace(['attackEffects' => null, 'rollModifiers' => []], $current, $payload);
+        $data = array_replace(['attackEffects' => null, 'rollModifiers' => [], 'damageAffinities' => []], $current, $payload);
         try {
+            $data['damageAffinities'] = DamageAffinitySchema::validate($data['damageAffinities']);
             $data['rollModifiers'] = RollModifierSchema::validate($data['rollModifiers']);
             if ($data['attackEffects'] !== null) $data['attackEffects'] = FeatureAttackEffectSchema::validate($data['attackEffects']);
         } catch (\InvalidArgumentException $error) {
@@ -251,11 +256,17 @@ final class CustomReferenceFeatureService
             'id' => (int) $row['id'], 'name' => $row['name'], 'description' => $row['description'], 'slug' => $row['slug'],
             'attackEffects' => $this->attackEffects($row),
             'rollModifiers' => $this->rollModifiers($row),
+                'damageAffinities' => $this->damageAffinities($row),
             'resourceDefinition' => $row['linked_id'] === null ? null : [
                 'id' => (int) $row['linked_id'], 'name' => $row['linked_name'],
                 'slug' => $row['linked_slug'], 'origin' => $row['linked_origin'],
             ],
         ];
+    }
+
+    private function damageAffinities(array $row): array
+    {
+        return isset($row['damage_affinities']) ? json_decode($row['damage_affinities'], true, 512, JSON_THROW_ON_ERROR) : [];
     }
 
     private function rollModifiers(array $row): array

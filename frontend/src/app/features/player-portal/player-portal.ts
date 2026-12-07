@@ -140,6 +140,7 @@ export class PlayerPortal {
   }
   protected readonly effectRemoving = signal(false);
   protected readonly effectRemovalError = signal<string | null>(null);
+  protected readonly damageAffinities = signal<NonNullable<import('@core/services/character-api.service').CharacterProfile['damageAffinities']>>([]);
   protected readonly conditionalModifiers = signal<import('@core/services/character-api.service').ConditionalModifier[]>([]);
   protected activateTemporaryEffect(key: string): void {
     if (!this.canEdit() || this.saveStatus() === 'saving' || this.saveStatus() === 'error'
@@ -413,6 +414,7 @@ export class PlayerPortal {
     this.activeEffects.set(response.activeEffects ?? []);
     this.concentration.set(response.concentration ?? null);
     this.conditionalModifiers.set(response.character.conditionalModifiers ?? []);
+    this.damageAffinities.set(response.character.damageAffinities ?? []);
     this.armorClass.set(response.character.armorClass ?? null);
     this.training.set(response.character.training ?? null);
     this.weapons.set(response.character.weapons ?? []);
@@ -759,6 +761,7 @@ export class PlayerPortal {
           this.activeEffects.set(response.activeEffects ?? []);
           this.concentration.set(response.concentration ?? null);
           this.conditionalModifiers.set(response.character.conditionalModifiers ?? []);
+          this.damageAffinities.set(response.character.damageAffinities ?? []);
           this.armorClass.set(response.character.armorClass ?? null);
           this.training.set(response.character.training ?? null);
           this.weapons.set(response.character.weapons ?? []);
@@ -854,6 +857,7 @@ export class PlayerPortal {
                 this.activeEffects.set(response.activeEffects ?? []);
                 this.concentration.set(response.concentration ?? null);
                 this.conditionalModifiers.set(response.character.conditionalModifiers ?? []);
+                this.damageAffinities.set(response.character.damageAffinities ?? []);
                 this.armorClass.set(response.character.armorClass ?? null);
                 this.training.set(response.character.training ?? null);
                 this.weapons.set(response.character.weapons ?? []);
@@ -962,6 +966,7 @@ export class PlayerPortal {
       this.activeEffects.set(response.activeEffects ?? []);
       this.concentration.set(response.concentration ?? null);
       this.conditionalModifiers.set(response.character.conditionalModifiers ?? []);
+      this.damageAffinities.set(response.character.damageAffinities ?? []);
       this.armorClass.set(response.character.armorClass ?? null);
       this.training.set(response.character.training ?? null);
       this.weapons.set(response.character.weapons ?? []);

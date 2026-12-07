@@ -1,0 +1,32 @@
+<section class="natural-attack-editor">
+  <h3>Affinités de dégâts permanentes</h3>
+  <p>Ces affinités s’appliquent tant que la capacité est active. Enregistrez la capacité pour conserver vos modifications.</p>
+  @for (row of editor().damageAffinities; track $index; let i = $index) {
+    <article class="natural-attack-profile">
+      <header class="attack-header">
+        @if (row.kind === 'normal') { <span>Dégâts normaux — {{ row.damageType }}</span> } @else { <app-damage-affinities [affinities]="preview(row)" /> }
+        <div class="attack-actions">
+          <button type="button" class="grant-button" (click)="open(affinityDialog, i)">Modifier</button>
+          <button type="button" class="grant-button grant-button--danger" (click)="remove(i)">Supprimer</button>
+        </div>
+      </header>
+      @if (row.condition) { <small>{{ row.condition }}</small> }
+      @if (row.replacementGroup) { <small>Groupe : {{ row.replacementGroup }} — Rang {{ row.rank }}</small> }
+    </article>
+  }
+  <button type="button" class="grant-button" [disabled]="editor().damageAffinities.length >= 100" (click)="open(affinityDialog)">Ajouter</button>
+</section>
+<dialog #affinityDialog class="attack-dialog" (cancel)="draft = null">
+  @if (draft; as row) {
+    <h3>{{ index < 0 ? 'Ajouter' : 'Modifier' }} une affinité</h3>
+    <label>Type de dégâts<select [(ngModel)]="row.damageType" [ngModelOptions]="{standalone: true}">@for (type of types; track type[0]) { <option [value]="type[0]">{{ type[1].label }}</option> }</select></label>
+    <label>Affinité<select [(ngModel)]="row.kind" [ngModelOptions]="{standalone: true}">@for (kind of kinds; track kind.value) { <option [value]="kind.value">{{ kind.label }}</option> }</select></label>
+    @if (row.kind !== 'normal') { <label>Condition facultative<textarea [(ngModel)]="row.condition" [ngModelOptions]="{standalone: true}" maxlength="1000" placeholder="Ex. : attaques non magiques uniquement"></textarea></label> }
+    <label>Groupe de remplacement<input [(ngModel)]="row.replacementGroup" [ngModelOptions]="{standalone: true}" maxlength="100" placeholder="eneis-lightning" /></label>
+    <label>Rang de priorité<input type="number" min="1" max="10000" step="1" [(ngModel)]="row.rank" [ngModelOptions]="{standalone: true}" /></label>
+    <small>Le rang actif le plus élevé remplace les affinités du même groupe et type de dégâts.</small>
+    @if (row.kind === 'normal') { <span>Dégâts normaux — {{ row.damageType }}</span> } @else { <app-damage-affinities [affinities]="preview(row)" /> }
+    @if (error) { <p role="alert">{{ error }}</p> }
+    <footer class="attack-actions"><button type="button" class="grant-button" (click)="cancel(affinityDialog)">Annuler</button><button type="button" class="grant-button grant-button--primary" (click)="save(affinityDialog)">Valider</button></footer>
+  }
+</dialog>
