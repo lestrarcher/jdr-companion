@@ -247,6 +247,262 @@
     ]
   },
   {
+    "key": "rage",
+    "version": 2,
+    "name": "Rage",
+    "sourceType": "class-feature",
+    "sourceKey": "rage",
+    "target": "self",
+    "durationLabel": "1 minute",
+    "stackingGroup": "rage",
+    "manualRemoval": true,
+    "endOnShortRest": true,
+    "endOnLongRest": true,
+    "equipmentConditions": [],
+    "activation": {
+      "type": "bonus_action",
+      "uses": "resource",
+      "recharge": "long-rest",
+      "classSlug": "barbarian",
+      "unlimitedAtLevel": 20
+    },
+    "manualEndConditions": [
+      "Fin anticipée si vous perdez connaissance.",
+      "Avant Rage persistante (niveau 15 de barbare) : terminer si vous finissez votre tour sans avoir attaqué de créature hostile ni subi de dégâts depuis votre tour précédent.",
+      "Vous pouvez terminer la Rage par une action bonus."
+    ],
+    "modifiers": [
+      {
+        "key": "strength-checks",
+        "type": "ability-check-advantage",
+        "scope": "strength",
+        "conditions": [
+          "no-heavy-armor"
+        ]
+      },
+      {
+        "key": "strength-saves",
+        "type": "saving-throw-advantage",
+        "scope": "strength",
+        "conditions": [
+          "no-heavy-armor"
+        ]
+      },
+      {
+        "key": "melee-damage",
+        "type": "weapon-damage-bonus",
+        "scope": "melee:strength",
+        "value": 2,
+        "conditions": [
+          "no-heavy-armor"
+        ],
+        "classScaling": {
+          "class": "barbarian",
+          "steps": [
+            {
+              "level": 1,
+              "value": 2
+            },
+            {
+              "level": 9,
+              "value": 3
+            },
+            {
+              "level": 16,
+              "value": 4
+            }
+          ]
+        }
+      },
+      {
+        "key": "spellcasting",
+        "type": "restriction",
+        "scope": "spellcasting"
+      },
+      {
+        "key": "concentration",
+        "type": "restriction",
+        "scope": "concentration"
+      },
+      {
+        "key": "resist-bludgeoning",
+        "type": "damage-resistance",
+        "scope": "bludgeoning",
+        "conditions": [
+          "no-heavy-armor",
+          "not-feature:totem-warrior-bear"
+        ]
+      },
+      {
+        "key": "resist-piercing",
+        "type": "damage-resistance",
+        "scope": "piercing",
+        "conditions": [
+          "no-heavy-armor",
+          "not-feature:totem-warrior-bear"
+        ]
+      },
+      {
+        "key": "resist-slashing",
+        "type": "damage-resistance",
+        "scope": "slashing",
+        "conditions": [
+          "no-heavy-armor",
+          "not-feature:totem-warrior-bear"
+        ]
+      },
+      {
+        "key": "bear-acid",
+        "type": "damage-resistance",
+        "scope": "acid",
+        "conditions": [
+          "feature:totem-warrior-bear"
+        ]
+      },
+      {
+        "key": "bear-bludgeoning",
+        "type": "damage-resistance",
+        "scope": "bludgeoning",
+        "conditions": [
+          "feature:totem-warrior-bear"
+        ]
+      },
+      {
+        "key": "bear-cold",
+        "type": "damage-resistance",
+        "scope": "cold",
+        "conditions": [
+          "feature:totem-warrior-bear"
+        ]
+      },
+      {
+        "key": "bear-fire",
+        "type": "damage-resistance",
+        "scope": "fire",
+        "conditions": [
+          "feature:totem-warrior-bear"
+        ]
+      },
+      {
+        "key": "bear-force",
+        "type": "damage-resistance",
+        "scope": "force",
+        "conditions": [
+          "feature:totem-warrior-bear"
+        ]
+      },
+      {
+        "key": "bear-lightning",
+        "type": "damage-resistance",
+        "scope": "lightning",
+        "conditions": [
+          "feature:totem-warrior-bear"
+        ]
+      },
+      {
+        "key": "bear-necrotic",
+        "type": "damage-resistance",
+        "scope": "necrotic",
+        "conditions": [
+          "feature:totem-warrior-bear"
+        ]
+      },
+      {
+        "key": "bear-piercing",
+        "type": "damage-resistance",
+        "scope": "piercing",
+        "conditions": [
+          "feature:totem-warrior-bear"
+        ]
+      },
+      {
+        "key": "bear-poison",
+        "type": "damage-resistance",
+        "scope": "poison",
+        "conditions": [
+          "feature:totem-warrior-bear"
+        ]
+      },
+      {
+        "key": "bear-radiant",
+        "type": "damage-resistance",
+        "scope": "radiant",
+        "conditions": [
+          "feature:totem-warrior-bear"
+        ]
+      },
+      {
+        "key": "bear-slashing",
+        "type": "damage-resistance",
+        "scope": "slashing",
+        "conditions": [
+          "feature:totem-warrior-bear"
+        ]
+      },
+      {
+        "key": "bear-thunder",
+        "type": "damage-resistance",
+        "scope": "thunder",
+        "conditions": [
+          "feature:totem-warrior-bear"
+        ]
+      },
+      {
+        "key": "giant-thrown-damage",
+        "type": "weapon-damage-bonus",
+        "scope": "thrown:strength",
+        "value": 2,
+        "conditions": [
+          "no-heavy-armor",
+          "feature:giants-havoc"
+        ],
+        "classScaling": {
+          "class": "barbarian",
+          "steps": [
+            {
+              "level": 1,
+              "value": 2
+            },
+            {
+              "level": 9,
+              "value": 3
+            },
+            {
+              "level": 16,
+              "value": 4
+            }
+          ]
+        }
+      },
+      {
+        "key": "giant-reach",
+        "type": "reach-bonus",
+        "value": 1,
+        "conditions": [
+          "feature:giants-havoc",
+          "not-feature:demiurgic-colossus"
+        ]
+      },
+      {
+        "key": "colossus-reach",
+        "type": "reach-bonus",
+        "value": 2,
+        "conditions": [
+          "feature:giants-havoc",
+          "feature:demiurgic-colossus"
+        ]
+      },
+      {
+        "key": "giant-size",
+        "type": "minimum-size",
+        "scope": "large",
+        "conditions": [
+          "feature:giants-havoc"
+        ]
+      }
+    ]
+  },
+  {
     "key": "bless",
     "version": 1,
     "name": "Bénédiction",

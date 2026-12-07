@@ -33,7 +33,7 @@ final class TemporaryEffectCatalogue
     /** Explicit activation versions; historical versions remain readable via get(). */
     public function activatable(): array
     {
-        return [$this->get('bladesong', 1), $this->get('rage', 1)];
+        return [$this->get('bladesong', 1), $this->get('rage', 2)];
     }
 
     public function forSpell(?string $importKey): ?TemporaryEffectDefinition

@@ -49,4 +49,27 @@ final class RageEffectTest extends TestCase
         self::assertTrue($catalogue->get('rage', 1)->endOnShortRest);
         self::assertTrue($catalogue->get('rage', 1)->endOnLongRest);
     }
+    public function testGiantBenefitsAreConditionalAndDoNotStack(): void
+    {
+        $character = new Character(new Campaign(new User(), 'test', 'Test'), 'hero', 'Hero', Character::TYPE_PLAYER);
+        $class = new CharacterClass('barbarian', 'barbarian', 12, 1);
+        for ($i = 1; $i <= 16; ++$i) $character->addClassLevel(new CharacterClassLevel($character, $class, $i));
+        $catalogue = new TemporaryEffectCatalogue();
+        $resolver = new TemporaryEffectResolver($catalogue);
+        $effect = new CharacterActiveEffect($character, $character, 'rage', 0, 2, new \App\Entity\GameSession($character->getCampaign(), 'session', 'Session'));
+        foreach ([ [[], null], [['giants-havoc'], 1], [['giants-havoc', 'demiurgic-colossus'], 2] ] as [$features, $reach]) {
+            $context = new TemporaryEffectContext($character, featureSlugs: $features);
+            $rows = array_column($resolver->resolve([$effect], $context)['contributions'], null, 'key');
+            self::assertSame($reach, $rows['giant-reach']['value'] ?? $rows['colossus-reach']['value'] ?? null);
+            self::assertFalse(isset($rows['giant-reach'], $rows['colossus-reach']));
+            self::assertSame($reach === null ? null : 4, $rows['giant-thrown-damage']['value'] ?? null);
+            self::assertSame($reach === null ? null : 'large', $rows['giant-size']['scope'] ?? null);
+            self::assertSame([], $resolver->resolve([], $context)['contributions']);
+        }
+        $heavy = new TemporaryEffectContext($character, armorType: 'heavy', featureSlugs: ['giants-havoc']);
+        $rows = array_column($resolver->resolve([$effect], $heavy)['contributions'], null, 'key');
+        self::assertArrayNotHasKey('giant-thrown-damage', $rows);
+        self::assertSame(1, $rows['giant-reach']['value']);
+        self::assertSame(2, $catalogue->activatable()[1]->version);
+    }
 }

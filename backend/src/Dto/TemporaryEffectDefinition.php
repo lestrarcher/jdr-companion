@@ -74,7 +74,7 @@ final readonly class TemporaryEffectDefinition
                 throw new \InvalidArgumentException('Politique de ciblage invalide.');
             }
         }
-        if (!is_array($data['modifiers']) || !array_is_list($data['modifiers']) || ($data['modifiers'] === [] && $information === []) || count($data['modifiers']) > 20) {
+        if (!is_array($data['modifiers']) || !array_is_list($data['modifiers']) || ($data['modifiers'] === [] && $information === []) || count($data['modifiers']) > 32) {
             throw new \InvalidArgumentException('Liste de modificateurs invalide.');
         }
         $modifiers = $keys = [];

@@ -44,12 +44,20 @@ final readonly class TemporaryEffectModifier
             $allowed = $type === TemporaryEffectModifierType::WeaponDamageBonus ? ['key', 'type', 'scope', 'value'] : ['key', 'type', 'scope'];
             if (array_diff(array_keys($data), $allowed) || !is_string($data['scope'] ?? null)) throw new \InvalidArgumentException('Contribution invalide.');
             $valid = match ($type) {
-                TemporaryEffectModifierType::WeaponDamageBonus => $data['scope'] === 'melee:strength' && is_int($data['value'] ?? null) && $data['value'] > 0 && $data['value'] <= 30,
+                TemporaryEffectModifierType::WeaponDamageBonus => in_array($data['scope'], ['melee:strength', 'thrown:strength'], true) && is_int($data['value'] ?? null) && $data['value'] > 0 && $data['value'] <= 30,
                 TemporaryEffectModifierType::DamageResistance, TemporaryEffectModifierType::DamageVulnerability, TemporaryEffectModifierType::DamageImmunity => \App\Enum\DamageType::tryFrom($data['scope']) !== null,
                 TemporaryEffectModifierType::Restriction => in_array($data['scope'], ['spellcasting', 'concentration'], true),
             };
             if (!$valid) throw new \InvalidArgumentException('Cible de contribution invalide.');
             return new self($data['key'], $type, $data['value'] ?? null, scope: $data['scope']);
+        }
+        if ($type === TemporaryEffectModifierType::MinimumSize) {
+            if (array_diff(array_keys($data), ['key', 'type', 'scope']) || !is_string($data['scope'] ?? null) || \App\Enum\CreatureSize::tryFrom($data['scope']) === null) throw new \InvalidArgumentException('Taille invalide.');
+            return new self($data['key'], $type, scope: $data['scope']);
+        }
+        if ($type === TemporaryEffectModifierType::ReachBonus) {
+            if (array_diff(array_keys($data), ['key', 'type', 'value']) || !is_int($data['value'] ?? null) || $data['value'] < 1 || $data['value'] > 20) throw new \InvalidArgumentException('Bonus d’allonge invalide.');
+            return new self($data['key'], $type, $data['value']); // Units of 1.5 m.
         }
         $allowed = match ($type) {
             TemporaryEffectModifierType::ArmorClassFormula => ['formula'],

@@ -70,7 +70,9 @@ final readonly class CharacterActiveEffectSerializer
                 .' (formule alternative)',
             'armor-class-bonus' => 'CA : +'.$modifier['value'],
             'walking-speed-bonus' => 'Marche : +'.$modifier['value'].' m',
-            'weapon-damage-bonus' => 'Dégâts : +'.$modifier['value'].' aux attaques d’arme de corps à corps utilisant la Force (y compris naturelles et à mains nues). Aucun bonus à distance.',
+            'weapon-damage-bonus' => 'Dégâts : +'.$modifier['value'].($modifier['scope'] === 'thrown:strength' ? ' aux attaques à distance avec une arme de jet utilisant la Force.' : ' aux attaques d’arme de corps à corps utilisant la Force (y compris naturelles et à mains nues).'),
+            'reach-bonus' => 'Allonge : +'.($modifier['value'] * 1.5).' m',
+            'minimum-size' => 'Taille minimale si l’espace le permet : '.match ($modifier['scope']) {'tiny'=>'TP', 'small'=>'P', 'medium'=>'M', 'large'=>'G', 'huge'=>'TG', 'gargantuan'=>'Gig'},
             'damage-resistance', 'damage-vulnerability', 'damage-immunity' => match ($modifier['type']) {
                 'damage-resistance' => 'Résistance : ',
                 'damage-vulnerability' => 'Vulnérabilité : ',

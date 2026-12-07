@@ -64,8 +64,19 @@ final readonly class CharacterWeaponCalculator
                 }
                 if (isset($infusion['weaponNote'])) $row['notes'][] = $infusion['weaponNote'];
             }
-            $temporary = TemporaryWeaponDamage::resolve($temporaryContributions, $p['mode'], $ability);
-            if ($temporary['bonus'] && in_array('thrown', $p['properties'], true) && $p['dice'] !== null) $row['notes'][] = 'Lancer à distance : '.$p['dice'].self::signed($modifier + $damage, true).' (sans le bonus de corps à corps).';
+            $thrown = in_array('thrown', $p['properties'], true);
+            $temporary = TemporaryWeaponDamage::resolve($temporaryContributions, $p['mode'] === 'ranged' && $thrown ? 'thrown' : $p['mode'], $ability);
+            if ($thrown && $p['mode'] === 'melee' && $p['dice'] !== null) {
+                $throw = TemporaryWeaponDamage::resolve($temporaryContributions, 'thrown', $ability);
+                if ($temporary['bonus'] || $throw['bonus']) {
+                    $row['notes'][] = 'Lancer à distance : '.$p['dice'].self::signed($modifier + $damage + $throw['bonus'], true);
+                    $row['notes'] = [...$row['notes'], ...$throw['notes']];
+                }
+            }
+            if ($p['mode'] === 'melee') {
+                $reach = array_sum(array_column(array_filter($temporaryContributions, static fn ($r) => $r['type'] === 'reach-bonus'), 'value'));
+                if ($reach > 0) $row['notes'][] = 'Allonge : '.(((in_array('reach', $p['properties'], true) ? 2 : 1) + $reach) * 1.5).' m';
+            }
             $damage += $temporary['bonus'];
             $row['notes'] = [...$row['notes'], ...$temporary['notes']];
             $row['attackBonus'] = $modifier + ($proficient ? $character->getProficiencyBonus() : 0) + $attack;
