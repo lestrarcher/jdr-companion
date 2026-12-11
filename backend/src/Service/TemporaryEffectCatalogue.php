@@ -5,42 +5,56 @@ declare(strict_types=1);
 namespace App\Service;
 
 use App\Dto\TemporaryEffectDefinition;
+use Doctrine\DBAL\Connection;
+use Symfony\Contracts\Service\ResetInterface;
 
-final class TemporaryEffectCatalogue
+final class TemporaryEffectCatalogue implements ResetInterface
 {
-    /** @var array<string, TemporaryEffectDefinition> */
-    private array $definitions;
+    private ?array $definitions = null;
+    private array $active = [];
 
-    public function __construct()
+    public function __construct(private readonly Connection $connection) {}
+
+    public function reset(): void
     {
-        $rows = json_decode(file_get_contents(__DIR__.'/../../data/reference/dnd-2014-temporary-effects.json'), true, 512, JSON_THROW_ON_ERROR);
-        if (!is_array($rows) || !array_is_list($rows)) throw new \InvalidArgumentException('Catalogue invalide.');
-        $this->definitions = [];
-        foreach ($rows as $row) {
-            $definition = TemporaryEffectDefinition::fromArray($row);
-            $key = $definition->key.':'.$definition->version;
-            if (isset($this->definitions[$key])) throw new \InvalidArgumentException('Version de définition dupliquée.');
-            $this->definitions[$key] = $definition;
-        }
+        $this->definitions = null;
+        $this->active = [];
     }
 
-    /** Historical versions must remain available while occurrences reference them. */
+    private function load(): void
+    {
+        if ($this->definitions !== null) return;
+        $definitions = $active = [];
+        foreach ($this->connection->fetchAllAssociative('SELECT effect_key, version, payload, CASE WHEN enabled THEN 1 ELSE 0 END AS enabled FROM temporary_effect_definition WHERE spell_id IS NOT NULL OR feature_id IS NOT NULL ORDER BY effect_key, version') as $row) {
+            $definition = TemporaryEffectDefinition::fromArray(json_decode($row['payload'], true, 512, JSON_THROW_ON_ERROR));
+            if ($definition->key !== $row['effect_key'] || $definition->version !== (int) $row['version']) {
+                throw new \UnexpectedValueException('Identité de définition incohérente.');
+            }
+            $definitions[$definition->key.':'.$definition->version] = $definition;
+            if ((int) $row['enabled'] === 1) $active[] = $definition;
+        }
+        $this->definitions = $definitions;
+        $this->active = $active;
+    }
+
     public function get(string $key, int $version): TemporaryEffectDefinition
     {
+        $this->load();
         return $this->definitions[$key.':'.$version] ?? throw new \InvalidArgumentException('Version d’effet inconnue.');
     }
 
-    /** Explicit activation versions; historical versions remain readable via get(). */
     public function activatable(): array
     {
-        return [$this->get('bladesong', 1), $this->get('rage', 2)];
+        $this->load();
+        return array_values(array_filter($this->active, static fn ($definition) => $definition->sourceType === 'class-feature' && $definition->activation !== null));
     }
 
     public function forSpell(?string $importKey): ?TemporaryEffectDefinition
     {
-        // Explicit current versions; historical definitions remain readable by occurrences.
-        foreach ([$this->get('mage-armor', 1), $this->get('bless', 1)] as $definition) {
-            if ($importKey !== null && ($definition->spellApplication['importKey'] ?? null) === $importKey) return $definition;
+        if ($importKey === null) return null;
+        $this->load();
+        foreach ($this->active as $definition) {
+            if ($definition->sourceType === 'spell' && ($definition->spellApplication['importKey'] ?? null) === $importKey) return $definition;
         }
         return null;
     }

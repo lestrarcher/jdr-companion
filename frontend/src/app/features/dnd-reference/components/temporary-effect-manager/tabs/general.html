@@ -1,0 +1,5 @@
+<label class="field"><span>Nom</span><input [disabled]="!editable()" [ngModel]="entry().definition.name" (ngModelChange)="definitionChange.emit({name:$event})"></label>
+<p>Source : {{ entry().sourceName }}</p>
+@if(entry().sourceType!=='standalone'){<label><input type="checkbox" [disabled]="!editable()" [ngModel]="entry().enabled" (ngModelChange)="enabledChange.emit($event)"> Effet activé</label>}
+<p>{{ entry().definition.modifiers.length }} modificateurs · {{ entry().definition.durationLabel }}</p>
+@for (note of entry().definition.informationalBenefits ?? []; track $index) { <p>{{note}}</p> }

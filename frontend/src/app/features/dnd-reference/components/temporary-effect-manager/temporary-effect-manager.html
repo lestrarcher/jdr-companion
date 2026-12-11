@@ -1,0 +1,65 @@
+<section class="reference-manager">
+  <aside class="reference-manager__sidebar">
+    <header class="sidebar-header"><div><span class="eyebrow">Bibliothèque</span><h2>Effets temporaires</h2></div>
+      @if(canEdit()){<button type="button" class="icon-button" title="Créer un effet" aria-label="Créer un effet" [disabled]="saving() || loading()" (click)="createDraft()">+</button>}
+    </header>
+    <div class="filters">
+      <label class="field"><span>Rechercher</span><input type="search" placeholder="Rage, protection…" [value]="query()" (input)="query.set($any($event.target).value)"></label>
+      <label class="field"><span>Source</span><select [value]="filter()" (change)="filter.set($any($event.target).value)"><option value="all">Toutes les sources</option><option value="feature">Capacités</option><option value="spell">Sorts</option><option value="standalone">Indépendants</option></select></label>
+    </div>
+    <div class="feature-list">
+    @if(loading()){<p class="empty-state">Chargement des effets…</p>}
+    @else if(error()){<p class="empty-state">Impossible de charger les effets.</p><button class="secondary-button" (click)="load()">Réessayer</button>}
+    @else {@for(item of filtered();track item.key){<button class="feature-card" [class.feature-card--selected]="!creation() && selected()?.key===item.key" [disabled]="saving()" (click)="select(item)"><span class="feature-card__activation">{{item.sourceType==='standalone'?'Non associé':item.sourceType==='spell'?'Sort':'Capacité'}}</span><span class="feature-card__name">{{item.definition.name}}</span><span class="feature-card__resource">Version {{item.version}} @if(item.sourceType!=='standalone'){ · {{item.enabled?'Activé':'Désactivé'}}}</span></button>} @empty{<p class="empty-state">Aucun effet trouvé.</p>}}
+    </div>
+  </aside>
+  <article class="reference-manager__content">
+    @if(creation();as form){
+      <header class="content-header"><div><span class="eyebrow">{{form.copy?'Duplication':'Nouvel effet'}}</span><h2>{{form.copy?'Dupliquer un effet':'Créer un effet temporaire'}}</h2><p>{{form.copy?'Créer une copie indépendante de '+form.copy.definition.name+'.':(scope==='official'?'Créer une définition indépendante dans le référentiel officiel.':'Créer une définition indépendante dans Mes créations.')}}</p></div></header>
+      <form class="feature-form" (submit)="$event.preventDefault(); submitCreation()">
+        <label class="field"><span>Nom</span><input required [disabled]="saving()" [value]="creationName()" (input)="creationName.set($any($event.target).value)" placeholder="Ex. Rage primordiale"></label>
+        <footer class="form-actions"><button type="button" class="secondary-button" [disabled]="saving()" (click)="cancelCreation()">Annuler</button><button type="submit" class="primary-button" [disabled]="saving() || !creationName().trim()">{{form.copy?'Dupliquer':'Créer'}}</button></footer>
+      </form>
+    } @else if(draft();as item){
+      <header class="content-header"><div><span class="eyebrow">{{item.sourceType==='standalone'?(scope==='official'?'Effet temporaire officiel':'Effet temporaire personnalisé'):'Effet temporaire'}}</span><h2>{{item.definition.name}}</h2><p>{{item.sourceName}} · Version {{item.version}} · {{item.sourceType==='standalone'?'Non associé':item.enabled?'Activé':'Désactivé'}}</p>
+      @if(item.sourceType==='standalone'){<p>Non activable avant association.</p>}
+      @if(item.sourceType==='spell'){<p>Sort en lecture seule jusqu’au lot 2B.</p>}</div><div class="effect-header-actions"><button class="secondary-button" [disabled]="saving() || dirty()" (click)="createDraft(selected()!)">Dupliquer</button>@if(canEdit() && item.sourceType==='standalone'){<button class="secondary-button effect-delete" [disabled]="saving() || dirty()" (click)="requestDeletion(item)">Supprimer</button>}</div></header>
+      <nav class="feature-editor-tabs"><button [class.active]="tab()==='general'" (click)="tab.set('general')">Général</button><button [class.active]="tab()==='activation'" (click)="tab.set('activation')">Activation</button><button [class.active]="tab()==='conditions'" (click)="tab.set('conditions')">Conditions</button><button [class.active]="tab()==='duration'" (click)="tab.set('duration')">Durée et fin</button><button [class.active]="tab()==='modifiers'" (click)="tab.set('modifiers')">Modificateurs</button></nav>
+      @switch(tab()){@case('general'){<app-effect-general [entry]="item" [editable]="editable()" (definitionChange)="patch($event)" (enabledChange)="setEnabled($event)"/>}@case('activation'){<app-effect-activation [entry]="item" [editable]="editable()" (definitionChange)="patch($event)" (enabledChange)="setEnabled($event)"/>}@case('conditions'){<app-effect-conditions [entry]="item" [editable]="editable()" (definitionChange)="patch($event)" (enabledChange)="setEnabled($event)"/>}@case('duration'){<app-effect-duration [entry]="item" [editable]="editable()" (definitionChange)="patch($event)" (enabledChange)="setEnabled($event)"/>}@case('modifiers'){<app-effect-modifiers (featureSelected)="rememberFeature($event)" [featureNames]="featureNames()" [entry]="item" [editable]="editable()" (definitionChange)="patch($event)" (enabledChange)="setEnabled($event)"/>}}
+      @if(tab()==='general' && scope==='official' && canEdit() && item.sourceType==='standalone'){
+        <section class="spell-association feature-form">
+          <h3>Association à un sort officiel</h3>
+          <p>Le ciblage, la concentration et la durée sont hérités du sort. Enregistrez vos modifications avant l’association.</p>
+          <form class="spell-search" (submit)="$event.preventDefault(); searchSpells()">
+            <label class="field"><span>Rechercher un sort</span><input type="search" [disabled]="!associationAllowed()" [value]="spellQuery()" (input)="spellQuery.set($any($event.target).value)" placeholder="Ex. Bouclier de la foi"></label>
+            <button type="submit" class="secondary-button" [disabled]="!associationAllowed() || spellSearching() || spellQuery().trim().length<2">Rechercher</button>
+          </form>
+          @if(spellSearching()){<p>Recherche en cours…</p>}
+          @if(spellSearched() && !spellResults().length){<p>Aucun sort trouvé.</p>}
+          @if(spellTotal()>spellResults().length){<p>Affinez la recherche pour voir les autres résultats.</p>}
+          @if(spellResults().length){<div class="spell-results">@for(spell of spellResults();track spell.id){<button type="button" class="feature-card" [class.feature-card--selected]="associationSpell()?.id===spell.id" [disabled]="!associationAllowed()" (click)="chooseSpell(spell)"><span class="feature-card__name">{{spell.name}}</span><span class="feature-card__resource">Niveau {{spell.level}} · {{spell.targetType==='creature'?'Créature':'Ciblage à vérifier'}}</span></button>}</div>}
+          @if(associationSpell();as spell){
+            <div class="spell-preview"><strong>{{spell.name}}</strong><p>{{spell.castingTime}} · {{spell.range}}</p><p>{{spell.duration}} · Concentration : {{spell.concentration?'Oui, par le lanceur':'Non'}}</p></div>
+            <label class="field"><span>Nombre maximal de cibles au niveau de base</span><input type="number" min="1" max="12" step="1" [disabled]="!associationAllowed() || !spell.multipleTargets" [value]="maximumTargets()" (input)="maximumTargets.set($any($event.target).valueAsNumber)"></label>
+            <label class="field"><span>Cibles supplémentaires par niveau d’emplacement</span><input type="number" min="0" max="12" step="1" [disabled]="!associationAllowed() || !spell.multipleTargets" [value]="additionalTargets()" (input)="additionalTargets.set($any($event.target).valueAsNumber)"></label>
+            @if(associationProblem()){<p role="status">{{associationProblem()}}</p>}
+            <footer class="form-actions"><button type="button" class="primary-button" [disabled]="!associationAllowed() || !!associationProblem()" (click)="associateSpell()">Associer et activer</button></footer>
+          }
+        </section>
+      }
+      @if(canEdit() && item.sourceType!=='spell'){<footer class="form-actions"><button class="secondary-button" [disabled]="!dirty() || saving()" (click)="cancel()">Annuler</button><button class="primary-button" [disabled]="!dirty() || saving()" (click)="save()">Enregistrer</button>@if(dirty()){<small>Modifications non enregistrées</small>}</footer>}
+
+    } @else {<p class="empty-state">Aucun effet à consulter.</p>}
+    @if(message()){<p role="status">{{message()}}</p>}
+  </article>
+</section>
+@if(deletion();as item){
+  <div class="effect-delete-backdrop" (keydown.escape)="cancelDeletion()">
+    <section class="effect-delete-dialog" role="dialog" aria-modal="true" aria-labelledby="effect-delete-title">
+      <h2 id="effect-delete-title">Supprimer cet effet ?</h2>
+      <p>« {{item.definition.name}} » et toutes ses versions seront définitivement supprimés.</p>
+      @if(message()){<p role="alert">{{message()}}</p>}
+      <footer class="form-actions"><button type="button" class="secondary-button" [disabled]="saving()" (click)="cancelDeletion()">Annuler</button><button type="button" class="secondary-button effect-delete" [disabled]="saving()" (click)="confirmDeletion()">Supprimer définitivement</button></footer>
+    </section>
+  </div>
+}

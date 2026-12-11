@@ -54,7 +54,7 @@ final readonly class CharacterTemporaryEffectActivation
                 if (!$unlimited && $reason === null && (!is_int($current) || $current < 1)) $reason = 'Utilisations épuisées.';
                 if ($definition->equipmentFailure(TemporaryEffectContext::fromEquipment($character)) !== null) $reason = 'Équipement incompatible.';
                 foreach ($active as $effect) {
-                    if ($effect->getDefinitionVersion() !== null
+                    if ($definition->stackingPolicy === 'reject' && $effect->getDefinitionVersion() !== null
                         && $this->catalogue->get($effect->getType(), $effect->getDefinitionVersion())->stackingGroup === $definition->stackingGroup) {
                         $reason = 'Effet déjà actif.';
                     }

@@ -1,3 +1,4 @@
+import { TemporaryEffectManager } from '../components/temporary-effect-manager/temporary-effect-manager';
 import { BeastFeatureManager } from '../components/beast-feature-manager/beast-feature-manager';
 import { ItemReference } from '../item-reference/item-reference';
 import { AuthService } from '@core/services/auth.service';
@@ -25,6 +26,7 @@ type ManagerSection =
   | 'feats'
   | 'progressions'
   | 'features'
+  | 'temporary-effects'
   | 'resources'
   | 'rules'
   | 'backgrounds'
@@ -44,6 +46,7 @@ interface ManagerTab {
     { provide: REFERENCE_EDITOR_SCOPE, useFactory: () => inject(REFERENCE_VIEW_ORIGIN) === 'OFFICIAL' && inject(AuthService).user()?.roles.includes('ROLE_REFERENCE_ADMIN') ? 'official' : 'custom' },
     { provide: REFERENCE_READ_ONLY, useFactory: () => inject(REFERENCE_VIEW_ORIGIN) === 'OFFICIAL' && inject(REFERENCE_EDITOR_SCOPE) !== 'official' }],
   imports: [
+    TemporaryEffectManager,
     ClassManager,
     BeastFeatureManager,
     ItemReference,
@@ -114,6 +117,7 @@ export class FeatureManager {
       label: 'Capacités',
       description: 'Actions, passifs et pouvoirs',
     },
+    { section: 'temporary-effects', label: 'Effets temporaires', description: 'Effets, bénéfices et durées' },
     {
       section: 'resources',
       label: 'Ressources',

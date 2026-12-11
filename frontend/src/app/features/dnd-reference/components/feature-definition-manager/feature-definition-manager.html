@@ -112,8 +112,9 @@
       <button type="button" [class.active]="activeEditorTab() === 'assignments'" [attr.aria-pressed]="activeEditorTab() === 'assignments'" (click)="activeEditorTab.set('assignments')">Attributions directes</button>
       <button type="button" [class.active]="activeEditorTab() === 'modifiers'" [attr.aria-pressed]="activeEditorTab() === 'modifiers'" (click)="activeEditorTab.set('modifiers')">Modificateurs</button>
       <button type="button" [class.active]="activeEditorTab() === 'affinities'" [attr.aria-pressed]="activeEditorTab() === 'affinities'" (click)="activeEditorTab.set('affinities')">Affinités de dégâts</button>
+      <button type="button" [class.active]="activeEditorTab() === 'temporary-effects'" [attr.aria-pressed]="activeEditorTab() === 'temporary-effects'" [disabled]="selectedFeatureId() === null" (click)="activeEditorTab.set('temporary-effects')">Effets temporaires</button>
     </nav>
-    <form class="feature-form" [hidden]="activeEditorTab() === 'proficiencies' || activeEditorTab() === 'assignments' || activeEditorTab() === 'choices'" (ngSubmit)="save()">
+    <form class="feature-form" [hidden]="activeEditorTab() === 'proficiencies' || activeEditorTab() === 'assignments' || activeEditorTab() === 'choices' || activeEditorTab() === 'temporary-effects'" (ngSubmit)="save()">
       @if (readOnly()) { <p>Référence officielle en consultation.</p> }
       <fieldset [disabled]="readOnly() || submitting()" style="border:0;padding:0;margin:0;min-width:0">
       <app-feature-details [editor]="editorContext" [hidden]="activeEditorTab() !== 'general'" />
@@ -154,6 +155,11 @@
         </button>
       </footer>
     </fieldset></form>
+      @if (activeEditorTab() === 'temporary-effects') {
+        @if (selectedFeature(); as feature) {
+          <app-feature-temporary-effects [featureId]="feature.id" [featureName]="feature.name" [readOnly]="readOnly()" />
+        }
+      }
       <app-feature-proficiencies [editor]="editorContext" [hidden]="activeEditorTab() !== 'proficiencies'" />
       <app-feature-direct-assignments [editor]="editorContext" [hidden]="activeEditorTab() !== 'assignments'" />
       <app-feature-choices [editor]="editorContext" [hidden]="activeEditorTab() !== 'choices'" />

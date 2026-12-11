@@ -16,6 +16,8 @@ use PHPUnit\Framework\TestCase;
 /** All application tables are shadowed in pg_temp and rolled back. No DEV data is migrated. */
 final class TemporaryEffectsTest extends TestCase
 {
+    use \App\Tests\TemporaryEffectFixtures;
+
     private \App\Kernel $kernel;
     private EntityManagerInterface $em;
     private Connection $db;
@@ -71,7 +73,24 @@ final class TemporaryEffectsTest extends TestCase
         $this->otherState = new CharacterSessionState($otherGame, $target, $initial);
         foreach ([$owner, $campaign, $target, $this->source, $class, $level, $game, $otherGame, $this->state, $this->otherState] as $entity) $this->em->persist($entity);
         $this->em->flush();
+        $this->seedEffectDefinitions($this->em);
         $this->effects = $this->service(CharacterActiveEffectService::class);
+    }
+
+    public function testCatalogueReadsEnabledVersionsFromDatabase(): void
+    {
+        $catalogue = new \App\Service\TemporaryEffectCatalogue($this->db);
+        self::assertSame(2, $catalogue->activatable()[1]->version);
+        self::assertSame(1, $catalogue->get('rage', 1)->version);
+        $this->db->executeStatement("UPDATE temporary_effect_definition SET enabled = false WHERE effect_key = 'rage'");
+        $this->db->executeStatement("UPDATE temporary_effect_definition SET enabled = true WHERE effect_key = 'rage' AND version = 1");
+        $catalogue->reset();
+        self::assertSame(1, $catalogue->activatable()[1]->version);
+        self::assertSame(2, $catalogue->get('rage', 2)->version);
+        $this->db->executeStatement("UPDATE temporary_effect_definition SET enabled = false WHERE effect_key = 'mage-armor'");
+        $catalogue->reset();
+        self::assertNull($catalogue->forSpell('aidedd-2014:armure-de-mage'));
+        self::assertSame(1, $catalogue->get('mage-armor', 1)->version);
     }
 
     protected function tearDown(): void
@@ -103,7 +122,7 @@ final class TemporaryEffectsTest extends TestCase
             $character->addClassLevel($row); $this->em->persist($row);
         }
         $resource = new \App\Entity\TrackableResourceDefinition('rage', 'Rage', \App\Enum\ResourceRechargeType::LongRest, baseMaximum: 2);
-        $feature = (new \App\Entity\CharacterFeatureDefinition('rage', 'Rage'))->setResourceDefinition($resource);
+        $feature = $this->em->getRepository(\App\Entity\CharacterFeatureDefinition::class)->findOneBy(['slug' => 'rage'])->setResourceDefinition($resource);
         $rule = \App\Entity\CharacterFeatureRule::forClass($feature, $class, 1);
         foreach ([$resource, $feature, $rule] as $entity) $this->em->persist($entity);
         foreach ([1=>2, 3=>3, 6=>4, 12=>5, 17=>6] as $threshold => $maximum) {
@@ -223,7 +242,7 @@ final class TemporaryEffectsTest extends TestCase
 
     private function grantBladesong(): \App\Entity\CharacterFeatureDefinition
     {
-        $feature = new \App\Entity\CharacterFeatureDefinition('bladesinging-bladesong', 'Chant de lame');
+        $feature = $this->em->getRepository(\App\Entity\CharacterFeatureDefinition::class)->findOneBy(['slug' => 'bladesinging-bladesong']);
         $rule = \App\Entity\CharacterFeatureRule::forClass($feature, $this->state->getCharacter()->getClassLevels()->first()->getCharacterClass(), 1);
         $this->em->persist($feature); $this->em->persist($rule); $this->em->flush();
         // Execute the prepared migration ONLY against the temporary fixture tables, twice to check reuse.
@@ -434,10 +453,30 @@ final class TemporaryEffectsTest extends TestCase
         self::assertSame($before, $this->otherState->getState());
     }
 
+    public function testApplicationRejectsDuplicateFeature(): void
+    {
+        $this->apply('bladesong');
+        $this->expectException(\DomainException::class);
+        $this->apply('bladesong');
+    }
+
+    public function testReplacementIncludesUnflushedApplications(): void
+    {
+        $first = $this->effects->apply($this->state, $this->source, $this->state->getGameSession(), 'mage-armor', 1);
+        $second = $this->effects->apply($this->state, $this->state->getCharacter(), $this->state->getGameSession(), 'mage-armor', 1);
+        $this->em->flush();
+        self::assertNull($first->getId());
+        self::assertCount(1, $this->rows());
+        self::assertSame($second->getId(), $this->rows()[0]->getId());
+    }
+
     public function testIndependentOccurrencesNonStackingAndIdempotentRemoval(): void
     {
         $first = $this->apply('bladesong');
-        $second = $this->apply('bladesong');
+        // Historical duplicate: bypass application policy to exercise resolver safety.
+        $second = new CharacterActiveEffect($this->state->getCharacter(), $this->state->getCharacter(), 'bladesong', 0, 1, $this->state->getGameSession());
+        $this->em->persist($second);
+        $this->em->flush();
         $this->apply('mage-armor');
         $context = new TemporaryEffectContext($this->state->getCharacter(), ['intelligence' => 4]);
         $resolver = $this->service(TemporaryEffectResolver::class);
@@ -572,7 +611,7 @@ final class TemporaryEffectsTest extends TestCase
         self::assertNull($this->db->fetchOne('SELECT origin_session_id FROM character_active_effect'));
         $this->apply('mage-armor');
         $this->apply('mage-armor');
-        self::assertCount(3, $this->rows());
+        self::assertCount(2, $this->rows());
         $this->db->createSavepoint('duplicate_legacy');
         try {
             $this->db->executeStatement("INSERT INTO character_active_effect (target_character_id, source_character_id, effect_type, amount, created_at) SELECT target_character_id, source_character_id, effect_type, amount, created_at FROM character_active_effect WHERE effect_type='aid'");

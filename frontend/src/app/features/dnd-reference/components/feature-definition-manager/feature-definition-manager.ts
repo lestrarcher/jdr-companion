@@ -1,3 +1,4 @@
+import { FeatureTemporaryEffects } from './components/feature-temporary-effects/feature-temporary-effects';
 import { FeatureAffinities } from './components/feature-affinities/feature-affinities';
 import { FeatureModifiers } from './components/feature-modifiers/feature-modifiers';
 import { FeatureDetails } from './components/feature-details/feature-details';
@@ -39,7 +40,7 @@ interface FeatureForm {
 @Component({
   selector: 'app-feature-definition-manager',
   standalone: true,
-  imports: [FormsModule, FeatureAffinities, FeatureModifiers, FeatureDetails, FeatureAttacks, FeatureSpells, FeatureProficiencies, FeatureDirectAssignments, FeatureChoices],
+  imports: [FeatureTemporaryEffects, FormsModule, FeatureAffinities, FeatureModifiers, FeatureDetails, FeatureAttacks, FeatureSpells, FeatureProficiencies, FeatureDirectAssignments, FeatureChoices],
   providers: [ReferenceFeatureEditorApiService, ReferenceCatalogueEditorApiService],
   templateUrl: './feature-definition-manager.html',
   styleUrl: './feature-definition-manager.scss',
@@ -143,7 +144,7 @@ export class FeatureDefinitionManager {
     });
   }
 
-  protected readonly activeEditorTab = signal<'general' | 'attacks' | 'spells' | 'proficiencies' | 'assignments' | 'choices' | 'modifiers' | 'affinities'>('general');
+  protected readonly activeEditorTab = signal<'general' | 'attacks' | 'spells' | 'proficiencies' | 'assignments' | 'choices' | 'modifiers' | 'affinities' | 'temporary-effects'>('general');
   public readonly choicesOpened = signal(false);
   protected readonly choiceRows = signal<CustomChoiceRow[]>([]);
   public readonly choiceRules = signal<{ id: number; sourceName: string; unlockLevel: number }[]>([]);

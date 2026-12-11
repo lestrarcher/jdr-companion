@@ -1,0 +1,45 @@
+<section class="effect-editor">
+  <h3>Effet temporaire</h3>
+  @if (error()) { <p role="alert">{{ error() }}</p> }
+  @if (message()) { <p role="status">{{ message() }}</p> }
+  @if (!loaded()) { <button class="secondary-button" type="button" [disabled]="busy()" (click)="load()">{{ busy() ? 'Chargement…' : 'Recharger' }}</button> }
+  @if (loaded()) {
+    <p>{{ version ? 'Version ' + version : 'Aucune définition enregistrée' }} · Action bonus, sur soi, récupération au repos long.</p>
+    <fieldset [disabled]="busy() || readOnly() || !editable">
+      <label><input type="checkbox" [(ngModel)]="enabled"> Définition activée</label>
+      <div class="form-grid"><label>Nom <input [(ngModel)]="name" maxlength="200"></label>
+      <label>Durée indicative <input [(ngModel)]="duration" maxlength="200"></label>
+      <label>Groupe de cumul <input [(ngModel)]="group" maxlength="50"></label>
+      <label>Politique de cumul <select [(ngModel)]="policy"><option value="reject">Refuser</option><option value="replace">Remplacer</option><option value="coexist">Coexister</option></select></label>
+      <label>Utilisations <select [(ngModel)]="uses"><option value="proficiency-bonus">Bonus de maîtrise</option><option value="resource">Ressource de classe</option></select></label>
+      @if (uses === 'resource') { <label>Slug de classe <input [(ngModel)]="classSlug"></label><label>Niveau illimité <input type="number" min="1" max="20" [(ngModel)]="unlimitedAtLevel"></label> }
+      </div><div class="panel"><h4>Équipement</h4>
+      @for (option of equipmentOptions; track option.key) { <label><input type="checkbox" [ngModel]="equipment.includes(option.key)" (ngModelChange)="toggleEquipment(option.key,$event)"> {{ option.label }}</label> }
+      </div><div class="panel"><h4>Fin de l'effet</h4>
+      <label><input type="checkbox" [(ngModel)]="shortRest"> Repos court</label>
+      <label><input type="checkbox" [(ngModel)]="longRest"> Repos long</label>
+      <label>Conditions manuelles (une par ligne) <textarea rows="4" [(ngModel)]="manual"></textarea></label>
+      <label>Bénéfices informatifs (un par ligne) <textarea rows="4" [(ngModel)]="benefits"></textarea></label>
+      </div><h4>Modificateurs</h4>
+      @for (modifier of modifiers; track modifier; let i = $index) {
+        <div class="modifier"><div class="heading"><strong>{{ labels[modifier['type']] ?? modifier['type'] }}</strong><button class="secondary-button" type="button" (click)="modifiers.splice(i,1)">Retirer</button></div>
+          <div class="form-grid">
+          @if (scopes(modifier).length) { <label>Cible<select [(ngModel)]="modifier['scope']">@if (!scopes(modifier).includes(modifier['scope'])) {<option [value]="modifier['scope']">{{ modifier['scope'] }}</option>} @for (scope of scopes(modifier); track scope) {<option [value]="scope">{{ scopeLabel(scope) }}</option>}</select></label> }
+          @if (modifier['type']==='armor-class-bonus' || (modifier['type'].endsWith('-bonus') && (modifier['type'].startsWith('skill-') || modifier['type'].startsWith('ability-check-') || modifier['type'].startsWith('saving-throw-')))) {<label><input type="checkbox" [ngModel]="!!modifier['ability']" (ngModelChange)="dynamic(modifier,$event)"> Bonus de caractéristique</label>}
+          @if (modifier['ability']) {<label>Caractéristique<select [(ngModel)]="modifier['ability']">@for (ability of abilities; track ability; let j=$index) {<option [value]="ability">{{ abilityLabels[j] }}</option>}</select></label><label>Minimum<input type="number" min="0" max="30" [(ngModel)]="modifier['minimum']"></label>}
+          @if (modifier['value'] !== undefined) {<label>Valeur {{ modifier['type']==='reach-bonus' || modifier['type']==='walking-speed-bonus' ? '(unités de 1,5 m)' : '' }}<input type="number" min="1" max="30" [(ngModel)]="modifier['value']"></label>}
+          @if (modifier['formula']; as formula) {<label>CA de base<input type="number" [(ngModel)]="formula['value']"></label><label>Libellé<input [(ngModel)]="formula['label']"></label><label>Dextérité<select [(ngModel)]="formula['dexterity']"><option value="full">Complète</option>@if(formula['dexterity']!=='full'){<option [value]="formula['dexterity']">{{formula['dexterity']}}</option>}</select></label>}
+          </div>
+          <div class="heading"><span>Conditions d’application</span><button class="secondary-button" type="button" (click)="addCondition(modifier)">Ajouter</button></div>
+          @for (condition of modifier['conditions'] ?? []; track $index; let j=$index) {<div class="heading"><input aria-label="Condition" [(ngModel)]="modifier['conditions'][j]"><button class="secondary-button" type="button" (click)="modifier['conditions'].splice(j,1)">Retirer</button></div>}
+          @if (modifier['type']==='weapon-damage-bonus') {<label><input type="checkbox" [ngModel]="!!modifier['classScaling']" (ngModelChange)="toggleScaling(modifier,$event)"> Paliers par niveau de classe</label>}
+          @if (modifier['classScaling']; as scaling) {<label>Classe (identifiant)<input [(ngModel)]="scaling['class']"></label>@for(step of scaling['steps']; track $index; let j=$index){<div class="form-grid"><label>Niveau<input type="number" min="1" max="20" [(ngModel)]="step.level"></label><label>Bonus<input type="number" min="1" max="30" [(ngModel)]="step.value"></label><button class="secondary-button" type="button" (click)="scaling['steps'].splice(j,1)">Retirer le palier</button></div>}<button class="secondary-button" type="button" (click)="scaling['steps'].push({level:20,value:1})">Ajouter un palier</button>}
+        </div>
+      }
+      <label>Type de modificateur <select [(ngModel)]="newType">@for (type of types; track type) { <option [value]="type">{{ labels[type] }}</option> }</select></label>
+      <button class="secondary-button" type="button" (click)="addModifier()" [disabled]="modifiers.length >= 32">Ajouter un modificateur</button>
+      <button class="primary-button" type="button" (click)="save()">Enregistrer l'effet</button>
+    </fieldset>
+    <button class="secondary-button" type="button" [disabled]="busy()" (click)="load()">Recharger la définition</button>
+  }
+</section>

@@ -48,6 +48,9 @@
 
   <main class="manager-content">
     @switch (activeSection()) {
+      @case ('temporary-effects') {
+        <app-temporary-effect-manager />
+      }
       @case ('items') {
         <app-item-reference [official]="official" />
       }

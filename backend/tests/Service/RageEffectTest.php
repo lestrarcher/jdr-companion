@@ -10,6 +10,8 @@ use PHPUnit\Framework\TestCase;
 
 final class RageEffectTest extends TestCase
 {
+    use \App\Tests\TemporaryEffectFixtures;
+
     public static function levels(): array { return [[1, 0, 2], [8, 8, 2], [9, 0, 3], [15, 5, 3], [16, 0, 4], [20, 0, 4]]; }
 
     #[DataProvider('levels')]
@@ -20,7 +22,7 @@ final class RageEffectTest extends TestCase
             $class = new CharacterClass($slug, $slug, 12, 1);
             for ($i = 1; $i <= $count; ++$i) $character->addClassLevel(new CharacterClassLevel($character, $class, $character->getClassLevels()->count() + 1));
         }
-        $catalogue = new TemporaryEffectCatalogue();
+        $catalogue = $this->fixtureCatalogue();
         $resolver = new TemporaryEffectResolver($catalogue);
         $effect = new CharacterActiveEffect($character, $character, 'rage', 0, 1, new \App\Entity\GameSession($character->getCampaign(), 'session', 'Session'));
         $context = new TemporaryEffectContext($character);
@@ -54,7 +56,7 @@ final class RageEffectTest extends TestCase
         $character = new Character(new Campaign(new User(), 'test', 'Test'), 'hero', 'Hero', Character::TYPE_PLAYER);
         $class = new CharacterClass('barbarian', 'barbarian', 12, 1);
         for ($i = 1; $i <= 16; ++$i) $character->addClassLevel(new CharacterClassLevel($character, $class, $i));
-        $catalogue = new TemporaryEffectCatalogue();
+        $catalogue = $this->fixtureCatalogue();
         $resolver = new TemporaryEffectResolver($catalogue);
         $effect = new CharacterActiveEffect($character, $character, 'rage', 0, 2, new \App\Entity\GameSession($character->getCampaign(), 'session', 'Session'));
         foreach ([ [[], null], [['giants-havoc'], 1], [['giants-havoc', 'demiurgic-colossus'], 2] ] as [$features, $reach]) {

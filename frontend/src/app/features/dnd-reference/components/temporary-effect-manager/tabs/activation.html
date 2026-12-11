@@ -1,0 +1,6 @@
+<p>Activation : {{ entry().sourceType === 'standalone' ? (entry().definition.activation ? 'Action bonus (préconfiguration)' : 'À définir lors de l’association') : entry().sourceType === 'spell' ? 'Lancement du sort' : 'Action bonus' }}</p>
+<p>Cible : {{ entry().sourceType === 'standalone' ? 'À définir lors de l’association' : entry().definition.target === 'self' ? 'Sur soi' : 'Personnage' }}</p>
+<p>Concentration : {{ entry().sourceType === 'standalone' ? 'À définir lors de l’association' : entry().definition.concentration ? 'Oui' : 'Non' }}</p>
+@if (entry().definition.activation; as a) { <p>Utilisations : {{ a.uses === 'proficiency-bonus' ? 'Bonus de maîtrise' : 'Ressource de la capacité' }}</p><p>Recharge : repos long</p>@if(a.unlimitedAtLevel){<p>Utilisations illimitées au niveau {{a.unlimitedAtLevel}} de la classe associée.</p>} }
+<label>Réactivation <select [disabled]="!editable()" [ngModel]="entry().definition.stackingPolicy ?? 'reject'" (ngModelChange)="definitionChange.emit({stackingPolicy:$event})"><option value="reject">Empêcher une nouvelle activation</option><option value="replace">Remplacer l’effet existant</option><option value="coexist">Instances indépendantes</option></select></label>
+<p>Les paramètres de la source restent inchangés.</p>

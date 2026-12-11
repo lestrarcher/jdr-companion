@@ -1,0 +1,5 @@
+<label>Durée indicative <input [disabled]="!editable()" [ngModel]="entry().definition.durationLabel" (ngModelChange)="definitionChange.emit({durationLabel:$event})"></label>
+<p>La durée n’est pas décomptée automatiquement.</p><h3>Fins automatisées</h3>
+<label><input type="checkbox" [disabled]="!editable()" [ngModel]="entry().definition.endOnShortRest" (ngModelChange)="definitionChange.emit({endOnShortRest:$event})"> Repos court</label>
+<label><input type="checkbox" [disabled]="!editable()" [ngModel]="entry().definition.endOnLongRest" (ngModelChange)="definitionChange.emit({endOnLongRest:$event})"> Repos long</label>
+<h3>Fins manuelles</h3><label>Une condition par ligne<textarea rows="5" [disabled]="!editable()" [ngModel]="(entry().definition.manualEndConditions ?? []).join('\n')" (ngModelChange)="manual($event)"></textarea></label>

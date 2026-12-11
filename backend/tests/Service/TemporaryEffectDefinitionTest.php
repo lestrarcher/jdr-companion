@@ -12,11 +12,16 @@ use PHPUnit\Framework\TestCase;
 
 final class TemporaryEffectDefinitionTest extends TestCase
 {
+    use \App\Tests\TemporaryEffectFixtures;
+
     public function testPilotPoliciesAndTashaMetadata(): void
     {
-        $catalogue = new TemporaryEffectCatalogue();
+        $catalogue = $this->fixtureCatalogue();
         $mage = $catalogue->get('mage-armor', 1);
         $song = $catalogue->get('bladesong', 1);
+        self::assertSame('replace', $mage->stackingPolicy);
+        self::assertSame('reject', $song->stackingPolicy);
+        self::assertSame('coexist', $catalogue->get('bless', 1)->stackingPolicy);
         self::assertSame('8 heures', $mage->durationLabel);
         self::assertFalse($mage->endOnShortRest);
         self::assertTrue($mage->endOnLongRest);
@@ -31,7 +36,7 @@ final class TemporaryEffectDefinitionTest extends TestCase
 
     public function testInformationalEffectHasNoMechanicalContributions(): void
     {
-        $catalogue = new TemporaryEffectCatalogue();
+        $catalogue = $this->fixtureCatalogue();
         $definition = $catalogue->get('bless', 1);
         self::assertSame([], $definition->modifiers);
         self::assertNotEmpty($definition->informationalBenefits);
@@ -48,7 +53,7 @@ final class TemporaryEffectDefinitionTest extends TestCase
         $mage = new CharacterActiveEffect($target, $target, 'mage-armor', 0, 1, $session);
         $song = new CharacterActiveEffect($target, $target, 'bladesong', 0, 1, $session);
         $otherSong = new CharacterActiveEffect($target, $target, 'bladesong', 0, 1, $session);
-        $resolver = new TemporaryEffectResolver(new TemporaryEffectCatalogue());
+        $resolver = new TemporaryEffectResolver($this->fixtureCatalogue());
         $negative = $resolver->resolve([$mage, $song, $otherSong], new TemporaryEffectContext($target, ['intelligence' => -2]));
         self::assertCount(5, $negative['contributions']);
         self::assertSame('non-stacking', $negative['excluded'][0]['reason']);
@@ -68,7 +73,7 @@ final class TemporaryEffectDefinitionTest extends TestCase
     public function testEquipmentPoliciesDistinguishLightArmorAndShield(): void
     {
         $target = new Character($this->createMock(Campaign::class), 'hero', 'Hero', Character::TYPE_PLAYER);
-        $catalogue = new TemporaryEffectCatalogue();
+        $catalogue = $this->fixtureCatalogue();
         self::assertNull($catalogue->get('mage-armor', 1)->equipmentFailure(new TemporaryEffectContext($target, shield: true)));
         self::assertNotNull($catalogue->get('mage-armor', 1)->equipmentFailure(new TemporaryEffectContext($target, armorType: 'light')));
         self::assertNull($catalogue->get('bladesong', 1)->equipmentFailure(new TemporaryEffectContext($target, armorType: 'light')));
@@ -143,7 +148,7 @@ final class TemporaryEffectDefinitionTest extends TestCase
     #[DataProvider('invalidDefinitions')]
     public function testInvalidDefinitionsAreRejected(array $overrides): void
     {
-        $rows = json_decode(file_get_contents(__DIR__.'/../../data/reference/dnd-2014-temporary-effects.json'), true, 512, JSON_THROW_ON_ERROR);
+        $rows = self::effectRows();
         $this->expectException(\InvalidArgumentException::class);
         TemporaryEffectDefinition::fromArray(array_replace($rows[0], $overrides));
     }

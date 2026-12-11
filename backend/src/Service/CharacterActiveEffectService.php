@@ -49,6 +49,21 @@ final readonly class CharacterActiveEffectService
     {
         $this->requireTransaction();
         $definition = $this->validate($target, $source, $origin, $key, $version);
+        if ($definition->stackingPolicy !== 'coexist') {
+            foreach ($this->currentEffects($target->getCharacter()) as $existing) {
+                if ($existing->getDefinitionVersion() === null) continue;
+                $previous = $this->catalogue->get($existing->getType(), $existing->getDefinitionVersion());
+                if ($previous->stackingGroup !== $definition->stackingGroup) continue;
+                if ($definition->stackingPolicy === 'reject') {
+                    throw new \DomainException('Effet déjà actif.');
+                }
+                if ($previous->concentration) {
+                    throw new \DomainException('Impossible de remplacer un effet de concentration.');
+                }
+                if ($existing->getId() !== null) $this->em->lock($existing, LockMode::PESSIMISTIC_WRITE);
+                $this->terminate($target, $existing);
+            }
+        }
         $effect = new CharacterActiveEffect($target->getCharacter(), $source, $definition->key, 0, $version, $origin);
         $this->em->persist($effect);
         $target->setState($target->getState());
