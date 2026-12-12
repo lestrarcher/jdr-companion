@@ -108,6 +108,210 @@ final class TemporaryEffectsTest extends TestCase
         return $effect;
     }
 
+    private function grantBardicInspiration(int $level = 1, array $variants = []): CharacterSessionState
+    {
+        require_once dirname(__DIR__, 2).'/migrations/Version20261213010000.php';
+        $class = new CharacterClass('bard', 'Barde', 8, 1);
+        $resource = new \App\Entity\TrackableResourceDefinition('bardic-inspiration-uses', 'Inspirations bardiques', \App\Enum\ResourceRechargeType::LongRest, baseMaximum: 3);
+        $feature = (new \App\Entity\CharacterFeatureDefinition('bardic-inspiration', 'Inspiration bardique'))
+            ->setActivationType(\App\Enum\FeatureActivationType::BonusAction)->setResourceDefinition($resource);
+        $rule = \App\Entity\CharacterFeatureRule::forClass($feature, $class, 1);
+        $definition = new \App\Entity\TemporaryEffectDefinition(\DoctrineMigrations\Version20261213010000::definition(), null, $feature, true);
+        $session = new CharacterSessionState($this->state->getGameSession(), $this->source, $this->state->getState());
+        foreach ([$class, $resource, $feature, $rule, $definition, $session] as $entity) $this->em->persist($entity);
+        for ($i = 1; $i <= $level; ++$i) {
+            $row = new CharacterClassLevel($this->source, $class, $i);
+            $this->source->addClassLevel($row); $this->em->persist($row);
+        }
+        foreach ($variants as $slug) {
+            $variant = new \App\Entity\CharacterFeatureDefinition($slug, $slug);
+            $this->em->persist($variant);
+            $this->em->persist(\App\Entity\CharacterFeatureRule::forClass($variant, $class, 1));
+        }
+        $this->em->flush();
+        $this->service(\App\Service\TemporaryEffectCatalogue::class)->reset();
+        return $session;
+    }
+
+    public static function bardLevels(): iterable
+    {
+        foreach ([1=>'d6',4=>'d6',5=>'d8',9=>'d8',10=>'d10',14=>'d10',15=>'d12',20=>'d12'] as $level=>$die) yield [$level, $die];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('bardLevels')]
+    public function testBardicGrantSnapshotsDieAndSpendsExactlyOnce(int $level, string $die): void
+    {
+        $source = $this->grantBardicInspiration($level);
+        $this->state->getCharacter()->setInspiration(true);
+        $activation = $this->service(\App\Service\CharacterTemporaryEffectActivation::class);
+        self::assertSame($die, $activation->available($source)['bardic-inspiration']['die']);
+        $activation->activate($source, 'bardic-inspiration', $this->state, true); $this->em->flush();
+        self::assertSame(2, $activation->available($source)['bardic-inspiration']['current']);
+        $row = $this->rows()[0];
+        self::assertSame($this->source, $row->getSourceCharacter());
+        self::assertSame($die, $row->getGrantSnapshot()['die']);
+        self::assertTrue($this->state->getCharacter()->hasInspiration());
+        $view = $this->service(CharacterActiveEffectSerializer::class)->serialize([$row], TemporaryEffectContext::fromEquipment($this->state->getCharacter()))['activeEffects'][0];
+        self::assertTrue($view['consumable']); self::assertSame($die, $view['die']);
+        self::assertSame('Source', $view['sourceCharacter']['name']);
+        self::assertStringContainsString('10 minutes', $view['durationLabel']);
+        self::assertStringContainsString($die, implode(' ', $view['informationalBenefits']));
+        // The recipient's die survives subsequent source-level changes and a reload.
+        $this->source->getClassLevels()->clear();
+        self::assertSame($die, $row->getGrantSnapshot()['die']);
+        $this->em->refresh($row);
+        self::assertSame($die, $row->getGrantSnapshot()['die']);
+    }
+
+    public function testBardicNonStackingConsumptionAndManualRemovalUseOneState(): void
+    {
+        $source = $this->grantBardicInspiration();
+        $secondBard = new Character($this->source->getCampaign(), 'second-bard', 'Other bard', Character::TYPE_PLAYER);
+        $level = new CharacterClassLevel($secondBard, $this->source->getClassLevels()->first()->getCharacterClass(), 1);
+        $secondBard->addClassLevel($level);
+        $second = new CharacterSessionState($source->getGameSession(), $secondBard, $source->getState());
+        foreach ([$secondBard, $level, $second] as $entity) $this->em->persist($entity);
+        $this->em->flush();
+        $activation = $this->service(\App\Service\CharacterTemporaryEffectActivation::class);
+        $activation->activate($source, 'bardic-inspiration', $this->state, true); $this->em->flush();
+        foreach ([$source, $second] as $caster) {
+            $before = $caster->getState();
+            try { $activation->activate($caster, 'bardic-inspiration', $this->state, true); self::fail('Duplicate accepted'); }
+            catch (\DomainException) { self::assertSame($before, $caster->getState()); }
+        }
+        self::assertCount(1, $this->rows());
+        $id = $this->rows()[0]->getId();
+        $this->effects->remove($this->state, $id); $this->em->flush();
+        $this->effects->remove($this->state, $id); $this->em->flush();
+        self::assertCount(0, $this->rows());
+        self::assertSame(2, $activation->available($source)['bardic-inspiration']['current']);
+        $activation->activate($second, 'bardic-inspiration', $this->state, true); $this->em->flush();
+        self::assertSame($secondBard, $this->rows()[0]->getSourceCharacter());
+        self::assertSame(2, $activation->available($second)['bardic-inspiration']['current']);
+        // Receiving inspiration does not block the bard from granting one to someone else.
+        $activation->activate($second, 'bardic-inspiration', $source, true); $this->em->flush();
+        self::assertNull($activation->available($source)['bardic-inspiration']['unavailableReason']);
+    }
+
+    public function testBardicInvalidTargetsAndMissingConfirmationDoNotSpendResources(): void
+    {
+        $source = $this->grantBardicInspiration();
+        $activation = $this->service(\App\Service\CharacterTemporaryEffectActivation::class);
+        foreach ([[null,true],[$source,true],[$this->otherState,true],[$this->state,false]] as [$target,$confirmed]) {
+            $before = $source->getState();
+            try { $activation->activate($source, 'bardic-inspiration', $target, $confirmed); self::fail('Invalid grant accepted'); }
+            catch (\DomainException) { self::assertSame($before, $source->getState()); }
+        }
+        $this->state->setParticipating(false);
+        try { $activation->activate($source, 'bardic-inspiration', $this->state, true); self::fail('Absent target accepted'); }
+        catch (\DomainException) { self::assertSame(3, $activation->available($source)['bardic-inspiration']['current']); }
+        self::assertCount(0, $this->rows());
+        $this->state->setParticipating(true);
+        $source->setState(['resources'=>[['id'=>'bardic-inspiration-uses','currentValue'=>0]]]);
+        try { $activation->activate($source, 'bardic-inspiration', $this->state, true); self::fail('Empty resource accepted'); }
+        catch (\DomainException) { self::assertCount(0, $this->rows()); }
+    }
+
+    public function testBardicSubclassBenefitsAreCapturedAndRestDoesNotExpireEffect(): void
+    {
+        $source = $this->grantBardicInspiration(6, ['college-of-valor-combat-inspiration', 'unfailing-inspiration']);
+        $this->service(\App\Service\CharacterTemporaryEffectActivation::class)->activate($source, 'bardic-inspiration', $this->state, true);
+        $this->em->flush();
+        $info = implode(' ', $this->rows()[0]->getGrantSnapshot()['informationalBenefits']);
+        self::assertStringContainsString('Inspiration au combat', $info);
+        self::assertStringContainsString('Inspiration infaillible', $info);
+        foreach (['short-rest','long-rest'] as $rest) {
+            $this->service(CharacterRestService::class)->apply($this->state, $rest); $this->em->flush();
+            self::assertCount(1, $this->rows());
+        }
+    }
+
+    public function testBardicControllerGrantsToExplicitRecipientAndRejectsStaleReplay(): void
+    {
+        $source = $this->grantBardicInspiration();
+        $controller = $this->service(\App\Controller\PublicCharacterTemporaryEffectActivationController::class);
+        $request = new \Symfony\Component\HttpFoundation\Request(content: json_encode(['revision'=>$source->getRevision(), 'targetCharacterId'=>$this->state->getCharacter()->getId(), 'checksConfirmed'=>true]));
+        $args = [$source->getAccessToken(), 'bardic-inspiration', $request, $this->service(\App\Service\PlayerCharacterAccess::class), $this->em,
+            $this->service(\App\Service\CharacterTemporaryEffectActivation::class), $this->service(\App\Service\CharacterSessionStateSerializer::class)];
+        self::assertSame(200, $controller->activate(...$args)->getStatusCode());
+        self::assertCount(1, $this->rows());
+        $this->expectException(\Symfony\Component\HttpKernel\Exception\ConflictHttpException::class);
+        $controller->activate(...$args);
+    }
+
+    public function testBardicVersionsAndRecipientRemovalPreserveSourceResourceAndGmInspiration(): void
+    {
+        $source = $this->grantBardicInspiration(5);
+        $this->state->getCharacter()->setInspiration(true);
+        $activation = $this->service(\App\Service\CharacterTemporaryEffectActivation::class);
+        $activation->activate($source, 'bardic-inspiration', $this->state, true); $this->em->flush();
+        $effect = $this->rows()[0];
+        $owner = $this->source->getCampaign()->getOwner()->setRoles([\App\Service\SpellCatalogue::ADMIN_ROLE]);
+        $feature = $this->em->getRepository(\App\Entity\CharacterFeatureDefinition::class)->findOneBy(['slug'=>'bardic-inspiration']);
+        $payload = \DoctrineMigrations\Version20261213010000::definition();
+        $payload['informationalBenefits'] = ['Description révisée : {die}.'];
+        $saved = $this->service(\App\Service\FeatureTemporaryEffectEditor::class)->save($feature->getId(), $owner, true, ['expectedVersion'=>1, 'enabled'=>true, 'definition'=>$payload]);
+        self::assertSame(2, $saved['version']);
+        self::assertSame('other-character', $saved['definition']['target']);
+        self::assertEquals($payload['grant'], $saved['definition']['grant']);
+        self::assertSame(1, $effect->getDefinitionVersion());
+        self::assertSame('d8', $effect->getGrantSnapshot()['die']);
+        self::assertStringNotContainsString('révisée', implode(' ', $effect->getGrantSnapshot()['informationalBenefits']));
+        $controller = $this->service(\App\Controller\PublicCharacterActiveEffectController::class);
+        $args = [$this->state->getAccessToken(), $effect->getId(), $this->service(\App\Service\PlayerCharacterAccess::class), $this->effects,
+            $this->service(\App\Service\CharacterSessionStateSerializer::class), $this->em];
+        self::assertSame(200, $controller->remove(...$args)->getStatusCode());
+        self::assertSame(200, $controller->remove(...$args)->getStatusCode());
+        self::assertCount(0, $this->rows());
+        self::assertTrue($this->state->getCharacter()->hasInspiration());
+        self::assertSame(2, $activation->available($source)['bardic-inspiration']['current']);
+        $activation->activate($source, 'bardic-inspiration', $this->state, true); $this->em->flush();
+        self::assertSame(2, $this->rows()[0]->getDefinitionVersion());
+    }
+
+    public static function refusedBardicRequests(): iterable
+    {
+        foreach (['self','missing','unknown','unconfirmed','invalid-type','absent'] as $case) yield [$case];
+    }
+
+    public function testBardicMigrationSeedsWithoutOverwritingExistingConfiguration(): void
+    {
+        $this->grantBardicInspiration();
+        $this->db->executeStatement("DELETE FROM temporary_effect_definition WHERE effect_key='bardic-inspiration'");
+        $migration = new \DoctrineMigrations\Version20261213010000($this->db, new \Psr\Log\NullLogger());
+        $migration->up(new \Doctrine\DBAL\Schema\Schema());
+        // SchemaTool already created the new nullable column in pg_temp.
+        $query = $migration->getSql()[1];
+        $this->db->executeStatement($query->getStatement(), $query->getParameters());
+        $payload = json_decode($this->db->fetchOne("SELECT payload FROM temporary_effect_definition WHERE effect_key='bardic-inspiration'"), true);
+        self::assertEquals(\DoctrineMigrations\Version20261213010000::definition(), $payload);
+        $this->db->executeStatement("UPDATE temporary_effect_definition SET enabled=false WHERE effect_key='bardic-inspiration'");
+        $this->db->executeStatement($query->getStatement(), $query->getParameters());
+        self::assertSame(1, (int) $this->db->fetchOne("SELECT count(*) FROM temporary_effect_definition WHERE effect_key='bardic-inspiration'"));
+        self::assertFalse((bool) $this->db->fetchOne("SELECT enabled FROM temporary_effect_definition WHERE effect_key='bardic-inspiration'"));
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('refusedBardicRequests')]
+    public function testBardicControllerRejectsInvalidGrantWithoutSpending(string $case): void
+    {
+        $source = $this->grantBardicInspiration();
+        $before = $source->getState();
+        $data = ['revision'=>$source->getRevision(), 'targetCharacterId'=>$this->state->getCharacter()->getId(), 'checksConfirmed'=>true];
+        if ($case === 'self') $data['targetCharacterId'] = $this->source->getId();
+        if ($case === 'missing') unset($data['targetCharacterId']);
+        if ($case === 'unknown') $data['targetCharacterId'] = 999999;
+        if ($case === 'unconfirmed') $data['checksConfirmed'] = false;
+        if ($case === 'invalid-type') $data['targetCharacterId'] = (string) $data['targetCharacterId'];
+        if ($case === 'absent') { $this->state->setParticipating(false); $this->em->flush(); }
+        $response = $this->service(\App\Controller\PublicCharacterTemporaryEffectActivationController::class)->activate(
+            $source->getAccessToken(), 'bardic-inspiration', new \Symfony\Component\HttpFoundation\Request(content: json_encode($data)),
+            $this->service(\App\Service\PlayerCharacterAccess::class), $this->em, $this->service(\App\Service\CharacterTemporaryEffectActivation::class), $this->service(\App\Service\CharacterSessionStateSerializer::class));
+        self::assertSame(422, $response->getStatusCode());
+        self::assertSame($before, $source->getState());
+        self::assertSame(0, (int) $this->db->fetchOne('SELECT count(*) FROM character_active_effect'));
+        self::assertSame($before['resources'], json_decode($this->db->fetchOne('SELECT state FROM character_session_state WHERE id=?', [$source->getId()]), true)['resources']);
+    }
+
     private function grantRage(int $level = 1): void
     {
         $character = $this->state->getCharacter();

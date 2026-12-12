@@ -26,13 +26,14 @@ final readonly class TemporaryEffectDefinition
         public array $informationalBenefits,
         public bool $concentration,
         public ?array $spellApplication,
+        public ?TemporaryEffectGrant $grant,
     ) {}
 
     public static function fromArray(array $data): self
     {
         $required = ['key', 'version', 'name', 'sourceType', 'sourceKey', 'target', 'durationLabel',
             'stackingGroup', 'manualRemoval', 'endOnShortRest', 'endOnLongRest', 'equipmentConditions', 'modifiers'];
-        if (array_diff($required, array_keys($data)) || array_diff(array_keys($data), [...$required, 'activation', 'manualEndConditions', 'informationalBenefits', 'concentration', 'spellApplication', 'stackingPolicy'])) {
+        if (array_diff($required, array_keys($data)) || array_diff(array_keys($data), [...$required, 'activation', 'manualEndConditions', 'informationalBenefits', 'concentration', 'spellApplication', 'stackingPolicy', 'grant'])) {
             throw new \InvalidArgumentException('Champs de définition invalides.');
         }
         foreach (['key', 'stackingGroup'] as $field) {
@@ -47,7 +48,7 @@ final readonly class TemporaryEffectDefinition
         }
         if (!is_int($data['version']) || $data['version'] < 1
             || !in_array($data['sourceType'], ['spell', 'class-feature', 'standalone'], true)
-            || !in_array($data['target'], ['self', 'character'], true)
+            || !in_array($data['target'], ['self', 'character', 'other-character'], true)
             || $data['manualRemoval'] !== true || !is_bool($data['endOnShortRest']) || !is_bool($data['endOnLongRest'])) {
             throw new \InvalidArgumentException('Politique de définition invalide.');
         }
@@ -101,9 +102,16 @@ final readonly class TemporaryEffectDefinition
             || ($activation['type'] ?? null) !== 'bonus_action'
             || !in_array($activation['uses'] ?? null, ['proficiency-bonus', 'resource'], true) || ($activation['recharge'] ?? null) !== 'long-rest'
             || (($activation['uses'] ?? null) === 'proficiency-bonus' ? count($activation) !== 3
-                : count($activation) !== 5 || !is_string($activation['classSlug'] ?? null) || !preg_match('/\A[a-z][a-z0-9-]{0,99}\z/', $activation['classSlug']) || !is_int($activation['unlimitedAtLevel'] ?? null) || $activation['unlimitedAtLevel'] < 1 || $activation['unlimitedAtLevel'] > 20)
-            || !in_array($data['sourceType'], ['class-feature', 'standalone'], true) || $data['target'] !== 'self')) {
+                : count($activation) !== 3 && (count($activation) !== 5 || !is_string($activation['classSlug'] ?? null) || !preg_match('/\A[a-z][a-z0-9-]{0,99}\z/', $activation['classSlug']) || !is_int($activation['unlimitedAtLevel'] ?? null) || $activation['unlimitedAtLevel'] < 1 || $activation['unlimitedAtLevel'] > 20))
+            || array_diff(array_keys($activation), ['type', 'uses', 'recharge', 'classSlug', 'unlimitedAtLevel'])
+            || (isset($activation['classSlug']) !== isset($activation['unlimitedAtLevel']))
+            || !in_array($data['sourceType'], ['class-feature', 'standalone'], true))) {
             throw new \InvalidArgumentException('Configuration d’activation invalide.');
+        }
+        $grant = null;
+        if (array_key_exists('grant', $data)) {
+            if (!is_array($data['grant']) || $activation === null || $data['sourceType'] !== 'class-feature' || $policy !== 'reject') throw new \InvalidArgumentException('Attribution consommable invalide.');
+            $grant = TemporaryEffectGrant::fromArray($data['grant']);
         }
         $manual = $data['manualEndConditions'] ?? [];
         if (!is_array($manual) || !array_is_list($manual) || count($manual) > 10
@@ -112,7 +120,7 @@ final readonly class TemporaryEffectDefinition
         }
         return new self($data['key'], $data['version'], $data['name'], $data['sourceType'], $data['sourceKey'],
             $data['target'], $data['durationLabel'], $data['stackingGroup'], $policy, $data['endOnShortRest'],
-            $data['endOnLongRest'], $conditions, $modifiers, $activation, $manual, $information, $data['concentration'] ?? false, $application);
+            $data['endOnLongRest'], $conditions, $modifiers, $activation, $manual, $information, $data['concentration'] ?? false, $application, $grant);
     }
 
     public function equipmentFailure(TemporaryEffectContext $context): ?string

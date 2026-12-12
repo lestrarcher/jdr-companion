@@ -36,6 +36,7 @@ final readonly class CharacterActiveEffectService
         if ($definition->target === 'self' && !TemporaryEffectContext::sameCharacter($source, $target->getCharacter())) {
             throw new \DomainException('Cet effet ne peut cibler que sa source.');
         }
+        if ($definition->target === 'other-character' && TemporaryEffectContext::sameCharacter($source, $target->getCharacter())) throw new \DomainException('Choisissez un autre personnage.');
         if ($definition->equipmentFailure(TemporaryEffectContext::fromEquipment($target->getCharacter())) !== null) {
             throw new \DomainException('Équipement incompatible avec cet effet.');
         }

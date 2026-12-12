@@ -7,6 +7,19 @@ import { installNativeDialogStub } from '../../../../../testing/native-dialog';
 installNativeDialogStub();
 afterEach(() => TestBed.resetTestingModule());
 describe('Shared effect details', () => {
+  it.each(['Consommer','Retirer'])('removes the single bardic occurrence through %s', action => {
+    const f = TestBed.createComponent(CharacterActiveEffects);
+    f.componentRef.setInput('effects',[{id:21,type:'bardic-inspiration',name:'Inspiration bardique',amount:0,die:'d10',consumable:true,
+      sourceCharacter:{id:2,name:'Barde ami'},durationLabel:'10 minutes',informationalBenefits:['Un d10 au jet.']}]);
+    f.detectChanges(); f.nativeElement.querySelector('.effect-card').click(); f.detectChanges();
+    const dialog = f.nativeElement.querySelector('dialog') as HTMLDialogElement;
+    expect(dialog.textContent).toContain('Barde ami'); expect(dialog.textContent).toContain('d10'); expect(dialog.textContent).toContain('10 minutes');
+    const removed = vi.spyOn(f.componentInstance.removed,'emit');
+    Array.from(dialog.querySelectorAll('button')).find(b => b.textContent === action)!.click(); f.detectChanges();
+    expect(removed).not.toHaveBeenCalled();
+    Array.from(dialog.querySelectorAll('button')).find(b => b.textContent === 'Confirmer')!.click();
+    expect(removed).toHaveBeenCalledExactlyOnceWith(21);
+  });
   it.each([false,true])('preserves informative paragraphs alongside optional mechanics (hybrid: %s)', hybrid => {
     const f=TestBed.createComponent(CharacterActiveEffects);
     const text='Première ligne.\nSeconde ligne.\n\nAutre paragraphe.';

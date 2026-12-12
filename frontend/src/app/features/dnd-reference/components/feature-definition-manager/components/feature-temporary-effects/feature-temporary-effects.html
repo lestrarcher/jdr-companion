@@ -12,7 +12,7 @@
       <label>Groupe de cumul <input [(ngModel)]="group" maxlength="50"></label>
       <label>Politique de cumul <select [(ngModel)]="policy"><option value="reject">Refuser</option><option value="replace">Remplacer</option><option value="coexist">Coexister</option></select></label>
       <label>Utilisations <select [(ngModel)]="uses"><option value="proficiency-bonus">Bonus de maîtrise</option><option value="resource">Ressource de classe</option></select></label>
-      @if (uses === 'resource') { <label>Slug de classe <input [(ngModel)]="classSlug"></label><label>Niveau illimité <input type="number" min="1" max="20" [(ngModel)]="unlimitedAtLevel"></label> }
+      @if (uses === 'resource') { <label>Slug de classe (facultatif, pour les utilisations illimitées) <input [(ngModel)]="classSlug"></label>@if (classSlug.trim()) { <label>Niveau illimité <input type="number" min="1" max="20" [(ngModel)]="unlimitedAtLevel"></label> } }
       </div><div class="panel"><h4>Équipement</h4>
       @for (option of equipmentOptions; track option.key) { <label><input type="checkbox" [ngModel]="equipment.includes(option.key)" (ngModelChange)="toggleEquipment(option.key,$event)"> {{ option.label }}</label> }
       </div><div class="panel"><h4>Fin de l'effet</h4>

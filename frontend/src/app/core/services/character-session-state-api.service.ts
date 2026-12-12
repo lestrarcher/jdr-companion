@@ -33,6 +33,8 @@ export interface CharacterActionsState {
 }
 
 export interface CharacterActiveEffectSummary {
+  die?: string | null;
+  consumable?: boolean;
   informationalBenefits?: string[];
   concentration?: boolean;
   contributions?: Array<{key: string; type: string; scope?: string; label: string}>;
@@ -206,8 +208,10 @@ export class CharacterSessionStateApiService {
     );
   }
 
-  activateTemporaryEffect(accessToken: string, key: string, revision: number): Observable<CharacterSessionStateApiResponse> {
-    return this.http.post<CharacterSessionStateApiResponse>(`/api/public/characters/${encodeURIComponent(accessToken)}/temporary-effects/${encodeURIComponent(key)}`, { revision });
+  activateTemporaryEffect(accessToken: string, key: string, revision: number, targetCharacterId?: number, checksConfirmed = false): Observable<CharacterSessionStateApiResponse> {
+    return this.http.post<CharacterSessionStateApiResponse>(`/api/public/characters/${encodeURIComponent(accessToken)}/temporary-effects/${encodeURIComponent(key)}`, {
+      revision, ...(targetCharacterId === undefined ? {} : { targetCharacterId, checksConfirmed }),
+    });
   }
 
   getByAccessToken(

@@ -82,7 +82,7 @@ export class FeatureTemporaryEffects implements OnInit {
     this.error.set(''); this.message.set('');
     const modifiers = this.modifiers;
     const lines=(s:string)=>s.split('\n').map(v=>v.trim()).filter(Boolean);
-    const activation={type:'bonus_action',uses:this.uses,recharge:'long-rest',...(this.uses==='resource'?{classSlug:this.classSlug,unlimitedAtLevel:this.unlimitedAtLevel}:{})};
+    const activation={type:'bonus_action',uses:this.uses,recharge:'long-rest',...(this.uses==='resource' && this.classSlug.trim()?{classSlug:this.classSlug.trim(),unlimitedAtLevel:this.unlimitedAtLevel}:{})};
     const definition={...this.original,name:this.name,durationLabel:this.duration,stackingGroup:this.group,stackingPolicy:this.policy,endOnShortRest:this.shortRest,endOnLongRest:this.longRest,equipmentConditions:this.equipment,activation,manualEndConditions:lines(this.manual),informationalBenefits:lines(this.benefits),modifiers};
     this.busy.set(true);
     this.api.saveTemporaryEffect(this.featureId(),{expectedVersion:this.version,enabled:this.enabled,definition}).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({next:r=>{this.apply(r);this.busy.set(false);this.message.set('Nouvelle version enregistrée.');},error:e=>{this.busy.set(false);this.error.set(e.error?.detail ?? e.error?.message ?? 'Enregistrement impossible.');}});

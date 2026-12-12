@@ -366,3 +366,9 @@
     <app-resource-slot-dialog [resource]="resource" [resources]="character()?.resources ?? []" [blocked]="resourceSlotBlocked()" (closed)="selectedSlotResource.set(null)" (confirmed)="confirmResourceSlot($event)" />
   }
 </main>
+@if (pendingEffectGrant(); as activation) {
+  <app-temporary-effect-grant-dialog [activation]="activation" [accessToken]="accessToken"
+    [blocked]="!canEdit() || saveStatus() === 'saving' || saveStatus() === 'error' || !!pendingRestRequest() || preparationPending()"
+    [error]="effectRemovalError()" (closed)="pendingEffectGrant.set(null)"
+    (confirmed)="activateTemporaryEffect(activation.key, $event)" />
+}

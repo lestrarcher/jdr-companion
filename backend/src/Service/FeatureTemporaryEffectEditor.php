@@ -45,15 +45,15 @@ final readonly class FeatureTemporaryEffectEditor
             $payload = $data['definition'] ?? null;
             if (!is_array($payload) || array_is_list($payload)) throw new BadRequestHttpException('Définition requise.');
             $key = $current['definition']['key'] ?? 'feature-'.$id.'-'.bin2hex(random_bytes(8));
-            $payload = array_replace($payload, ['key'=>$key, 'version'=>$current['version']+1, 'sourceType'=>'class-feature', 'sourceKey'=>$feature['slug'], 'target'=>'self', 'manualRemoval'=>true]);
+            $payload = array_replace($payload, ['key'=>$key, 'version'=>$current['version']+1, 'sourceType'=>'class-feature', 'sourceKey'=>$feature['slug'], 'target'=>$current['definition']['target'] ?? 'self', 'manualRemoval'=>true]);
             unset($payload['spellApplication']);
             try { $definition = TemporaryEffectDefinition::fromArray($payload); }
             catch (\InvalidArgumentException $e) { throw new BadRequestHttpException($e->getMessage(), $e); }
-            if ($definition->activation === null || $definition->concentration) throw new BadRequestHttpException('Seuls les effets personnels activables sans concentration sont pris en charge.');
+            if ($definition->activation === null || $definition->concentration) throw new BadRequestHttpException('Seuls les effets activables sans concentration sont pris en charge.');
             if ($data['enabled']) {
                 if ($feature['activation_type'] !== 'bonus_action' || !$feature['resource_definition_id']) throw new BadRequestHttpException('Une capacité en action bonus avec ressource est requise.');
                 $resource = $this->db->fetchAssociative('SELECT * FROM trackable_resource_definition WHERE id=?', [$feature['resource_definition_id']]);
-                if (!$resource || $resource['recharge_type'] !== 'long-rest' || $resource['consumption_type'] !== 'counter' || ($definition->activation['uses'] === 'proficiency-bonus' && $resource['maximum_type'] !== 'proficiency-bonus')) throw new BadRequestHttpException('Ressource incompatible avec cette activation.');
+                if (!$resource || $resource['consumption_type'] !== 'counter' || ($definition->activation['uses'] === 'proficiency-bonus' && ($resource['maximum_type'] !== 'proficiency-bonus' || $resource['recharge_type'] !== 'long-rest'))) throw new BadRequestHttpException('Ressource incompatible avec cette activation.');
                 if ($resource['origin'] !== 'OFFICIAL' && ($official || (int)$resource['owner_id'] !== $actor->getId())) throw new BadRequestHttpException('Ressource inaccessible.');
             }
             $this->db->executeStatement('UPDATE temporary_effect_definition SET enabled=false WHERE feature_id=? AND enabled=true', [$id]);

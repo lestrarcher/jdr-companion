@@ -14,6 +14,24 @@ final class TemporaryEffectDefinitionTest extends TestCase
 {
     use \App\Tests\TemporaryEffectFixtures;
 
+    public function testConsumableGrantMetadataIsStrictAndUsesTheExistingActivationContract(): void
+    {
+        require_once dirname(__DIR__, 2).'/migrations/Version20261213010000.php';
+        $data = \DoctrineMigrations\Version20261213010000::definition();
+        self::assertSame('other-character', TemporaryEffectDefinition::fromArray($data)->target);
+        foreach ([
+            ['grant'=>['sourceClass'=>'bard','dieSteps'=>[['level'=>5,'sides'=>8],['level'=>1,'sides'=>6]]]],
+            ['grant'=>['sourceClass'=>'bard','dieSteps'=>[['level'=>1,'sides'=>7]]]],
+            ['grant'=>['sourceClass'=>'bard','dieSteps'=>[['level'=>1,'sides'=>6]],'manualChecks'=>['']]],
+            ['grant'=>['sourceClass'=>'bard','dieSteps'=>[['level'=>1,'sides'=>6]],'unknown'=>true]],
+            ['activation'=>['type'=>'bonus_action','uses'=>'resource','recharge'=>'long-rest','unknown'=>true]],
+            ['activation'=>null], ['stackingPolicy'=>'replace'],
+        ] as $invalid) {
+            try { TemporaryEffectDefinition::fromArray(array_replace($data, $invalid)); self::fail('Invalid grant metadata accepted'); }
+            catch (\InvalidArgumentException $exception) { self::assertNotEmpty($exception->getMessage()); }
+        }
+    }
+
     public function testPilotPoliciesAndTashaMetadata(): void
     {
         $catalogue = $this->fixtureCatalogue();
