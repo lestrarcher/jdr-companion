@@ -1,5 +1,14 @@
 <label class="field"><span>Nom</span><input [disabled]="!editable()" [ngModel]="entry().definition.name" (ngModelChange)="definitionChange.emit({name:$event})"></label>
-<p>Source : {{ entry().sourceName }}</p>
-@if(entry().sourceType!=='standalone'){<label><input type="checkbox" [disabled]="!editable()" [ngModel]="entry().enabled" (ngModelChange)="enabledChange.emit($event)"> Effet activé</label>}
+@if (entry().sourceType === 'spell') {
+  <p><strong>Sort associé : {{ entry().sourceName }}</strong></p>
+  <p>Cette relation est gérée dans l’onglet « Effets temporaires » de l’éditeur de sorts officiels.</p>
+} @else if (entry().sourceType === 'standalone') {
+  <p><strong>Aucun sort associé.</strong></p>
+  @if (entry().hasLinkedHistory) { <p>Les versions historiques sont conservées. Les modificateurs restent en lecture seule ; cet effet peut être associé à nouveau.</p> }
+} @else { <p>Source : {{ entry().sourceName }}</p> }
+@if(entry().sourceType==='feature'){<label><input type="checkbox" [disabled]="!editable()" [ngModel]="entry().enabled" (ngModelChange)="enabledChange.emit($event)"> Effet activé</label>}
 <p>{{ entry().definition.modifiers.length }} modificateurs · {{ entry().definition.durationLabel }}</p>
-@for (note of entry().definition.informationalBenefits ?? []; track $index) { <p>{{note}}</p> }
+<label class="field"><span>Description de l'effet pour le joueur</span><textarea rows="8" [disabled]="!editable()" [ngModel]="descriptionValue()" (ngModelChange)="description($event)"></textarea></label>
+<p>Décrivez les bénéfices ou les règles particulières de cet effet. Cette description est visible par le bénéficiaire tant que l'effet est actif. Elle n'entraîne aucune automatisation mécanique.</p>
+<p>Facultative avec des modificateurs. {{descriptionLength()}} / 5 000 caractères au total. Les retours à la ligne sont conservés.</p>
+@if(descriptionLength()>5000){<p role="alert">La description informative ne doit pas dépasser 5 000 caractères au total.</p>}

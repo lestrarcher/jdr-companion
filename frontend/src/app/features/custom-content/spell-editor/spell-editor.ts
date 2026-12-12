@@ -7,9 +7,10 @@ import { finalize, forkJoin, Subscription } from 'rxjs';
 import { CustomContentApiService } from '@core/services/custom-content-api.service';
 import { Spell, SpellOptions, SpellPage, SpellPayload } from '@core/models/spell.model';
 import { SpellGrants } from './spell-grants';
+import { SpellTemporaryEffects } from './spell-temporary-effects';
 
 @Component({
-  selector: 'app-spell-editor', imports: [FormsModule, SpellGrants],
+  selector: 'app-spell-editor', imports: [FormsModule, SpellGrants, SpellTemporaryEffects],
   templateUrl: './spell-editor.html', styleUrls: ['../resource-editor/resource-editor.scss', './spell-editor.scss'],
 })
 export class SpellEditor {
@@ -33,6 +34,8 @@ export class SpellEditor {
   private pending?: Subscription;
   private original = '';
   private readonly grants = viewChild(SpellGrants);
+  private readonly temporaryEffects = viewChild(SpellTemporaryEffects);
+  spellDirty(): boolean { return JSON.stringify(this.draft) !== this.original; }
   readonly busyChange = output<boolean>();
   readonly busy = signal(false);
   readonly loading = signal(false);
@@ -85,7 +88,7 @@ export class SpellEditor {
   }
 
   canDiscard(): boolean {
-    return !this.busy() && (this.grants()?.canDiscard() ?? true) && (!this.opened() || this.readOnly() || JSON.stringify(this.draft) === this.original || window.confirm('Abandonner les modifications du sort ?'));
+    return !this.busy() && (this.grants()?.canDiscard() ?? true) && (this.temporaryEffects()?.canDiscard() ?? true) && (!this.opened() || this.readOnly() || !this.spellDirty() || window.confirm('Abandonner les modifications du sort ?'));
   }
 
   close(): void {
@@ -116,7 +119,7 @@ export class SpellEditor {
   }
 
   save(): void {
-    if (this.busy() || this.readOnly() || !(this.grants()?.canDiscard() ?? true)) return;
+    if (this.busy() || this.readOnly() || !(this.grants()?.canDiscard() ?? true) || !(this.temporaryEffects()?.canDiscard() ?? true)) return;
     this.setBusy(true); this.error.set('');
     const { slug, ...update } = this.draft;
     this.api.saveSpell(this.selected()?.id ?? null, this.selected() ? update : this.draft)

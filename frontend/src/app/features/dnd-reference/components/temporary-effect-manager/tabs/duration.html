@@ -1,4 +1,5 @@
-<label>Durée indicative <input [disabled]="!editable()" [ngModel]="entry().definition.durationLabel" (ngModelChange)="definitionChange.emit({durationLabel:$event})"></label>
+<label>Durée indicative <input [disabled]="!editable() || entry().sourceType==='spell'" [ngModel]="entry().definition.durationLabel" (ngModelChange)="definitionChange.emit({durationLabel:$event})"></label>
+@if(entry().sourceType==='spell'){<p>Durée héritée du sort associé.</p>}
 <p>La durée n’est pas décomptée automatiquement.</p><h3>Fins automatisées</h3>
 <label><input type="checkbox" [disabled]="!editable()" [ngModel]="entry().definition.endOnShortRest" (ngModelChange)="definitionChange.emit({endOnShortRest:$event})"> Repos court</label>
 <label><input type="checkbox" [disabled]="!editable()" [ngModel]="entry().definition.endOnLongRest" (ngModelChange)="definitionChange.emit({endOnLongRest:$event})"> Repos long</label>

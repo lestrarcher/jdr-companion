@@ -7,6 +7,27 @@ import { installNativeDialogStub } from '../../../../../testing/native-dialog';
 installNativeDialogStub();
 afterEach(() => TestBed.resetTestingModule());
 describe('Shared effect details', () => {
+  it.each([false,true])('preserves informative paragraphs alongside optional mechanics (hybrid: %s)', hybrid => {
+    const f=TestBed.createComponent(CharacterActiveEffects);
+    const text='Première ligne.\nSeconde ligne.\n\nAutre paragraphe.';
+    f.componentRef.setInput('effects',[{id:12,type:'fixture',name:'Protection de fixture',definitionVersion:3,amount:0,durationLabel:'1 minute',
+      informationalBenefits:[text],contributions:hybrid?[{key:'armor',type:'armor-class-bonus',value:2,label:'CA : +2'}]:[],
+      sourceCharacter:{id:2,name:'Lanceur'},manualEndConditions:['Au choix du bénéficiaire'],manualRemoval:true}]);
+    f.detectChanges();f.nativeElement.querySelector('.effect-card').click();f.detectChanges();
+    const dialog=f.nativeElement.querySelector('dialog') as HTMLDialogElement;
+    const lines=Array.from(dialog.querySelectorAll('li')) as HTMLLIElement[];
+    expect(lines.some(li=>li.textContent===text)).toBe(true);
+    expect(dialog.textContent.includes('CA : +2')).toBe(hybrid);
+    expect(dialog.querySelectorAll('.detail-section')).toHaveLength(2);
+    expect(dialog.textContent).toContain('Lanceur');expect(dialog.textContent).toContain('1 minute');
+    f.componentRef.setInput('readonly',true);f.detectChanges();
+    expect(dialog.querySelector<HTMLButtonElement>('.actions button')!.disabled).toBe(true);
+    f.componentRef.setInput('readonly',false);f.detectChanges();
+    const removed=vi.spyOn(f.componentInstance.removed,'emit');
+    dialog.querySelector<HTMLButtonElement>('.actions button')!.click();f.detectChanges();
+    Array.from(dialog.querySelectorAll('button')).find(b=>b.textContent==='Confirmer')!.click();
+    expect(removed).toHaveBeenCalledExactlyOnceWith(12);
+  });
   it('shows informational benefits and concentration without numeric contributions in player and GM modes', () => {
     const f = TestBed.createComponent(CharacterActiveEffects);
     f.componentRef.setInput('effects', [{id: 8, type: 'bless', name: 'Bénédiction', definitionVersion: 1, amount: 0,

@@ -86,12 +86,21 @@
         <label class="editor-tab" for="spell-tab-sources">Sources</label>
         <input class="tab-radio" type="radio" name="spell-editor-tab" id="spell-tab-classes">
         <label class="editor-tab" for="spell-tab-classes">Classes</label>
+        @if (official && selected()?.origin === 'OFFICIAL') {
+          <input class="tab-radio" type="radio" name="spell-editor-tab" id="spell-tab-effects">
+          <label class="editor-tab" for="spell-tab-effects">Effets temporaires</label>
+        }
         @if (selected()) {
           <input class="tab-radio" type="radio" name="spell-editor-tab" id="spell-tab-grants">
           <label class="editor-tab" for="spell-tab-grants">Attributions</label>
         }
       </div>
 
+      @if (official && selected()?.origin === 'OFFICIAL') {
+        <section class="tab-panel tab-panel--effects">
+          <app-spell-temporary-effects [spell]="selected()!" [disabled]="readOnly()" [blocked]="busy()" [unsavedSpell]="spellDirty()" (busyChange)="grantBusy($event)" />
+        </section>
+      }
       <form #spellForm="ngForm" class="spell-form" (ngSubmit)="save()">
         <fieldset class="properties" [disabled]="busy() || readOnly()">
           <section class="tab-panel tab-panel--general" aria-label="Informations générales">

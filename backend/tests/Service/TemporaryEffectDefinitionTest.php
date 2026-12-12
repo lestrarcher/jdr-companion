@@ -157,6 +157,8 @@ final class TemporaryEffectDefinitionTest extends TestCase
     {
         yield [['version' => 0]];
         yield [['informationalBenefits' => ['']]];
+        yield [['informationalBenefits' => [str_repeat('é', 5001)]]];
+        yield [['informationalBenefits' => [str_repeat('a', 2500), str_repeat('b', 2501)]]];
         yield [['concentration' => 'true']];
         yield [['spellApplication' => ['importKey'=>'test', 'baseLevel'=>1, 'maximumTargets'=>3, 'additionalTargetsPerLevel'=>2]]];
         yield [['endOnShortRest' => 'false']];
@@ -169,5 +171,13 @@ final class TemporaryEffectDefinitionTest extends TestCase
             ['key' => 'same', 'type' => 'walking-speed-bonus', 'value' => 3],
             ['key' => 'same', 'type' => 'walking-speed-bonus', 'value' => 4],
         ]]];
+    }
+
+    public function testInformativeDescriptionUsesOneGlobalUnicodeLimitAndPreservesLegacyLists(): void
+    {
+        foreach ([[str_repeat('é', 5000)], array_fill(0, 20, str_repeat('x', 250)), ["Premier\n\n\nDeuxième\n", 'Historique']] as $texts) {
+            $definition = TemporaryEffectDefinition::fromArray(array_replace(self::effectRows()[0], ['informationalBenefits'=>$texts]));
+            self::assertSame($texts, $definition->informationalBenefits);
+        }
     }
 }

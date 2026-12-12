@@ -1,4 +1,5 @@
 <p>{{entry().definition.modifiers.length}} modificateurs</p>
+@if(!entry().definition.modifiers.length){<p class="empty-state">Aucun modificateur mécanique. @if(entry().definition.informationalBenefits?.length){Cet effet présente uniquement des informations au bénéficiaire.} @else {Ajoutez un modificateur ou une description dans Général avant l'association.}</p>}
 @if(editable()){<button class="modifier-action" (click)="open()">+ Ajouter un modificateur</button>}
 @for (group of groups(); track group.name) {
   <details open><summary>{{group.name}} ({{group.items.length}})</summary>
@@ -9,7 +10,7 @@
             <strong>{{affinityTitle(card.modifier)}}</strong>
             <div class="damage-types">@for(scope of card.scopes; track $index){<span>{{label(scope)}}</span>}</div>
           } @else {<strong>{{describe(card.modifier)}}</strong>}
-          @if(editable()){<div class="modifier-actions">@if(supported(card.modifier)){<button (click)="open(card.keys)">Modifier</button>}<button (click)="remove(card.keys)" [disabled]="entry().definition.modifiers.length===card.keys.length && !entry().definition.informationalBenefits?.length">Retirer</button></div>}
+          @if(editable()){<div class="modifier-actions">@if(supported(card.modifier)){<button (click)="open(card.keys)">Modifier</button>}<button (click)="remove(card.keys)" [disabled]="entry().sourceType!=='standalone' && entry().definition.modifiers.length===card.keys.length && !entry().definition.informationalBenefits?.length">Retirer</button></div>}
           @for(c of card.modifier['conditions'] ?? []; track $index){<small>{{condition(c)}}</small>}
           @if(card.modifier['classScaling']; as scaling){
             <div class="scaling">@for(step of scaling.steps; track $index){<div><small>Niveau {{step.level}} {{className(scaling.class)}}</small><strong>+{{step.value}}</strong></div>}</div>

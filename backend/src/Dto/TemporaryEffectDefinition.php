@@ -66,10 +66,13 @@ final readonly class TemporaryEffectDefinition
             throw new \InvalidArgumentException('Conditions d’équipement invalides.');
         }
         $information = $data['informationalBenefits'] ?? [];
-        if (!is_array($information) || !array_is_list($information) || count($information) > 10
-            || array_filter($information, static fn ($text) => !is_string($text) || trim($text) === '' || mb_strlen($text) > 500)
+        if (!is_array($information) || !array_is_list($information)
+            || array_filter($information, static fn ($text) => !is_string($text) || trim($text) === '')
             || (array_key_exists('concentration', $data) && !is_bool($data['concentration']))) {
             throw new \InvalidArgumentException('Informations d’effet invalides.');
+        }
+        if (array_sum(array_map(mb_strlen(...), $information)) > 5000) {
+            throw new \InvalidArgumentException('La description informative ne doit pas dépasser 5 000 caractères au total.');
         }
         $application = $data['spellApplication'] ?? null;
         if (array_key_exists('spellApplication', $data)) {

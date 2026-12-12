@@ -4,16 +4,18 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { REFERENCE_VIEW_ORIGIN } from '@core/services/reference-editor-context';
 
 import { EffectEntry, EffectDefinition } from './effect-editor.model';
+import { TemporaryEffectApi } from './temporary-effect-api.service';
 import { EffectGeneral } from './tabs/general';
 import { EffectActivation } from './tabs/activation';
 import { EffectConditions } from './tabs/conditions';
 import { EffectDuration } from './tabs/duration';
 import { EffectModifiers } from './tabs/modifiers';
-interface AssociationSpell { id:number; name:string; level:number; edition:string; importKey:string|null; castingTime:string; range:string; duration:string; concentration:boolean; targetType:string|null; multipleTargets:boolean; }
+interface AssociationSpell { id:number; name:string; level:number; edition:string; importKey:string|null; castingTime:string; range:string; duration:string; concentration:boolean; targetType:string|null; multipleTargets:boolean; multipleTargetsProgression:string|null; multipleTargetsThreshold:number|null; }
 @Component({ selector: 'app-temporary-effect-manager', standalone: true, imports: [EffectGeneral, EffectActivation, EffectConditions, EffectDuration, EffectModifiers],
   templateUrl: './temporary-effect-manager.html', styleUrl: './temporary-effect-manager.scss' })
 export class TemporaryEffectManager {
   private readonly http = inject(HttpClient);
+  private readonly effectApi = inject(TemporaryEffectApi);
   private readonly destroyRef = inject(DestroyRef);
   protected readonly scope = inject(REFERENCE_VIEW_ORIGIN) === 'OFFICIAL' ? 'official' : 'custom';
   protected readonly canEdit = signal(false);
@@ -31,12 +33,13 @@ export class TemporaryEffectManager {
   protected readonly tab=signal('general');
   protected readonly draft=signal<EffectEntry|null>(null);
   protected readonly dirty=computed(()=>!!this.draft() && JSON.stringify(this.draft())!==JSON.stringify(this.selected()));
+  protected readonly descriptionInvalid=computed(()=>(this.draft()?.definition.informationalBenefits ?? []).reduce((n,t)=>n+Array.from(t).length,0)>5000);
   protected readonly saving=signal(false);
   protected readonly message=signal('');
   protected readonly creation=signal<{copy?:EffectEntry}|null>(null);
   protected readonly creationName=signal('');
   protected cancelCreation(){if(!this.saving()){this.creation.set(null);this.message.set('');}}
-  protected readonly editable=computed(()=>this.canEdit() && (this.draft()?.sourceType==='feature' || this.draft()?.sourceType==='standalone') && !this.saving());
+  protected readonly editable=computed(()=>this.canEdit() && (this.draft()?.sourceType==='feature' || this.scope==='official' && this.draft()?.sourceType==='spell' || this.draft()?.sourceType==='standalone' && !this.draft()?.hasLinkedHistory) && !this.saving() && !this.loading());
   protected readonly spellQuery=signal('');
   protected readonly spellResults=signal<AssociationSpell[]>([]);
   protected readonly associationSpell=signal<AssociationSpell|null>(null);
@@ -45,7 +48,7 @@ export class TemporaryEffectManager {
   protected readonly spellTotal=signal(0);
   protected readonly maximumTargets=signal(1);
   protected readonly additionalTargets=signal(0);
-  protected readonly associationAllowed=computed(()=>this.scope==='official' && this.canEdit() && this.draft()?.sourceType==='standalone' && !this.dirty() && !this.saving());
+  protected readonly associationAllowed=computed(()=>this.scope==='official' && this.canEdit() && this.draft()?.sourceType==='standalone' && !this.dirty() && !this.saving() && !this.loading());
   protected readonly associationProblem=computed(()=>{
     const spell=this.associationSpell(); if(!spell)return 'Sélectionnez un sort.';
     if(spell.edition!=='2014'||!spell.importKey)return 'Ce sort ne possède pas une référence officielle 2014 compatible.';
@@ -53,7 +56,8 @@ export class TemporaryEffectManager {
     if(this.items().some(i=>i.sourceType==='spell'&&i.sourceId===spell.id))return 'Ce sort possède déjà un effet associé.';
     const max=this.maximumTargets(), extra=this.additionalTargets();
     if(!Number.isInteger(max)||!Number.isInteger(extra)||max<1||extra<0||max+(9-spell.level)*extra>12)return 'Nombre de cibles invalide (12 maximum au niveau 9).';
-    if(!spell.multipleTargets&&(max!==1||extra!==0))return 'Ce sort ne cible qu’une créature.';
+    if(!spell.multipleTargets && max!==1)return 'Ce sort ne cible qu’une créature au niveau de base.';
+    if(!spell.multipleTargets && extra>0 && (spell.multipleTargetsProgression!=='slot' || spell.multipleTargetsThreshold===null || spell.multipleTargetsThreshold>spell.level+1))return 'Configurez dans Incantation les cibles multiples par emplacement dès le niveau suivant.';
     return '';
   });
   private searchGeneration=0;
@@ -67,18 +71,18 @@ export class TemporaryEffectManager {
   protected associateSpell(){
     const d=this.draft(),spell=this.associationSpell();if(!d||!spell||!this.associationAllowed()||this.associationProblem())return;
     this.saving.set(true);this.message.set('');
-    this.http.post<EffectEntry>(`/api/reference/official/temporary-effects/editor/${encodeURIComponent(d.key)}/spell`,{spellId:spell.id,expectedVersion:d.version,maximumTargets:this.maximumTargets(),additionalTargetsPerLevel:this.additionalTargets()}).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({next:item=>{this.items.update(items=>items.map(i=>i.key===item.key?item:i));this.draft.set(structuredClone(item));this.filter.set('all');this.resetAssociation();this.saving.set(false);this.message.set('Effet associé au sort et activé.');},error:e=>{this.saving.set(false);this.message.set(e.error?.message??'Association impossible.');}});
+    this.effectApi.associate(d.key,spell.id,d.version,this.maximumTargets(),this.additionalTargets()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({next:item=>{this.items.update(items=>items.map(i=>i.key===item.key?item:i));this.draft.set(structuredClone(item));this.filter.set('all');this.resetAssociation();this.saving.set(false);this.message.set('Effet associé au sort et activé.');},error:e=>{this.saving.set(false);this.message.set(e.status===409?'La relation a changé. Rechargez la bibliothèque.':e.error?.message??'Association impossible.');}});
   }
   protected rememberFeature(f:{slug:string;name:string}){this.featureNames.update(names=>({...names,[f.slug]:f.name}));}
   protected select(item:EffectEntry){if(this.saving() || (this.dirty() && !window.confirm('Abandonner les modifications non enregistrées ?')))return;this.resetAssociation();this.creation.set(null);this.selectedKey.set(item.key);this.draft.set(structuredClone(item));this.tab.set('general');this.message.set('');}
   protected patch(change:Partial<EffectDefinition>){if(change instanceof Event)return;if(this.editable())this.draft.update(d=>d?{...d,definition:{...d.definition,...change}}:d);}
-  protected setEnabled(enabled:boolean){if(this.editable() && this.draft()?.sourceType!=='standalone')this.draft.update(d=>d?{...d,enabled}:d);}
+  protected setEnabled(enabled:boolean){if(this.editable() && this.draft()?.sourceType==='feature')this.draft.update(d=>d?{...d,enabled}:d);}
   protected cancel(){const item=this.selected();if(item)this.draft.set(structuredClone(item));this.message.set('');}
-  protected save(){const d=this.draft();if(!d||!this.editable()||!this.dirty())return;this.saving.set(true);this.message.set('');const definition={...d.definition};
+  protected save(){const d=this.draft();if(!d||!this.editable()||!this.dirty()||this.descriptionInvalid())return;this.saving.set(true);this.message.set('');const definition={...d.definition};
     // UI event metadata is not part of the persisted definition.
     delete definition['isTrusted'];
     if(definition.manualEndConditions)definition.manualEndConditions=definition.manualEndConditions.map(v=>v.trim()).filter(Boolean);
-    this.http.put<{definition:EffectDefinition;version:number;enabled:boolean}>(d.sourceType==='standalone' ? `/api/reference/${this.scope}/temporary-effects/editor/${d.key}` : `/api/reference/${this.scope}/features/editor/${d.sourceId}/temporary-effect`,{expectedVersion:d.version,enabled:d.enabled,definition}).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({next:r=>{const updated={...d,...r};this.items.update(items=>items.map(i=>i.key===d.key?updated:i));this.draft.set(structuredClone(updated));this.saving.set(false);this.message.set('Nouvelle version enregistrée.');},error:e=>{this.saving.set(false);this.message.set(e.error?.message??'Enregistrement impossible.');}});
+    this.http.put<{definition:EffectDefinition;version:number;enabled:boolean}>(d.sourceType==='spell' ? `/api/reference/official/temporary-effects/editor/${d.key}/spell` : d.sourceType==='standalone' ? `/api/reference/${this.scope}/temporary-effects/editor/${d.key}` : `/api/reference/${this.scope}/features/editor/${d.sourceId}/temporary-effect`,{expectedVersion:d.version,...(d.sourceType==='spell'?{}:{enabled:d.enabled}),definition}).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({next:r=>{const updated={...d,...r};this.items.update(items=>items.map(i=>i.key===d.key?updated:i));this.draft.set(structuredClone(updated));this.saving.set(false);this.message.set('Nouvelle version enregistrée.');},error:e=>{this.saving.set(false);this.message.set(e.error?.message??'Enregistrement impossible.');}});
   }
   protected createDraft(copy?:EffectEntry){
     if(this.saving() || this.loading() || (this.dirty() && !window.confirm('Abandonner les modifications non enregistrées ?')))return;
@@ -101,7 +105,7 @@ export class TemporaryEffectManager {
   }
   protected readonly deletion=signal<EffectEntry|null>(null);
   protected requestDeletion(item:EffectEntry){
-    if(!this.canEdit()||item.sourceType!=='standalone'||this.saving()||this.dirty())return;
+    if(!this.canEdit()||item.sourceType!=='standalone'||item.hasLinkedHistory||this.saving()||this.loading()||this.dirty())return;
     this.message.set('');this.deletion.set(item);
   }
   protected cancelDeletion(){if(!this.saving())this.deletion.set(null);}
@@ -117,10 +121,11 @@ export class TemporaryEffectManager {
   }
   constructor() { this.load(); }
   protected load(): void {
+    if(this.saving() || this.loading() || this.dirty())return;
     this.loading.set(true); this.error.set(false);
-    this.http.get<{ items: EffectEntry[]; featureNames?: Record<string,string>; canEdit?: boolean }>(`/api/reference/${this.scope}/temporary-effects/editor`)
+    this.effectApi.library(this.scope)
       .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-        next: result => { this.canEdit.set(result.canEdit === true); this.featureNames.set(result.featureNames ?? {}); this.items.set([...result.items].sort((a,b) => a.definition.name.localeCompare(b.definition.name, 'fr'))); this.loading.set(false); const first=this.selected(); if(first)this.select(first); },
+        next: result => { this.draft.set(null); this.canEdit.set(result.canEdit === true); this.featureNames.set(result.featureNames ?? {}); this.items.set([...result.items].sort((a,b) => a.definition.name.localeCompare(b.definition.name, 'fr'))); this.loading.set(false); const first=this.selected(); if(first)this.select(first); },
         error: () => { this.error.set(true); this.loading.set(false); },
       });
   }

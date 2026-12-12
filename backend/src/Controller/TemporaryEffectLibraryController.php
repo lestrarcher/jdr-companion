@@ -40,6 +40,7 @@ final class TemporaryEffectLibraryController extends AbstractController
         $sql = <<<'SQL'
 SELECT DISTINCT ON (e.effect_key) e.effect_key, e.version, e.payload,
        CASE WHEN e.enabled THEN 1 ELSE 0 END AS enabled,
+       CASE WHEN EXISTS (SELECT 1 FROM temporary_effect_definition h WHERE h.effect_key=e.effect_key AND (h.spell_id IS NOT NULL OR h.feature_id IS NOT NULL)) THEN 1 ELSE 0 END AS linked_history,
        e.feature_id, e.spell_id, COALESCE(f.name, s.name) AS source_name
 FROM temporary_effect_definition e
 LEFT JOIN character_feature_definition f ON f.id = e.feature_id
@@ -59,6 +60,7 @@ SQL;
             $items[] = [
                 'key' => $row['effect_key'], 'version' => (int)$row['version'],
                 'enabled' => (int)$row['enabled'] === 1,
+                'hasLinkedHistory' => (int)$row['linked_history'] === 1,
                 'sourceType' => $row['feature_id'] !== null ? 'feature' : ($row['spell_id'] !== null ? 'spell' : 'standalone'),
                 'sourceId' => $row['feature_id'] === null && $row['spell_id'] === null ? null : (int)($row['feature_id'] ?? $row['spell_id']),
                 'sourceName' => $row['source_name'] ?? 'Effet indépendant', 'definition' => $definition,
@@ -149,16 +151,16 @@ SQL;
             if (!is_int($data[$field] ?? null)) throw new BadRequestHttpException('Paramètre invalide : '.$field);
         }
         $result = $db->transactional(function () use ($db, $key, $data): array {
-            $first = $db->fetchOne('SELECT id FROM temporary_effect_definition WHERE effect_key=? AND version=1 AND owner_id IS NULL AND spell_id IS NULL AND feature_id IS NULL FOR UPDATE', [$key]);
+            $first = $db->fetchOne('SELECT id FROM temporary_effect_definition WHERE effect_key=? AND version=1 AND owner_id IS NULL AND feature_id IS NULL FOR UPDATE', [$key]);
             if (!$first) throw $this->createNotFoundException('Effet indépendant officiel inaccessible.');
             $row = $db->fetchAssociative('SELECT * FROM temporary_effect_definition WHERE effect_key=? ORDER BY version DESC LIMIT 1', [$key]);
-            if ((int)$row['version'] !== $data['expectedVersion'] || $row['spell_id'] !== null || $row['feature_id'] !== null) throw new ConflictHttpException('Effet modifié ou déjà associé.');
+            if ((int)$row['version'] !== $data['expectedVersion'] || $row['spell_id'] !== null || $row['feature_id'] !== null || $row['owner_id'] !== null) throw new ConflictHttpException('Effet modifié ou déjà associé.');
             $spell = $db->fetchAssociative("SELECT *, CASE WHEN concentration THEN 1 ELSE 0 END AS needs_concentration, CASE WHEN multiple_targets THEN 1 ELSE 0 END AS has_multiple_targets FROM spell_definition WHERE id=? AND origin='OFFICIAL' AND edition='2014' FOR UPDATE", [$data['spellId']]);
             if (!$spell || !$spell['import_key']) throw $this->createNotFoundException('Sort officiel inaccessible.');
             if ($spell['target_type'] !== 'creature') throw new BadRequestHttpException('Seuls les sorts ciblant des créatures sont pris en charge.');
-            if ($db->fetchOne('SELECT 1 FROM temporary_effect_definition WHERE spell_id=? LIMIT 1', [$data['spellId']])) throw new ConflictHttpException('Ce sort possède déjà une définition.');
+            if ($db->fetchOne('SELECT 1 FROM temporary_effect_definition e WHERE e.spell_id=? AND NOT EXISTS (SELECT 1 FROM temporary_effect_definition newer WHERE newer.effect_key=e.effect_key AND newer.version>e.version) LIMIT 1', [$data['spellId']])) throw new ConflictHttpException('Ce sort possède déjà une définition.');
             if (in_array($spell['import_key'], ['aidedd-2014:aide', 'aidedd-2014:festin-des-heros'], true)) throw new ConflictHttpException('Ce sort utilise déjà un moteur spécifique.');
-            if ((int)$spell['has_multiple_targets'] === 0 && ($data['maximumTargets'] !== 1 || $data['additionalTargetsPerLevel'] !== 0)) throw new BadRequestHttpException('Ce sort ne cible qu’une créature.');
+            $this->validateSpellTargeting($spell, $data['maximumTargets'], $data['additionalTargetsPerLevel']);
             $payload = json_decode($row['payload'], true, 512, JSON_THROW_ON_ERROR);
             $concentration = (int)$spell['needs_concentration'] === 1;
             $payload = array_replace($payload, ['version'=>(int)$row['version']+1, 'sourceType'=>'spell', 'sourceKey'=>$spell['import_key'], 'target'=>'character', 'concentration'=>$concentration, 'durationLabel'=>$spell['duration'], 'stackingPolicy'=>$concentration ? 'coexist' : ($payload['stackingPolicy'] ?? 'replace'), 'spellApplication'=>['importKey'=>$spell['import_key'], 'baseLevel'=>(int)$spell['level'], 'maximumTargets'=>$data['maximumTargets'], 'additionalTargetsPerLevel'=>$data['additionalTargetsPerLevel']]]);
@@ -167,6 +169,102 @@ SQL;
             catch (\InvalidArgumentException $e) { throw new BadRequestHttpException($e->getMessage(), $e); }
             $db->executeStatement('INSERT INTO temporary_effect_definition (effect_key, version, spell_id, payload, enabled) VALUES (?, ?, ?, CAST(? AS jsonb), true)', [$key, $payload['version'], $data['spellId'], json_encode($payload, JSON_THROW_ON_ERROR)]);
             return ['key'=>$key, 'version'=>$payload['version'], 'enabled'=>true, 'sourceType'=>'spell', 'sourceId'=>$data['spellId'], 'sourceName'=>$spell['name'], 'definition'=>$payload];
+        });
+        $catalogue->reset();
+        return $this->json($result);
+    }
+
+    #[Route('/reference/official/temporary-effects/editor/{key}/spell', name: 'api_temporary_effect_spell_save', methods: ['PUT'])]
+    public function saveSpell(string $key, Request $request, Connection $db, \App\Service\TemporaryEffectCatalogue $catalogue): JsonResponse
+    {
+        return $this->saveAssociatedSpell($key, $request, $db, $catalogue, false);
+    }
+
+    #[Route('/reference/official/temporary-effects/editor/{key}/spell', name: 'api_temporary_effect_spell_targeting_save', methods: ['PATCH'])]
+    public function saveSpellTargeting(string $key, Request $request, Connection $db, \App\Service\TemporaryEffectCatalogue $catalogue): JsonResponse
+    {
+        return $this->saveAssociatedSpell($key, $request, $db, $catalogue, true);
+    }
+
+    private function validateSpellTargeting(array $spell, int $maximum, int $extra): void
+    {
+        if ($spell['target_type'] !== 'creature') throw new BadRequestHttpException('Seuls les sorts ciblant des créatures sont pris en charge.');
+        if ($maximum < 1 || $extra < 0 || $maximum + (9 - (int)$spell['level']) * $extra > 12) throw new BadRequestHttpException('Nombre de cibles invalide : 12 au maximum au niveau 9.');
+        if ((int)$spell['has_multiple_targets'] === 1) return;
+        if ($maximum !== 1) throw new BadRequestHttpException('Ce sort ne cible qu’une créature au niveau de base. Configurez les cibles multiples dans Incantation.');
+        if ($extra > 0 && ($spell['multiple_targets_progression'] !== 'slot' || $spell['multiple_targets_threshold'] === null || (int)$spell['multiple_targets_threshold'] > (int)$spell['level'] + 1)) {
+            throw new BadRequestHttpException('Configurez dans Incantation les cibles multiples par emplacement dès le niveau suivant pour ajouter des cibles en surincantation.');
+        }
+    }
+
+    private function saveAssociatedSpell(string $key, Request $request, Connection $db, \App\Service\TemporaryEffectCatalogue $catalogue, bool $targetingOnly): JsonResponse
+    {
+        $actor = $this->actor();
+        if (!in_array(SpellCatalogue::ADMIN_ROLE, $actor->getRoles(), true)) throw $this->createAccessDeniedException();
+        $data = $request->toArray();
+        if ($targetingOnly) {
+            $fields = ['expectedVersion', 'spellId', 'maximumTargets', 'additionalTargetsPerLevel'];
+            if (array_diff(array_keys($data), $fields)) throw new BadRequestHttpException('Paramètres de ciblage invalides.');
+            foreach ($fields as $field) if (!is_int($data[$field] ?? null)) throw new BadRequestHttpException('Paramètre invalide : '.$field);
+        } elseif (!is_int($data['expectedVersion'] ?? null) || !is_array($data['definition'] ?? null) || array_diff(array_keys($data), ['expectedVersion', 'definition'])) throw new BadRequestHttpException('Définition et version requises.');
+        $result = $db->transactional(function () use ($db, $key, $data, $targetingOnly): array {
+            // Serialize edits, association and dissociation on the same immutable identity.
+            if (!$db->fetchOne('SELECT id FROM temporary_effect_definition WHERE effect_key=? AND version=1 AND owner_id IS NULL AND feature_id IS NULL FOR UPDATE', [$key])) throw $this->createNotFoundException('Effet officiel inaccessible.');
+            $row = $db->fetchAssociative('SELECT *, CASE WHEN enabled THEN 1 ELSE 0 END AS is_enabled FROM temporary_effect_definition WHERE effect_key=? ORDER BY version DESC LIMIT 1', [$key]);
+            if ((int)$row['version'] !== $data['expectedVersion'] || $row['spell_id'] === null || $row['feature_id'] !== null || $row['owner_id'] !== null) throw new ConflictHttpException('Définition ou association modifiée : rechargez le formulaire.');
+            if ($targetingOnly && (int)$row['spell_id'] !== $data['spellId']) throw new ConflictHttpException('Association modifiée : rechargez le formulaire.');
+            $spell = $db->fetchAssociative("SELECT *, CASE WHEN multiple_targets THEN 1 ELSE 0 END AS has_multiple_targets FROM spell_definition WHERE id=? AND origin='OFFICIAL' AND edition='2014' FOR UPDATE", [$row['spell_id']]);
+            if (!$spell) throw $this->createNotFoundException('Sort officiel inaccessible.');
+            $previous = json_decode($row['payload'], true, 512, JSON_THROW_ON_ERROR);
+            $payload = $targetingOnly ? $previous : $data['definition'];
+            if ($targetingOnly) {
+                $this->validateSpellTargeting($spell, $data['maximumTargets'], $data['additionalTargetsPerLevel']);
+                if (!isset($payload['spellApplication']) || $payload['spellApplication']['baseLevel'] !== (int)$spell['level']) throw new BadRequestHttpException('Politique de ciblage absente ou niveau de base incohérent.');
+                $payload['spellApplication']['maximumTargets'] = $data['maximumTargets'];
+                $payload['spellApplication']['additionalTargetsPerLevel'] = $data['additionalTargetsPerLevel'];
+            }
+            $mutable = ['name', 'informationalBenefits', 'modifiers', 'equipmentConditions', 'manualEndConditions', 'endOnShortRest', 'endOnLongRest'];
+            foreach (array_unique([...array_keys($previous), ...array_keys($payload)]) as $field) {
+                if (in_array($field, $mutable, true) || $targetingOnly && $field === 'spellApplication') continue;
+                $old = $previous[$field] ?? null;
+                $new = $payload[$field] ?? null;
+                // JSON objects have no meaningful property order (PostgreSQL JSONB sorts them).
+                if (is_array($old)) ksort($old);
+                if (is_array($new)) ksort($new);
+                if (array_key_exists($field, $previous) !== array_key_exists($field, $payload) || $old !== $new) throw new BadRequestHttpException('Paramètre hérité ou protégé : '.$field);
+            }
+            $payload['version'] = (int)$row['version'] + 1;
+            try { TemporaryEffectDefinition::fromArray($payload); }
+            catch (\InvalidArgumentException $e) { throw new BadRequestHttpException($e->getMessage(), $e); }
+            $db->executeStatement('UPDATE temporary_effect_definition SET enabled=false WHERE effect_key=? AND enabled=true', [$key]);
+            $enabled = (int)$row['is_enabled'] === 1;
+            $db->executeStatement('INSERT INTO temporary_effect_definition (effect_key, version, spell_id, payload, enabled) VALUES (?, ?, ?, CAST(? AS jsonb), CAST(? AS boolean))', [$key, $payload['version'], $row['spell_id'], json_encode($payload, JSON_THROW_ON_ERROR), $enabled ? 'true' : 'false']);
+            return ['key'=>$key, 'version'=>$payload['version'], 'enabled'=>$enabled, 'hasLinkedHistory'=>true, 'sourceType'=>'spell', 'sourceId'=>(int)$row['spell_id'], 'sourceName'=>$spell['name'], 'definition'=>$payload];
+        });
+        $catalogue->reset();
+        return $this->json($result);
+    }
+
+    #[Route('/reference/official/temporary-effects/editor/{key}/spell', name: 'api_temporary_effect_dissociate_spell', methods: ['DELETE'])]
+    public function dissociateSpell(string $key, Request $request, Connection $db, \App\Service\TemporaryEffectCatalogue $catalogue): JsonResponse
+    {
+        $actor = $this->actor();
+        if (!in_array(SpellCatalogue::ADMIN_ROLE, $actor->getRoles(), true)) throw $this->createAccessDeniedException();
+        $data = $request->toArray();
+        if (!is_int($data['spellId'] ?? null) || !is_int($data['expectedVersion'] ?? null)) throw new BadRequestHttpException('Sort et version requis.');
+        $result = $db->transactional(function () use ($db, $key, $data): array {
+            // Same lock order as association: immutable identity first, then the official spell.
+            $first = $db->fetchOne('SELECT id FROM temporary_effect_definition WHERE effect_key=? AND version=1 AND owner_id IS NULL AND feature_id IS NULL FOR UPDATE', [$key]);
+            if (!$first) throw $this->createNotFoundException('Effet officiel inaccessible.');
+            $row = $db->fetchAssociative('SELECT * FROM temporary_effect_definition WHERE effect_key=? ORDER BY version DESC LIMIT 1', [$key]);
+            if ((int)$row['version'] !== $data['expectedVersion'] || $row['spell_id'] === null || (int)$row['spell_id'] !== $data['spellId'] || $row['feature_id'] !== null || $row['owner_id'] !== null) {
+                throw new ConflictHttpException('Association modifiée : rechargez le formulaire.');
+            }
+            if (!$db->fetchOne("SELECT id FROM spell_definition WHERE id=? AND origin='OFFICIAL' AND edition='2014' FOR UPDATE", [$data['spellId']])) throw $this->createNotFoundException('Sort officiel inaccessible.');
+            // Keep historical payloads and spell references readable by active occurrences.
+            $db->executeStatement('UPDATE temporary_effect_definition SET enabled=false WHERE effect_key=? AND enabled=true', [$key]);
+            $payload = json_decode($row['payload'], true, 512, JSON_THROW_ON_ERROR);
+            return $this->persistDraft($db, null, $payload, $key, (int)$row['version']+1) + ['hasLinkedHistory'=>true];
         });
         $catalogue->reset();
         return $this->json($result);
