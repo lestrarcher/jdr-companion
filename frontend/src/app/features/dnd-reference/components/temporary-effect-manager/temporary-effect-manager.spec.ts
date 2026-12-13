@@ -7,6 +7,7 @@ import { REFERENCE_VIEW_ORIGIN } from '@core/services/reference-editor-context';
 import { TemporaryEffectManager } from './temporary-effect-manager';
 import { EffectEntry } from './effect-editor.model';
 import { EffectModifiers } from './tabs/modifiers';
+import { ReferenceIconPicker } from '../../../../shared/components/reference-icon-picker/reference-icon-picker';
 
 const linked: EffectEntry = {key:'fixture', version:3, enabled:true, sourceType:'spell', sourceId:17, sourceName:'Sort de fixture',
   definition:{name:'Protection', target:'character', durationLabel:'10 minutes', concentration:true, stackingPolicy:'coexist',
@@ -28,6 +29,21 @@ async function setup(entry=linked, canEdit=true, custom=false){
 }
 afterEach(()=>{TestBed.inject(HttpTestingController).verify();TestBed.resetTestingModule();});
 describe('Effect description and associated version editing',()=>{
+  it('saves an icon separately from the mechanical definition and restores spell inheritance on removal',async()=>{
+    const inherited={id:5,name:'Sort',category:'spell',url:'/spell.png'};
+    const own={id:9,name:'Effet',category:'condition',url:'/effect.png'};
+    const {fixture,http,root}=await setup({...linked,iconId:null,inheritedIcon:inherited,iconUrl:inherited.url,iconSource:'spell'});
+    expect(root.textContent).toContain('Icône héritée du sort');
+    const picker=fixture.debugElement.query(By.directive(ReferenceIconPicker)).componentInstance as ReferenceIconPicker;
+    picker.selection.emit(own);
+    const request=http.expectOne(library+'/fixture/icon');expect(request.request.method).toBe('PATCH');
+    expect(request.request.body).toEqual({iconId:9,expectedIconId:null,expectedVersion:3});
+    request.flush({iconId:9,icon:own,inheritedIcon:inherited,iconUrl:own.url,iconSource:'effect'});await fixture.whenStable();fixture.detectChanges();
+    expect(root.textContent).toContain('Icône personnalisée');
+    picker.selection.emit(null);http.expectOne(library+'/fixture/icon').flush({iconId:null,icon:null,inheritedIcon:inherited,iconUrl:inherited.url,iconSource:'spell'});await fixture.whenStable();fixture.detectChanges();
+    expect(root.textContent).toContain('Icône héritée du sort');http.expectNone(r=>r.method==='PUT');
+    expect(button(root,'Enregistrer').disabled).toBe(true);
+  });
   it('accepts 5000 Unicode characters globally and explicitly blocks 5001 without truncating newlines',async()=>{
     const {fixture,http,root}=await setup();
     const input=root.querySelector('textarea')!;

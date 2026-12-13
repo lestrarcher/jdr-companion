@@ -5,6 +5,7 @@ namespace App\Controller;
 
 use App\Entity\User;
 use App\Service\SpellCatalogue;
+use App\Service\ReferenceIconLibrary;
 use App\Dto\TemporaryEffectDefinition;
 use Symfony\Component\HttpKernel\Exception\{BadRequestHttpException, ConflictHttpException};
 use Doctrine\DBAL\Connection;
@@ -66,6 +67,9 @@ SQL;
                 'sourceName' => $row['source_name'] ?? 'Effet indépendant', 'definition' => $definition,
             ];
         }
+        $visuals = (new ReferenceIconLibrary($db))->effects(array_column($items, 'key'));
+        foreach ($items as &$item) $item += $visuals[$item['key'].':'.$item['version']] ?? [];
+        unset($item);
         $names = [];
         $slugs = [];
         foreach ($items as $item) {
@@ -86,6 +90,28 @@ SQL;
         $actor = $this->getUser();
         if (!$actor instanceof User) throw $this->createAccessDeniedException();
         return $actor;
+    }
+
+    #[Route('/reference/{scope}/temporary-effects/editor/{key}/icon', requirements: ['scope'=>'custom|official'], methods: ['PATCH'])]
+    public function saveIcon(string $scope, string $key, Request $request, Connection $db, ReferenceIconLibrary $icons): JsonResponse
+    {
+        $actor = $this->actor();
+        if ($scope === 'official' && !in_array(SpellCatalogue::ADMIN_ROLE, $actor->getRoles(), true)) throw $this->createAccessDeniedException();
+        $data = $request->toArray();
+        if (array_diff(array_keys($data), ['iconId', 'expectedIconId', 'expectedVersion']) || !array_key_exists('iconId', $data) || !array_key_exists('expectedIconId', $data) || !is_int($data['expectedVersion'] ?? null)) throw new BadRequestHttpException('Icône et version attendues requises.');
+        $visual = $db->transactional(function () use ($scope, $key, $data, $db, $icons, $actor): array {
+            // Same identity lock as mechanical edits and association changes.
+            $identity = $db->fetchAssociative('SELECT id, icon_id FROM temporary_effect_definition WHERE effect_key=? AND version=1 FOR UPDATE', [$key]);
+            if (!$identity) throw $this->createNotFoundException();
+            $row = $db->fetchAssociative("SELECT e.version, COALESCE(f.origin, s.origin, CASE WHEN e.owner_id IS NULL THEN 'OFFICIAL' ELSE 'CUSTOM' END) AS origin, COALESCE(f.owner_id, s.owner_id, e.owner_id) AS owner_id FROM temporary_effect_definition e LEFT JOIN character_feature_definition f ON f.id=e.feature_id LEFT JOIN spell_definition s ON s.id=e.spell_id WHERE e.effect_key=? ORDER BY e.version DESC LIMIT 1", [$key]);
+            if ($row['origin'] !== strtoupper($scope) || ($scope === 'custom' && (int)$row['owner_id'] !== $actor->getId())) throw $this->createNotFoundException();
+            $previous = $identity['icon_id'] === null ? null : (int)$identity['icon_id'];
+            if ((int)$row['version'] !== $data['expectedVersion'] || $previous !== $data['expectedIconId']) throw new ConflictHttpException('Icône ou définition modifiée : rechargez la bibliothèque.');
+            $id = $icons->validate($data['iconId']);
+            $db->update('temporary_effect_definition', ['icon_id'=>$id], ['id'=>$identity['id']]);
+            return $icons->effects([$key])[$key.':'.$row['version']];
+        });
+        return $this->json($visual);
     }
 
     private function persistDraft(Connection $db, ?int $owner, array $payload, string $key, int $version): array
@@ -139,7 +165,7 @@ SQL;
             if (($data['enabled'] ?? null) !== false || !is_array($data['definition'] ?? null)) throw new BadRequestHttpException('Brouillon invalide.');
             return $this->persistDraft($db, $owner, $data['definition'], $key, $version+1);
         });
-        return $this->json($result);
+        return $this->json($result + ((new ReferenceIconLibrary($db))->effects([$result['key']])[$result['key'].':'.$result['version']] ?? []));
     }
     #[Route('/reference/official/temporary-effects/editor/{key}/spell', name: 'api_temporary_effect_associate_spell', methods: ['POST'])]
     public function associateSpell(string $key, Request $request, Connection $db, \App\Service\TemporaryEffectCatalogue $catalogue): JsonResponse
@@ -170,7 +196,7 @@ SQL;
             return ['key'=>$key, 'version'=>$payload['version'], 'enabled'=>true, 'sourceType'=>'spell', 'sourceId'=>$data['spellId'], 'sourceName'=>$spell['name'], 'definition'=>$payload];
         });
         $catalogue->reset();
-        return $this->json($result);
+        return $this->json($result + ((new ReferenceIconLibrary($db))->effects([$result['key']])[$result['key'].':'.$result['version']] ?? []));
     }
 
     #[Route('/reference/official/temporary-effects/editor/{key}/spell', name: 'api_temporary_effect_spell_save', methods: ['PUT'])]
@@ -236,7 +262,7 @@ SQL;
             return ['key'=>$key, 'version'=>$payload['version'], 'enabled'=>$enabled, 'hasLinkedHistory'=>true, 'sourceType'=>'spell', 'sourceId'=>(int)$row['spell_id'], 'sourceName'=>$spell['name'], 'definition'=>$payload];
         });
         $catalogue->reset();
-        return $this->json($result);
+        return $this->json($result + ((new ReferenceIconLibrary($db))->effects([$result['key']])[$result['key'].':'.$result['version']] ?? []));
     }
 
     #[Route('/reference/official/temporary-effects/editor/{key}/spell', name: 'api_temporary_effect_dissociate_spell', methods: ['DELETE'])]
@@ -261,7 +287,7 @@ SQL;
             return $this->persistDraft($db, null, $payload, $key, (int)$row['version']+1) + ['hasLinkedHistory'=>true];
         });
         $catalogue->reset();
-        return $this->json($result);
+        return $this->json($result + ((new ReferenceIconLibrary($db))->effects([$result['key']])[$result['key'].':'.$result['version']] ?? []));
     }
 
     #[Route('/reference/{scope}/temporary-effects/editor/{key}', name: 'api_temporary_effect_draft_delete', requirements: ['scope'=>'custom|official'], methods: ['DELETE'])]

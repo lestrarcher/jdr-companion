@@ -63,14 +63,14 @@ final readonly class SpellCatalogue
         }
         $total = (int) $this->db->fetchOne('SELECT COUNT(*) FROM spell_definition WHERE '.$where, $params);
         $limit = $context['pageSize']; $offset = ($context['page'] - 1) * $limit;
-        $rows = $this->db->fetchAllAssociative("SELECT * FROM spell_definition WHERE $where ORDER BY name, id LIMIT $limit OFFSET $offset", $params);
+        $rows = $this->db->fetchAllAssociative("SELECT *, (SELECT filename FROM reference_icon WHERE id=spell_definition.icon_id) AS icon_filename FROM spell_definition WHERE $where ORDER BY name, id LIMIT $limit OFFSET $offset", $params);
         $classes = $this->classesForSpells(array_column($rows, 'id'));
         return ['spells' => array_map(fn ($row) => $this->serialize($row, $user, $official, $classes[$row['id']] ?? []), $rows), 'total' => $total, 'page' => $context['page'], 'pageSize' => $limit];
     }
 
     private function row(int $id, User $user, bool $write = false): array
     {
-        $row = $this->db->fetchAssociative("SELECT * FROM spell_definition WHERE id = ? AND ((origin = 'OFFICIAL' AND owner_id IS NULL) OR (origin = 'CUSTOM' AND owner_id = ?))".($write ? ' FOR UPDATE' : ''), [$id, $user->getId()]);
+        $row = $this->db->fetchAssociative("SELECT *, (SELECT filename FROM reference_icon WHERE id=spell_definition.icon_id) AS icon_filename FROM spell_definition WHERE id = ? AND ((origin = 'OFFICIAL' AND owner_id IS NULL) OR (origin = 'CUSTOM' AND owner_id = ?))".($write ? ' FOR UPDATE' : ''), [$id, $user->getId()]);
         if (!$row) throw new NotFoundHttpException('Sort introuvable.');
         if ($write && $row['origin'] === 'OFFICIAL' && !$this->canManageOfficial($user)) throw new AccessDeniedHttpException('Administration du référentiel officiel requise.');
         return $row;
@@ -92,7 +92,7 @@ final readonly class SpellCatalogue
     {
         if ($ids === []) return [];
         $rows = $this->db->fetchAllAssociative(
-            "SELECT * FROM spell_definition WHERE id IN (?) AND ((origin = 'OFFICIAL' AND owner_id IS NULL) OR (origin = 'CUSTOM' AND owner_id = ?))",
+            "SELECT *, (SELECT filename FROM reference_icon WHERE id=spell_definition.icon_id) AS icon_filename FROM spell_definition WHERE id IN (?) AND ((origin = 'OFFICIAL' AND owner_id IS NULL) OR (origin = 'CUSTOM' AND owner_id = ?))",
             [array_values(array_unique($ids)), $owner->getId()], [\Doctrine\DBAL\ArrayParameterType::INTEGER, \Doctrine\DBAL\ParameterType::INTEGER],
         );
         $classes = $this->classesForSpells(array_column($rows, 'id'));
@@ -131,6 +131,8 @@ final readonly class SpellCatalogue
     private function serialize(array $row, User $user, bool $official = false, ?array $classes = null): array
     {
         $data = ['id' => (int) $row['id'], 'slug' => $row['slug'], 'level' => (int) $row['level'], 'school' => $row['school'], 'origin' => $row['origin'], 'edition' => $row['edition'], 'importKey' => $row['import_key'], 'materialCostCp' => $row['material_cost_cp'] === null ? null : (int) $row['material_cost_cp']];
+        $data['iconId'] = isset($row['icon_id']) ? (int)$row['icon_id'] : null;
+        $data['iconUrl'] = isset($row['icon_filename']) ? '/api/reference/icons/image/'.$row['icon_filename'] : ReferenceIconLibrary::GENERIC_URL;
         $data['targetType'] = $row['target_type'];
         $data['multipleTargets'] = filter_var($row['multiple_targets'], FILTER_VALIDATE_BOOL);
         $data['multipleTargetsProgression'] = $row['multiple_targets_progression'];
@@ -158,7 +160,7 @@ final readonly class SpellCatalogue
         $ids = array_values(array_unique(array_column($rows, 'spell_id')));
         if ($ids === []) return [];
         $spellRows = $this->db->fetchAllAssociative(
-            "SELECT * FROM spell_definition WHERE id IN (?) AND ((origin = 'OFFICIAL' AND owner_id IS NULL) OR (origin = 'CUSTOM' AND owner_id = ?))",
+            "SELECT *, (SELECT filename FROM reference_icon WHERE id=spell_definition.icon_id) AS icon_filename FROM spell_definition WHERE id IN (?) AND ((origin = 'OFFICIAL' AND owner_id IS NULL) OR (origin = 'CUSTOM' AND owner_id = ?))",
             [$ids, $owner->getId()], [\Doctrine\DBAL\ArrayParameterType::INTEGER, \Doctrine\DBAL\ParameterType::INTEGER],
         );
         $classes = $this->classesForSpells(array_column($spellRows, 'id'));
@@ -192,7 +194,7 @@ final readonly class SpellCatalogue
                 if ($official) $this->requireAdmin($user);
                 if ($row !== null && ($row['origin'] === 'OFFICIAL') !== $official) throw new AccessDeniedHttpException('Interface incompatible avec l’origine du sort.');
                 $targeting = ['targetType'=>null, 'multipleTargets'=>false, 'multipleTargetsProgression'=>null, 'multipleTargetsThreshold'=>null];
-                $allowed = [...array_keys(self::TEXT), ...array_keys(self::FLAGS), ...array_keys($targeting), 'level', 'school', 'materialCostCp', 'classIds', ...($id === null ? ['slug'] : [])];
+                $allowed = [...array_keys(self::TEXT), ...array_keys(self::FLAGS), ...array_keys($targeting), 'level', 'school', 'materialCostCp', 'classIds', 'iconId', ...($id === null ? ['slug'] : [])];
                 if (array_diff(array_keys($payload), $allowed)) throw new BadRequestHttpException('Champ inconnu ou protégé.');
                 $data = array_replace($row === null ? array_fill_keys(array_keys(self::TEXT), null) + array_fill_keys(array_keys(self::FLAGS), false) + ['materialCostCp' => null] : $this->serialize($row, $user), $payload);
                 foreach (self::TEXT as $field => $_) if ($data[$field] !== null && !is_string($data[$field])) throw new BadRequestHttpException('Texte invalide : '.$field);
@@ -222,7 +224,8 @@ final readonly class SpellCatalogue
                     ->setSource($data['sourceCode'], $data['sourceReference'], $data['sourceUrl'])
                     ->setComponents($data['verbal'], $data['somatic'], $data['material'], $data['materialDescription'], $data['materialCostCp'], $data['materialConsumed'])
                     ->setConcentration($data['concentration'])->setRitual($data['ritual']);
-                $columns = ['level' => $candidate->getLevel(), 'school' => $candidate->getSchool()->value, 'material_cost_cp' => $candidate->getMaterialCostCp()];
+                $iconId = (new ReferenceIconLibrary($this->db))->validate($data['iconId'] ?? null);
+                $columns = ['icon_id' => $iconId, 'level' => $candidate->getLevel(), 'school' => $candidate->getSchool()->value, 'material_cost_cp' => $candidate->getMaterialCostCp()];
                 $columns += ['target_type'=>$candidate->getTargetType(), 'multiple_targets'=>$candidate->isMultipleTargets() ? 'true' : 'false',
                     'multiple_targets_progression'=>$candidate->getMultipleTargetsProgression(), 'multiple_targets_threshold'=>$candidate->getMultipleTargetsThreshold()];
                 foreach (self::TEXT as $field => $column) $columns[$column] = $candidate->{'get'.ucfirst($field)}();
@@ -230,7 +233,7 @@ final readonly class SpellCatalogue
                 $substitutionUse=$row!==null && $this->db->fetchOne("SELECT to_regclass('character_spell_substitution')")!==null && ($this->db->fetchOne('SELECT 1 FROM character_spell_substitution WHERE spell_id=? LIMIT 1',[$id]) || $this->db->fetchOne('SELECT 1 FROM spell_grant_substitution_rule r JOIN spell_subclass_grant g ON g.id=r.grant_id WHERE g.spell_id=? LIMIT 1',[$id]));
                 if ($row !== null && ($substitutionUse || $this->db->fetchOne('SELECT 1 FROM character_spell_acquisition WHERE spell_id = ? LIMIT 1', [$id]))) {
                     foreach ($columns as $column => $value) {
-                        if (in_array($column, ['name', 'original_name', 'description', 'source_code', 'source_reference', 'source_url'], true)) continue;
+                        if (in_array($column, ['icon_id', 'name', 'original_name', 'description', 'source_code', 'source_reference', 'source_url'], true)) continue;
                         $previous = $row[$column];
                         if (in_array($column, [...array_values(self::FLAGS), 'multiple_targets'], true)) $previous = filter_var($previous, FILTER_VALIDATE_BOOL) ? 'true' : 'false';
                         if (in_array($column, ['level', 'material_cost_cp', 'multiple_targets_threshold'], true) && $previous !== null) $previous = (int) $previous;

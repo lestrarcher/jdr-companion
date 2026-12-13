@@ -1,3 +1,4 @@
+import { EffectVisual, ReferenceIcon, ReferenceIconPicker } from '../../../../shared/components/reference-icon-picker/reference-icon-picker';
 import { Component, computed, inject, signal, DestroyRef } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -11,7 +12,7 @@ import { EffectConditions } from './tabs/conditions';
 import { EffectDuration } from './tabs/duration';
 import { EffectModifiers } from './tabs/modifiers';
 interface AssociationSpell { id:number; name:string; level:number; edition:string; importKey:string|null; castingTime:string; range:string; duration:string; concentration:boolean; targetType:string|null; multipleTargets:boolean; multipleTargetsProgression:string|null; multipleTargetsThreshold:number|null; }
-@Component({ selector: 'app-temporary-effect-manager', standalone: true, imports: [EffectGeneral, EffectActivation, EffectConditions, EffectDuration, EffectModifiers],
+@Component({ selector: 'app-temporary-effect-manager', standalone: true, imports: [ReferenceIconPicker, EffectGeneral, EffectActivation, EffectConditions, EffectDuration, EffectModifiers],
   templateUrl: './temporary-effect-manager.html', styleUrl: './temporary-effect-manager.scss' })
 export class TemporaryEffectManager {
   private readonly http = inject(HttpClient);
@@ -119,6 +120,16 @@ export class TemporaryEffectManager {
       const next=this.filtered()[0]??this.items()[0];if(next)this.select(next);
       this.message.set('Effet supprimé.');
     },error:e=>{this.saving.set(false);this.message.set(e.error?.message??'Suppression impossible.');}});
+  }
+  protected chooseIcon(icon: ReferenceIcon | null): void {
+    const entry = this.draft();
+    if (!entry || !this.canEdit() || this.saving() || this.dirty()) return;
+    this.saving.set(true); this.message.set('');
+    this.http.patch<EffectVisual>(`/api/reference/${this.scope}/temporary-effects/editor/${encodeURIComponent(entry.key)}/icon`, {iconId:icon?.id ?? null, expectedIconId:entry.iconId ?? null, expectedVersion:entry.version})
+      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: visual => { this.items.update(items=>items.map(i=>i.key===entry.key?{...i,...visual}:i)); this.draft.set({...entry,...visual}); this.saving.set(false); this.message.set('Icône enregistrée. Les mécaniques sont conservées.'); },
+        error: error => { this.saving.set(false); this.message.set(error.error?.message ?? 'Enregistrement de l’icône impossible.'); },
+      });
   }
   constructor() { this.load(); }
   protected load(): void {

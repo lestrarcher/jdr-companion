@@ -27,6 +27,15 @@
       @if(item.sourceType==='spell'){<p>Chaque enregistrement crée une nouvelle version ; les effets déjà actifs conservent leurs bénéfices. La relation est gérée depuis l’éditeur du sort.</p>}</div><div class="effect-header-actions"><button class="secondary-button" [disabled]="saving() || dirty()" (click)="createDraft(selected()!)">Dupliquer</button>@if(canEdit() && item.sourceType==='standalone' && !item.hasLinkedHistory){<button class="secondary-button effect-delete" [disabled]="saving() || dirty()" (click)="requestDeletion(item)">Supprimer</button>}</div></header>
       <nav class="feature-editor-tabs"><button [class.active]="tab()==='general'" (click)="tab.set('general')">Général</button><button [class.active]="tab()==='activation'" (click)="tab.set('activation')">Activation</button><button [class.active]="tab()==='conditions'" (click)="tab.set('conditions')">Conditions</button><button [class.active]="tab()==='duration'" (click)="tab.set('duration')">Durée et fin</button><button [class.active]="tab()==='modifiers'" (click)="tab.set('modifiers')">Modificateurs</button></nav>
       @switch(tab()){@case('general'){<app-effect-general [entry]="item" [editable]="editable()" (definitionChange)="patch($event)" (enabledChange)="setEnabled($event)"/>}@case('activation'){<app-effect-activation [entry]="item" [editable]="editable()" (definitionChange)="patch($event)" (enabledChange)="setEnabled($event)"/>}@case('conditions'){<app-effect-conditions [entry]="item" [editable]="editable()" (definitionChange)="patch($event)" (enabledChange)="setEnabled($event)"/>}@case('duration'){<app-effect-duration [entry]="item" [editable]="editable()" (definitionChange)="patch($event)" (enabledChange)="setEnabled($event)"/>}@case('modifiers'){<app-effect-modifiers (featureSelected)="rememberFeature($event)" [featureNames]="featureNames()" [entry]="item" [editable]="editable()" (definitionChange)="patch($event)" (enabledChange)="setEnabled($event)"/>}}
+      @if(tab()==='general'){
+        <section class="feature-form">
+          <h3>Icône de l’effet</h3>
+          <p>{{item.iconId ? 'Icône personnalisée pour cet effet.' : item.inheritedIcon ? 'Icône héritée du sort associé.' : 'Icône générique.'}}</p>
+          <app-reference-icon-picker category="condition" [value]="item.iconId ?? null" [previewUrl]="item.iconUrl ?? '/assets/icons/reference-generic.svg'" [disabled]="!canEdit() || saving() || loading() || dirty()" (selection)="chooseIcon($event)" (busyChange)="saving.set($event)" />
+          <p>La sélection est enregistrée immédiatement pour toutes les versions. Retirer l’icône personnalisée rétablit celle du sort, ou l’icône générique.</p>
+          @if(dirty()){<p>Enregistrez ou annulez les autres modifications avant de changer l’icône.</p>}
+        </section>
+      }
       @if(tab()==='general' && scope==='official' && canEdit() && item.sourceType==='standalone'){
         <section class="spell-association feature-form">
           <h3>Association à un sort officiel</h3>

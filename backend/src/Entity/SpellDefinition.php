@@ -16,6 +16,7 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Index(name: 'idx_spell_level', columns: ['level'])]
 #[ORM\Index(name: 'idx_spell_school', columns: ['school'])]
 #[ORM\Index(name: 'idx_spell_source', columns: ['source_code'])]
+#[ORM\Index(name: 'idx_spell_icon', columns: ['icon_id'])]
 #[ORM\HasLifecycleCallbacks]
 class SpellDefinition
 {
@@ -23,6 +24,13 @@ class SpellDefinition
     #[ORM\GeneratedValue]
     #[ORM\Column]
     private ?int $id = null;
+
+    #[ORM\ManyToOne]
+    #[ORM\JoinColumn(nullable: true, onDelete: 'RESTRICT')]
+    private ?ReferenceIcon $icon = null;
+
+    public function getIcon(): ?ReferenceIcon { return $this->icon; }
+    public function setIcon(?ReferenceIcon $icon): self { $this->icon = $icon; return $this; }
 
     #[ORM\Column(length: 100)]
     private string $slug;

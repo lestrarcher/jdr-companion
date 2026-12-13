@@ -74,6 +74,8 @@
         @if (selected()?.origin === 'OFFICIAL') { <span class="official-badge">Officiel</span> }
       </header>
 
+      <app-reference-icon-picker [value]="draft.iconId ?? null" [previewUrl]="iconUrl" [disabled]="readOnly() || busy()" (selection)="chooseIcon($event)" (busyChange)="grantBusy($event)" />
+
       <!-- Onglets natifs : aucun changement nécessaire dans spell-editor.ts. -->
       <div class="editor-tabs" role="group" aria-label="Sections du sort">
         <input class="tab-radio" type="radio" name="spell-editor-tab" id="spell-tab-general" checked>

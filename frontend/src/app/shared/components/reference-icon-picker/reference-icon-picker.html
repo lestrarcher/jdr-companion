@@ -1,0 +1,30 @@
+<div class="current">
+  <img [src]="previewUrl()" alt="Aperçu de l’icône" width="64" height="64">
+  <button type="button" [disabled]="disabled() || uploading()" (click)="open()">{{value() ? 'Remplacer l’icône' : 'Choisir une icône'}}</button>
+  @if(value() !== null){<button type="button" [disabled]="disabled() || uploading()" (click)="choose(null)">Retirer l’icône</button>}
+</div>
+@if(opened()){
+  <section class="library" aria-label="Bibliothèque d’icônes">
+    <div class="filters">
+      <label>Rechercher par nom<input type="search" [(ngModel)]="query" [ngModelOptions]="{standalone:true}" (keydown.enter)="$event.preventDefault(); search()"></label>
+      <label>Catégorie<select [(ngModel)]="filter" [ngModelOptions]="{standalone:true}" (change)="search()"><option value="">Toutes</option>@for(c of categories;track c.id){<option [value]="c.id">{{c.name}}</option>}</select></label>
+      <button type="button" (click)="search()">Rechercher</button>
+      <button type="button" [disabled]="uploading()" (click)="opened.set(false)">Fermer</button>
+    </div>
+    @if(loading()){<p role="status">Chargement…</p>}
+    @else {
+      <div class="grid">@for(icon of items();track icon.id){<button type="button" [attr.aria-pressed]="preview()?.id===icon.id" (click)="preview.set(icon)"><img [src]="icon.url" alt="" width="56" height="56" loading="lazy"><span>{{icon.name}}</span></button>}@empty{<p>Aucune icône trouvée.</p>}</div>
+      <nav aria-label="Pages d’icônes"><button type="button" [disabled]="page()===1" (click)="search(page()-1)">Précédent</button><span>Page {{page()}}</span><button type="button" [disabled]="!hasMore()" (click)="search(page()+1)">Suivant</button></nav>
+    }
+    @if(preview();as icon){<div class="preview"><img [src]="icon.url" [alt]="icon.name" width="128" height="128"><strong>{{icon.name}}</strong><button type="button" [disabled]="disabled() || uploading()" (click)="choose(icon)">Utiliser cette icône</button></div>}
+    @if(canUpload()){
+      <fieldset [disabled]="disabled() || uploading()"><legend>Importer une image</legend><p>PNG, WebP ou JPEG · 2 Mo maximum · 1 024 × 1 024 pixels maximum. Les images sont partagées entre les MJ.</p>
+        <label>Nom<input [(ngModel)]="uploadName" [ngModelOptions]="{standalone:true}" maxlength="150"></label>
+        <label>Catégorie<select [(ngModel)]="uploadCategory" [ngModelOptions]="{standalone:true}">@for(c of categories;track c.id){<option [value]="c.id">{{c.name}}</option>}</select></label>
+        <label>Image<input type="file" accept="image/png,image/webp,image/jpeg" (change)="fileChanged($event)"></label>
+        <button type="button" [disabled]="uploading() || !file || !uploadName.trim()" (click)="upload()">{{uploading()?'Import…':'Importer'}}</button>
+      </fieldset>
+    }
+    @if(message()){<p role="status">{{message()}}</p>}
+  </section>
+}

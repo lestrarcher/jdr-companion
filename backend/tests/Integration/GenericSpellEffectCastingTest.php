@@ -619,6 +619,29 @@ final class GenericSpellEffectCastingTest extends TestCase
         self::assertSame(4, $this->view($this->target)['activeEffects'][0]['definitionVersion']);
     }
 
+    public function testVisualEditsOfAcquiredSpellAndActiveEffectNeverChangeMechanics(): void
+    {
+        $entry = $this->configureEffect();
+        $this->cast($this->command());
+        $before = $this->view($this->target);
+        $payloads = $this->db->fetchAllAssociative('SELECT version,payload FROM temporary_effect_definition WHERE effect_key=? ORDER BY version', [$entry['key']]);
+        $icon = (int)$this->db->fetchOne("INSERT INTO reference_icon (name,category,filename,sha256) VALUES ('Fixture','spell',?,?) RETURNING id", [str_repeat('a',64).'.png',str_repeat('a',64)]);
+        $owner = $this->caster->getCharacter()->getCampaign()->getOwner();
+        $spells = new \App\Service\SpellCatalogue($this->db);
+        self::assertSame($icon, $spells->patch($this->spell->getId(), ['iconId'=>$icon], $owner, true)['iconId']);
+        try { $spells->patch($this->spell->getId(), ['level'=>2], $owner, true); self::fail('Acquired mechanics must remain locked'); }
+        catch (\Symfony\Component\HttpKernel\Exception\ConflictHttpException) {}
+        $visuals = new \App\Service\ReferenceIconLibrary($this->db);
+        $controller = $this->service(\App\Controller\TemporaryEffectLibraryController::class);
+        $controller->saveIcon('official', $entry['key'], $this->request(['iconId'=>$icon,'expectedIconId'=>null,'expectedVersion'=>3]), $this->db, $visuals);
+        self::assertSame($payloads, $this->db->fetchAllAssociative('SELECT version,payload FROM temporary_effect_definition WHERE effect_key=? ORDER BY version', [$entry['key']]));
+        self::assertSame($before, $this->view($this->target));
+        self::assertSame('effect', $visuals->effects([$entry['key']])[$entry['key'].':3']['iconSource']);
+        $controller->saveIcon('official', $entry['key'], $this->request(['iconId'=>null,'expectedIconId'=>$icon,'expectedVersion'=>3]), $this->db, $visuals);
+        self::assertSame('spell', $visuals->effects([$entry['key']])[$entry['key'].':3']['iconSource']);
+        self::assertSame($before, $this->view($this->target));
+    }
+
     private function reject(array $command, string $reason): void
     {
         $before = $this->db->fetchAllAssociative('SELECT id, state, revision FROM character_session_state ORDER BY id');

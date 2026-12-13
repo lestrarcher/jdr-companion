@@ -1,4 +1,5 @@
-export interface EffectEntry {
+import { EffectVisual } from '../../../../shared/components/reference-icon-picker/reference-icon-picker';
+export interface EffectEntry extends Partial<EffectVisual> {
  key: string; version: number; enabled: boolean; sourceType: 'feature' | 'spell' | 'standalone'; sourceId: number | null; sourceName: string;
  definition: EffectDefinition;
  hasLinkedHistory?: boolean;

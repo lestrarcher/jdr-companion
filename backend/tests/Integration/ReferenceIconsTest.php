@@ -1,0 +1,189 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Integration;
+
+use App\Controller\{ReferenceIconController, TemporaryEffectLibraryController};
+use App\Entity\{SpellDefinition, User};
+use App\Enum\SpellSchool;
+use App\Service\{MediaStorageService, ReferenceIconLibrary, SpellCatalogue};
+use Doctrine\ORM\Tools\SchemaTool;
+use PHPUnit\Framework\TestCase;
+use Symfony\Component\HttpFoundation\{Request, File\UploadedFile};
+use Symfony\Component\Security\Core\Authentication\Token\UsernamePasswordToken;
+
+final class ReferenceIconsTest extends TestCase
+{
+    private \App\Kernel $kernel;
+    private \Doctrine\ORM\EntityManagerInterface $em;
+    private \Doctrine\DBAL\Connection $db;
+    private User $admin;
+    private User $gm;
+    private string $root;
+
+    private function service(string $id): object { return $this->kernel->getContainer()->get('test.service_container')->get($id); }
+    private function login(?User $user): void { $this->service('security.token_storage')->setToken($user ? new UsernamePasswordToken($user, 'main', $user->getRoles()) : null); }
+    private function request(array $data): Request { return new Request(content: json_encode($data, JSON_THROW_ON_ERROR)); }
+
+    protected function setUp(): void
+    {
+        $this->kernel = new \App\Kernel('test', true); $this->kernel->boot();
+        $this->em = $this->service('doctrine')->getManager(); $this->db = $this->em->getConnection();
+        $this->db->beginTransaction();
+        $metadata = $this->em->getMetadataFactory()->getAllMetadata();
+        foreach ((new SchemaTool($this->em))->getCreateSchemaSql($metadata) as $sql) {
+            $this->db->executeStatement(preg_replace(['/^CREATE TABLE /', '/^CREATE SEQUENCE /'], ['CREATE TEMP TABLE ', 'CREATE TEMP SEQUENCE '], $sql));
+        }
+        foreach ($metadata as $mapping) self::assertSame('t', $this->db->fetchOne('SELECT relpersistence FROM pg_class WHERE oid=to_regclass(?)', [$mapping->getTableName()]));
+        $this->admin = (new User())->setEmail('icons-admin@example.invalid')->setPassword('unused')->setRoles(['ROLE_REFERENCE_ADMIN']);
+        $this->gm = (new User())->setEmail('icons-gm@example.invalid')->setPassword('unused');
+        $this->em->persist($this->admin); $this->em->persist($this->gm); $this->em->flush();
+        $this->login($this->admin);
+        $this->root = sys_get_temp_dir().'/reference-icons-'.bin2hex(random_bytes(8)); mkdir($this->root);
+    }
+
+    protected function tearDown(): void
+    {
+        while ($this->db->isTransactionActive()) $this->db->rollBack();
+        $this->db->close(); $this->em->clear(); $this->kernel->shutdown();
+        $iterator = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($this->root, \FilesystemIterator::SKIP_DOTS), \RecursiveIteratorIterator::CHILD_FIRST);
+        foreach ($iterator as $file) $file->isDir() ? rmdir($file->getPathname()) : unlink($file->getPathname());
+        rmdir($this->root);
+    }
+
+    private function file(string $format = 'png', int $width = 16): UploadedFile
+    {
+        $path = $this->root.'/upload-'.bin2hex(random_bytes(4));
+        $image = imagecreatetruecolor($width, 16);
+        match ($format) { 'png' => imagepng($image, $path), 'jpg' => imagejpeg($image, $path), 'webp' => imagewebp($image, $path), 'gif' => imagegif($image, $path) };
+        imagedestroy($image);
+        return new UploadedFile($path, 'untrusted.svg', test: true);
+    }
+
+    private function import(string $format = 'png', string $name = 'Protection'): array
+    {
+        $request = new Request(request: ['name'=>$name, 'category'=>'spell'], files: ['file'=>$this->file($format)]);
+        $response = $this->service(ReferenceIconController::class)->upload($request, $this->db, new MediaStorageService($this->root));
+        return [$response->getStatusCode(), json_decode($response->getContent(), true)];
+    }
+
+    public function testImportDeduplicatesAndUsesPersistentStorageWithSearch(): void
+    {
+        $this->login($this->gm);
+        [$status, $first] = $this->import(); self::assertSame(201, $status); self::assertFalse($first['duplicate']);
+        [$status, $second] = $this->import(name: 'Autre nom'); self::assertSame(200, $status); self::assertTrue($second['duplicate']); self::assertSame($first['item'], $second['item']);
+        $filename = basename($first['item']['url']);
+        self::assertFileExists($this->root.'/var/media/icons/'.$filename);
+        self::assertSame(1, count(glob($this->root.'/var/media/icons/*')));
+        foreach (['jpg', 'webp'] as $format) self::assertSame(201, $this->import($format)[0]);
+        $controller = $this->service(ReferenceIconController::class);
+        $list = json_decode($controller->list(new Request(['q'=>'PROTECTION', 'category'=>'spell']), $this->db)->getContent(), true);
+        self::assertCount(3, $list['items']); self::assertTrue($list['canUpload']);
+        self::assertCount(0, json_decode($controller->list(new Request(['category'=>'other']), $this->db)->getContent(), true)['items']);
+        self::assertSame(422, $controller->list(new Request(['category'=>'unknown']), $this->db)->getStatusCode());
+        self::assertSame('nosniff', $controller->image($filename, $this->db, new MediaStorageService($this->root))->headers->get('X-Content-Type-Options'));
+    }
+
+    public function testInvalidImagesAndAnonymousUploadAreRejected(): void
+    {
+        $controller = $this->service(ReferenceIconController::class); $storage = new MediaStorageService($this->root);
+        $badPath = $this->root.'/invalid'; file_put_contents($badPath, '<svg onload="alert(1)"></svg>');
+        $largePath = $this->root.'/large'; file_put_contents($largePath, str_repeat('x', 2 * 1024 * 1024 + 1));
+        foreach ([$this->file('gif'), $this->file('png',1025), new UploadedFile($badPath,'fake.png',test:true), new UploadedFile($largePath,'large.png',test:true)] as $file) {
+            self::assertSame(422, $controller->upload(new Request(request:['name'=>'Test','category'=>'other'],files:['file'=>$file]),$this->db,$storage)->getStatusCode());
+        }
+        $this->login(null);
+        $this->expectException(\Symfony\Component\Security\Core\Exception\AccessDeniedException::class);
+        $controller->upload(new Request(),$this->db,$storage);
+    }
+
+    private function spell(): SpellDefinition
+    {
+        $spell = (new SpellDefinition('icon-spell', 'Icon spell', 1, SpellSchool::Abjuration, '1 action', 'Self', '1 minute', 'Unchanged mechanics'))->setImportKey('fixture:icon');
+        $this->em->persist($spell); $this->em->flush(); return $spell;
+    }
+
+    public function testReadDeleteAndEffectOwnershipPermissions(): void
+    {
+        $controller=$this->service(ReferenceIconController::class);
+        $id=$this->import()[1]['item']['id'];
+        $this->login($this->gm);
+        try {$controller->delete($id,$this->db);self::fail('GM deleted a shared icon');}
+        catch (\Symfony\Component\Security\Core\Exception\AccessDeniedException) {}
+        $effects=$this->service(TemporaryEffectLibraryController::class);
+        $draft=json_decode($effects->create('custom',$this->request(['name'=>'Private effect']),$this->db)->getContent(),true);
+        $icons=new ReferenceIconLibrary($this->db);
+        try {$effects->saveIcon('custom',$draft['key'],$this->request(['iconId'=>999999,'expectedIconId'=>null,'expectedVersion'=>1]),$this->db,$icons);self::fail('Invalid effect icon accepted');}
+        catch (\Symfony\Component\HttpKernel\Exception\BadRequestHttpException) {}
+        $this->login($this->admin);
+        try {$effects->saveIcon('custom',$draft['key'],$this->request(['iconId'=>$id,'expectedIconId'=>null,'expectedVersion'=>1]),$this->db,$icons);self::fail('Another owner edited an effect');}
+        catch (\Symfony\Component\HttpKernel\Exception\NotFoundHttpException) {}
+        $this->login(null);
+        foreach ([fn()=>$controller->list(new Request(),$this->db),fn()=>$controller->image(str_repeat('a',64).'.png',$this->db,new MediaStorageService($this->root))] as $operation) {
+            try {$operation();self::fail('Anonymous read allowed');}
+            catch (\Symfony\Component\Security\Core\Exception\AccessDeniedException) {}
+        }
+        $this->login($this->gm);
+        $this->expectException(\Symfony\Component\HttpKernel\Exception\NotFoundHttpException::class);
+        $controller->image('../outside.png',$this->db,new MediaStorageService($this->root));
+    }
+
+    public function testSpellAssociationsValidateReferencesAndPreservePermissions(): void
+    {
+        $spell = $this->spell(); $id = $this->import()[1]['item']['id']; $catalogue = new SpellCatalogue($this->db);
+        self::assertNull($catalogue->get($spell->getId(),$this->admin,true)['iconId']);
+        $before = $catalogue->get($spell->getId(),$this->admin,true);
+        $after = $catalogue->patch($spell->getId(),['iconId'=>$id],$this->admin,true);
+        self::assertSame($id,$after['iconId']); self::assertSame($before['description'],$after['description']);
+        foreach ([-1, '1', 999999] as $bad) {
+            try { $catalogue->patch($spell->getId(),['iconId'=>$bad],$this->admin,true); self::fail('Invalid reference accepted'); }
+            catch (\Symfony\Component\HttpKernel\Exception\BadRequestHttpException) {}
+        }
+        try { $catalogue->patch($spell->getId(),['iconId'=>null],$this->gm); self::fail('Official modification allowed'); }
+        catch (\Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException) {}
+        // FK deletion failure is isolated in a savepoint so the test transaction remains usable.
+        $this->db->beginTransaction();
+        self::assertSame(409,$this->service(ReferenceIconController::class)->delete($id,$this->db)->getStatusCode());
+        $this->db->rollBack();
+        self::assertNull($catalogue->patch($spell->getId(),['iconId'=>null],$this->admin,true)['iconId']);
+        self::assertSame(200,$this->service(ReferenceIconController::class)->delete($id,$this->db)->getStatusCode());
+        $custom = SpellDefinition::forOwner($this->gm,'custom-icon','Custom',1,SpellSchool::Abjuration,'1 action','Self','1 minute','Custom mechanics');
+        $this->em->persist($custom);$this->em->flush();
+        $new = $this->import()[1]['item']['id'];
+        self::assertSame($new,$catalogue->patch($custom->getId(),['iconId'=>$new],$this->gm)['iconId']);
+        try {$catalogue->patch($custom->getId(),['iconId'=>null],$this->admin);self::fail('Foreign custom spell allowed');}
+        catch (\Symfony\Component\HttpKernel\Exception\NotFoundHttpException) {}
+    }
+
+    public function testEffectOverrideInheritanceRemovalAndVersionsLeavePayloadsUntouched(): void
+    {
+        $spell=$this->spell(); $spellIcon=$this->import()[1]['item']['id']; $ownIcon=$this->import('jpg')[1]['item']['id'];
+        (new SpellCatalogue($this->db))->patch($spell->getId(),['iconId'=>$spellIcon],$this->admin,true);
+        $controller=$this->service(TemporaryEffectLibraryController::class); $library=new ReferenceIconLibrary($this->db);
+        $draft=json_decode($controller->create('official',$this->request(['name'=>'Independent']),$this->db)->getContent(),true);
+        $key=$draft['key'];
+        self::assertSame('generic',$library->effects([$key])[$key.':1']['iconSource']);
+        // Two versions, the second associated with the spell; visuals do not enter either payload.
+        $this->db->executeStatement('INSERT INTO temporary_effect_definition (effect_key,version,spell_id,payload,enabled) VALUES (?,2,?,CAST(? AS jsonb),false)',[$key,$spell->getId(),json_encode([...$draft['definition'],'version'=>2])]);
+        $before=$this->db->fetchAllAssociative('SELECT version,payload,enabled FROM temporary_effect_definition WHERE effect_key=? ORDER BY version',[$key]);
+        self::assertSame('spell',$library->effects([$key])[$key.':2']['iconSource']);
+        $response=$controller->saveIcon('official',$key,$this->request(['iconId'=>$ownIcon,'expectedIconId'=>null,'expectedVersion'=>2]),$this->db,$library);
+        self::assertSame('effect',json_decode($response->getContent(),true)['iconSource']);
+        self::assertSame($ownIcon,$library->effects([$key])[$key.':1']['iconId']);
+        self::assertSame($before,$this->db->fetchAllAssociative('SELECT version,payload,enabled FROM temporary_effect_definition WHERE effect_key=? ORDER BY version',[$key]));
+        try {$controller->saveIcon('official',$key,$this->request(['iconId'=>null,'expectedIconId'=>null,'expectedVersion'=>2]),$this->db,$library);self::fail('Stale visual edit accepted');}
+        catch (\Symfony\Component\HttpKernel\Exception\ConflictHttpException) {}
+        $this->db->beginTransaction();self::assertSame(409,$this->service(ReferenceIconController::class)->delete($ownIcon,$this->db)->getStatusCode());$this->db->rollBack();
+        $response=$controller->saveIcon('official',$key,$this->request(['iconId'=>null,'expectedIconId'=>$ownIcon,'expectedVersion'=>2]),$this->db,$library);
+        self::assertSame('spell',json_decode($response->getContent(),true)['iconSource']);
+        self::assertSame('generic',$library->effects([$key])[$key.':1']['iconSource']);
+        (new SpellCatalogue($this->db))->patch($spell->getId(),['iconId'=>null],$this->admin,true);
+        self::assertSame('generic',$library->effects([$key])[$key.':2']['iconSource']);
+        $this->login($this->gm);
+        $custom=json_decode($controller->create('custom',$this->request(['name'=>'My effect']),$this->db)->getContent(),true);
+        self::assertSame(200,$controller->saveIcon('custom',$custom['key'],$this->request(['iconId'=>$ownIcon,'expectedIconId'=>null,'expectedVersion'=>1]),$this->db,$library)->getStatusCode());
+        $this->expectException(\Symfony\Component\Security\Core\Exception\AccessDeniedException::class);
+        $controller->saveIcon('official',$key,$this->request(['iconId'=>null,'expectedIconId'=>null,'expectedVersion'=>2]),$this->db,$library);
+    }
+}

@@ -10,10 +10,17 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Entity]
 #[ORM\Table(name: 'temporary_effect_definition')]
 #[ORM\UniqueConstraint(name: 'uniq_temporary_effect_version', columns: ['effect_key', 'version'])]
+#[ORM\Index(name: 'idx_effect_icon', columns: ['icon_id'])]
 class TemporaryEffectDefinition
 {
     #[ORM\Id, ORM\GeneratedValue, ORM\Column]
     private ?int $id = null;
+
+    // Shared visual metadata lives on the immutable identity row (version 1).
+    // Later mechanical versions never copy or override this association.
+    #[ORM\ManyToOne]
+    #[ORM\JoinColumn(nullable: true, onDelete: 'RESTRICT')]
+    private ?ReferenceIcon $icon = null;
 
     #[ORM\Column(length: 50)]
     private string $effectKey;
