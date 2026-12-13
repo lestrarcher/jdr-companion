@@ -124,3 +124,11 @@
 .statistics-movement-part { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: .5rem; margin: .4rem 0; }
 .statistics-movement-part b { text-align: right; white-space: nowrap; }
 .statistics-movement-empty { margin: .4rem 0; color: #b5a995; }
+
+/* Read alphabetical skills vertically, then across columns. */
+@media (min-width: 721px) {
+  .statistics-skills-columns {
+    grid-auto-flow: column;
+    grid-template-rows: repeat(9, auto);
+  }
+}
