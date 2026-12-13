@@ -40,7 +40,7 @@ final class SpellEffect2014Importer
                     SpellEffectTargeting::validate($spell, $entry['maximumTargets'], $entry['additionalTargetsPerLevel']);
                     $payload = array_intersect_key($entry, array_flip(['name','informationalBenefits','modifiers','endOnShortRest','endOnLongRest','manualEndConditions','equipmentConditions']));
                     $payload += ['equipmentConditions'=>[], 'manualEndConditions'=>[]];
-                    $payload += ['key'=>$effectKey,'version'=>1,'sourceType'=>'spell','sourceKey'=>$key,'target'=>'character','durationLabel'=>$spell['duration'],'stackingGroup'=>$effectKey,'stackingPolicy'=>'coexist','manualRemoval'=>true,'concentration'=>(int)$spell['needs_concentration'] === 1,'spellApplication'=>['importKey'=>$key,'baseLevel'=>(int)$spell['level'],'maximumTargets'=>$entry['maximumTargets'],'additionalTargetsPerLevel'=>$entry['additionalTargetsPerLevel']]];
+                    $payload += ['key'=>$effectKey,'version'=>1,'sourceType'=>'spell','sourceKey'=>$key,'target'=>$spell['target_type'] === 'self' ? 'self' : 'character','durationLabel'=>$spell['duration'],'stackingGroup'=>$effectKey,'stackingPolicy'=>'coexist','manualRemoval'=>true,'concentration'=>(int)$spell['needs_concentration'] === 1,'spellApplication'=>['importKey'=>$key,'baseLevel'=>(int)$spell['level'],'maximumTargets'=>$entry['maximumTargets'],'additionalTargetsPerLevel'=>$entry['additionalTargetsPerLevel']]];
                     TemporaryEffectDefinition::fromArray($payload);
                     $pending[] = [$effectKey, $spell['id'], json_encode($payload, JSON_THROW_ON_ERROR)];
                     $report['planned'][] = $key;

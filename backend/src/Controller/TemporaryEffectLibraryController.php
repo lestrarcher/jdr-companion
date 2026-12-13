@@ -157,13 +157,12 @@ SQL;
             if ((int)$row['version'] !== $data['expectedVersion'] || $row['spell_id'] !== null || $row['feature_id'] !== null || $row['owner_id'] !== null) throw new ConflictHttpException('Effet modifié ou déjà associé.');
             $spell = $db->fetchAssociative("SELECT *, CASE WHEN concentration THEN 1 ELSE 0 END AS needs_concentration, CASE WHEN multiple_targets THEN 1 ELSE 0 END AS has_multiple_targets FROM spell_definition WHERE id=? AND origin='OFFICIAL' AND edition='2014' FOR UPDATE", [$data['spellId']]);
             if (!$spell || !$spell['import_key']) throw $this->createNotFoundException('Sort officiel inaccessible.');
-            if ($spell['target_type'] !== 'creature') throw new BadRequestHttpException('Seuls les sorts ciblant des créatures sont pris en charge.');
             if ($db->fetchOne('SELECT 1 FROM temporary_effect_definition e WHERE e.spell_id=? AND NOT EXISTS (SELECT 1 FROM temporary_effect_definition newer WHERE newer.effect_key=e.effect_key AND newer.version>e.version) LIMIT 1', [$data['spellId']])) throw new ConflictHttpException('Ce sort possède déjà une définition.');
             if (in_array($spell['import_key'], ['aidedd-2014:aide', 'aidedd-2014:festin-des-heros'], true)) throw new ConflictHttpException('Ce sort utilise déjà un moteur spécifique.');
             $this->validateSpellTargeting($spell, $data['maximumTargets'], $data['additionalTargetsPerLevel']);
             $payload = json_decode($row['payload'], true, 512, JSON_THROW_ON_ERROR);
             $concentration = (int)$spell['needs_concentration'] === 1;
-            $payload = array_replace($payload, ['version'=>(int)$row['version']+1, 'sourceType'=>'spell', 'sourceKey'=>$spell['import_key'], 'target'=>'character', 'concentration'=>$concentration, 'durationLabel'=>$spell['duration'], 'stackingPolicy'=>$concentration ? 'coexist' : ($payload['stackingPolicy'] ?? 'replace'), 'spellApplication'=>['importKey'=>$spell['import_key'], 'baseLevel'=>(int)$spell['level'], 'maximumTargets'=>$data['maximumTargets'], 'additionalTargetsPerLevel'=>$data['additionalTargetsPerLevel']]]);
+            $payload = array_replace($payload, ['version'=>(int)$row['version']+1, 'sourceType'=>'spell', 'sourceKey'=>$spell['import_key'], 'target'=>$spell['target_type'] === 'self' ? 'self' : 'character', 'concentration'=>$concentration, 'durationLabel'=>$spell['duration'], 'stackingPolicy'=>$concentration ? 'coexist' : ($payload['stackingPolicy'] ?? 'replace'), 'spellApplication'=>['importKey'=>$spell['import_key'], 'baseLevel'=>(int)$spell['level'], 'maximumTargets'=>$data['maximumTargets'], 'additionalTargetsPerLevel'=>$data['additionalTargetsPerLevel']]]);
             unset($payload['activation']);
             try { TemporaryEffectDefinition::fromArray($payload); }
             catch (\InvalidArgumentException $e) { throw new BadRequestHttpException($e->getMessage(), $e); }

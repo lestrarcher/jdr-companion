@@ -1,5 +1,6 @@
 <section aria-label="Effets temporaires du sort">
   <h3>Effets temporaires</h3>
+  @if (spell().targetType === 'self') { <p class="form-note">Sort personnel : seul le lanceur reçoit l’effet.</p> }
   <p class="form-note">Cette association est également visible dans la bibliothèque des effets temporaires officiels.</p>
   @if (unsavedSpell()) { <p role="status">Enregistrez les modifications du sort avant de modifier son association.</p> }
   @if (loading()) { <p role="status">Chargement des effets…</p> }
@@ -19,10 +20,10 @@
         @if (canEdit() && !disabled()) {
           <fieldset [disabled]="!writable()">
             <label class="field">Nombre maximal de cibles au niveau de base
-              <input type="number" min="1" max="12" step="1" [ngModel]="maximumTargets()" (ngModelChange)="maximumTargets.set($event)">
+              <input [disabled]="spell().targetType === 'self'" type="number" min="1" max="12" step="1" [ngModel]="maximumTargets()" (ngModelChange)="maximumTargets.set($event)">
             </label>
             <label class="field">Cibles supplémentaires par niveau d’emplacement
-              <input type="number" min="0" max="12" step="1" [ngModel]="additionalTargets()" (ngModelChange)="additionalTargets.set($event)">
+              <input [disabled]="spell().targetType === 'self'" type="number" min="0" max="12" step="1" [ngModel]="additionalTargets()" (ngModelChange)="additionalTargets.set($event)">
             </label>
             @if(problem()){<p role="alert">{{problem()}}</p>}
             <button type="button" class="primary-button" [disabled]="!writable() || !targetingDirty() || !!problem()" (click)="saveTargeting()">Enregistrer le ciblage</button>
@@ -49,10 +50,10 @@
             <p>Effet sélectionné : {{ entry.definition.name }}</p>
             <div class="form-grid">
               <label class="field">Nombre maximal de cibles au niveau de base
-                <input type="number" min="1" max="12" step="1" [ngModel]="maximumTargets()" (ngModelChange)="maximumTargets.set($event)">
+                <input [disabled]="spell().targetType === 'self'" type="number" min="1" max="12" step="1" [ngModel]="maximumTargets()" (ngModelChange)="maximumTargets.set($event)">
               </label>
               <label class="field">Cibles supplémentaires par niveau d’emplacement
-                <input type="number" min="0" max="12" step="1" [ngModel]="additionalTargets()" (ngModelChange)="additionalTargets.set($event)">
+                <input [disabled]="spell().targetType === 'self'" type="number" min="0" max="12" step="1" [ngModel]="additionalTargets()" (ngModelChange)="additionalTargets.set($event)">
               </label>
             </div>
             <p class="form-note">La durée et la concentration sont héritées du sort enregistré.</p>

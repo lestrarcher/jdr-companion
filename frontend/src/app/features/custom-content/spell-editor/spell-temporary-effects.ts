@@ -40,7 +40,8 @@ export class SpellTemporaryEffects {
   readonly problem = computed(() => {
     const spell = this.spell();
     if (spell.edition !== '2014' || !spell.importKey || spell.level < 1) return 'Ce sort doit être une référence officielle 2014 de niveau 1 à 9.';
-    if (spell.targetType !== 'creature') return 'Renseignez le ciblage « Créature uniquement » dans Incantation, puis enregistrez le sort.';
+    if (spell.targetType === 'self') return this.maximumTargets() === 1 && this.additionalTargets() === 0 ? '' : 'Un sort personnel cible uniquement son lanceur.';
+    if (spell.targetType !== 'creature') return 'Renseignez un ciblage personnel ou créature dans Incantation, puis enregistrez le sort.';
     const max = this.maximumTargets(), extra = this.additionalTargets();
     if (!Number.isInteger(max) || !Number.isInteger(extra) || max < 1 || extra < 0 || max + (9-spell.level)*extra > 12) return 'Nombre de cibles invalide : 12 au maximum au niveau 9.';
     if (!spell.multipleTargets && max !== 1) return 'Ce sort ne cible qu’une créature au niveau de base. Configurez les cibles multiples dans Incantation.';

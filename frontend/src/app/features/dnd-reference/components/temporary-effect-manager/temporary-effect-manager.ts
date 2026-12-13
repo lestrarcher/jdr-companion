@@ -52,9 +52,10 @@ export class TemporaryEffectManager {
   protected readonly associationProblem=computed(()=>{
     const spell=this.associationSpell(); if(!spell)return 'Sélectionnez un sort.';
     if(spell.edition!=='2014'||!spell.importKey)return 'Ce sort ne possède pas une référence officielle 2014 compatible.';
-    if(spell.targetType!=='creature')return 'Configurez d’abord le ciblage Créature uniquement dans le référentiel des sorts.';
+    if(spell.targetType!=='creature' && spell.targetType!=='self')return 'Configurez d’abord le ciblage Créature ou Soi-même dans le référentiel des sorts.';
     if(this.items().some(i=>i.sourceType==='spell'&&i.sourceId===spell.id))return 'Ce sort possède déjà un effet associé.';
     const max=this.maximumTargets(), extra=this.additionalTargets();
+    if(spell.targetType==='self')return max===1 && extra===0 ? '' : 'Un sort personnel cible uniquement son lanceur.';
     if(!Number.isInteger(max)||!Number.isInteger(extra)||max<1||extra<0||max+(9-spell.level)*extra>12)return 'Nombre de cibles invalide (12 maximum au niveau 9).';
     if(!spell.multipleTargets && max!==1)return 'Ce sort ne cible qu’une créature au niveau de base.';
     if(!spell.multipleTargets && extra>0 && (spell.multipleTargetsProgression!=='slot' || spell.multipleTargetsThreshold===null || spell.multipleTargetsThreshold>spell.level+1))return 'Configurez dans Incantation les cibles multiples par emplacement dès le niveau suivant.';

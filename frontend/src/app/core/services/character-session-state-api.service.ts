@@ -66,7 +66,7 @@ interface CharacterActionTargetsResponse {
 }
 
 export interface PlayerSpell {
-  temporaryEffect?: {key: string; targeting: {baseLevel: number; maximumTargets: number; additionalTargetsPerLevel: number}};
+  temporaryEffect?: {key: string; target?: 'self' | 'character'; targeting: {baseLevel: number; maximumTargets: number; additionalTargetsPerLevel: number}};
   castingRulesResolution?: { provenance?: { type: string; id: number; ruleIds: number[] } | null };
   castingAvailability?: SpellCastingAvailability;
   key?: string;

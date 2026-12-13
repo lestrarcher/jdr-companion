@@ -110,6 +110,22 @@ final class GenericSpellEffectCastingTest extends TestCase
         self::assertSame($count+1, (int)$this->db->fetchOne('SELECT count(*) FROM temporary_effect_definition'));
     }
 
+    public function testImporterAcceptsPersonalSpellOnlyWithOneRecipient(): void
+    {
+        $this->spell->setTargeting('self', false, null, null);
+        $this->em->flush();
+        $importer = new \App\Service\SpellEffect2014Importer($this->db, $this->service(\App\Service\TemporaryEffectCatalogue::class));
+        $entry = ['spellImportKey'=>'fixture:generic-ward','name'=>'Fixture','application'=>'on-cast','maximumTargets'=>1,'additionalTargetsPerLevel'=>0,'informationalBenefits'=>['Protection.'],'modifiers'=>[],'endOnShortRest'=>false,'endOnLongRest'=>false];
+        $document = ['schemaVersion'=>1,'edition'=>'2014','effects'=>[$entry]];
+        foreach (['maximumTargets'=>2,'additionalTargetsPerLevel'=>1] as $field=>$value) {
+            $invalid = $document;
+            $invalid['effects'][0][$field] = $value;
+            self::assertNotEmpty($importer->run($invalid, true)['errors']);
+        }
+        self::assertSame(1, $importer->run($document, true)['applied']);
+        self::assertSame('self', $this->service(\App\Service\TemporaryEffectCatalogue::class)->forSpell('fixture:generic-ward')->target);
+    }
+
     private function command(?CharacterSessionState $target = null, array $overrides = []): array
     {
         return array_replace(['revision'=>$this->caster->getRevision(), 'requestId'=>sprintf('22222222-2222-4222-8222-%012d', ++$this->request),
@@ -208,6 +224,32 @@ final class GenericSpellEffectCastingTest extends TestCase
         self::assertSame(13, $this->armor($recipient));
         self::assertSame(0, $this->effects());
         self::assertSame(3, (int)$this->db->fetchOne('SELECT COUNT(*) FROM temporary_effect_definition'));
+    }
+
+    public function testPersonalSpellAppliesWithoutRecipientAndRejectsAnotherCharacter(): void
+    {
+        $this->spell->setTargeting('self', false, null, null);
+        $this->em->flush();
+        $linked = $this->configureEffect();
+        self::assertSame('self', $linked['definition']['target']);
+        try {
+            $this->cast($this->command($this->target));
+            self::fail('A personal spell cannot target another character.');
+        } catch (HttpExceptionInterface $error) {
+            self::assertSame(422, $error->getStatusCode());
+        }
+        self::assertSame(2, $this->caster->getState()['resources'][0]['currentValue']);
+        self::assertSame(0, $this->effects());
+        $command = $this->command();
+        unset($command['targetCharacterIds']);
+        $this->cast($command);
+        self::assertSame(15, $this->armor($this->caster));
+        self::assertSame(13, $this->armor($this->target));
+        self::assertSame(1, $this->caster->getState()['resources'][0]['currentValue']);
+        self::assertSame($this->spell->getId(), $this->caster->getCharacter()->getConcentration()['spellId']);
+        self::assertTrue($this->cast($command)['replayed']);
+        $this->stop($this->caster);
+        self::assertSame(0, $this->effects());
     }
 
     public function testAnotherConcentrationSpellRemovesTheRemoteBonus(): void

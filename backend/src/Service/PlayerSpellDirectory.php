@@ -247,7 +247,7 @@ final readonly class PlayerSpellDirectory
             $spellId = $entry['spellId'];
             $entry['details'] = $details[$spellId] ?? null;
             $effect = $this->temporaryEffects->forSpell($entry['details']['importKey'] ?? null);
-            if ($effect !== null) $entry['temporaryEffect'] = ['key' => $effect->key, 'targeting' => $effect->spellApplication];
+            if ($effect !== null) $entry['temporaryEffect'] = ['key' => $effect->key, 'target' => $effect->target, 'targeting' => $effect->spellApplication];
             // Resolve the exact source policy, never a character-wide casting style.
             $policy = $entry['sourceType'] === 'class' && $entry['policyId'] !== null
                 ? $this->em->find(SpellcastingPolicyDefinition::class, $entry['policyId']) : null;

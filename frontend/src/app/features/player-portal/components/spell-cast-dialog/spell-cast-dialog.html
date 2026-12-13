@@ -182,6 +182,7 @@
       </section>
     }
   }
+  @if (selfEffect() && !pending() && !success()) { <p>L’effet temporaire s’applique à vous uniquement.</p> }
   @if (hasTargets() && !pending() && !success()) {
     <app-spell-target-picker [accessToken]="accessToken()" [maximum]="maximumTargets()" [locked]="locked()"
       (changed)="updateTargets($event)" />

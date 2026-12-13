@@ -9,6 +9,18 @@ import type { PlayerSpell } from '@core/services/character-session-state-api.ser
 installNativeDialogStub();
 afterEach(() => TestBed.resetTestingModule());
 describe('Catalogue-driven informational spell targets', () => {
+  it('casts a personal effect without requesting a recipient', () => {
+    TestBed.configureTestingModule({providers:[provideHttpClient(),provideHttpClientTesting()]});
+    const f = TestBed.createComponent(SpellCastDialog);
+    const spell: PlayerSpell = {spellId:93,key:'acquisition:93',name:'Effet personnel',level:1,school:'abjuration',source:'Classe',sourceType:'class',known:true,prepared:true,inSpellbook:false,
+      castingAbility:'wisdom',spellSaveDc:13,spellAttackBonus:5,temporaryEffect:{key:'fixture-self',target:'self',targeting:{baseLevel:1,maximumTargets:1,additionalTargetsPerLevel:0}},
+      castingAvailability:{sourceKey:'acquisition:93',policyId:null,status:'available',reason:null,methods:[{kind:'standard-slot',castingLevel:1,poolSlug:'spell-slot-1',cost:1,status:'available',reason:null}]}};
+    f.componentRef.setInput('spell',spell); f.componentRef.setInput('sources',[spell]); f.componentRef.setInput('accessToken','hero'); f.detectChanges();
+    const c=f.componentInstance; const emit=vi.spyOn(c.confirmed,'emit');
+    expect(c.hasTargets()).toBe(false); expect(c.canConfirm()).toBe(true); c.confirm();
+    expect(emit).toHaveBeenCalledWith({sourceKey:'acquisition:93',method:'standard-slot',castingLevel:1});
+    TestBed.inject(HttpTestingController).verify();
+  });
   it('uses the level-two base offset for one target plus one per higher slot and rejects too many recipients',()=>{
     TestBed.configureTestingModule({providers:[provideHttpClient(),provideHttpClientTesting()]});
     const f=TestBed.createComponent(SpellCastDialog);
