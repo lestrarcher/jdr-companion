@@ -9,6 +9,7 @@ import { CharacterActionTarget, CharacterSessionStateApiService } from '@core/se
 export class SpellTargetPicker {
   readonly accessToken = input.required<string>();
   readonly maximum = input.required<number>();
+  readonly minimum = input(1);
   readonly locked = input(false);
   readonly excludedCharacterId = input<number | null>(null);
   readonly changed = output<number[]>();

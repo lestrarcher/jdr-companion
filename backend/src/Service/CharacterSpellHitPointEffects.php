@@ -64,7 +64,7 @@ final readonly class CharacterSpellHitPointEffects
         } else {
             $ids = $command['targetCharacterIds'] ?? [];
         }
-        if ($ids === [] || count($ids) > $maximum || count(array_unique($ids)) !== count($ids)) {
+        if (($ids === [] && ($definition === null || !isset($command['targetCharacterIds']))) || count($ids) > $maximum || count(array_unique($ids)) !== count($ids)) {
             throw new UnprocessableEntityHttpException('invalid_spell_targets');
         }
         if ($validation['castingLevel'] < $baseLevel) {

@@ -40,7 +40,7 @@ final class SpellCastReceipts
         }
         if (array_key_exists('targetCharacterIds', $command)) {
             $ids = $command['targetCharacterIds'];
-            if (!is_array($ids) || !array_is_list($ids) || count($ids) < 1 || count($ids) > 12) {
+            if (!is_array($ids) || !array_is_list($ids) || count($ids) > 12) {
                 throw new \InvalidArgumentException('invalid_targets');
             }
             foreach ($ids as $id) {

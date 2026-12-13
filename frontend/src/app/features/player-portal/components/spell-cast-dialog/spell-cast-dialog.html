@@ -184,8 +184,9 @@
   }
   @if (selfEffect() && !pending() && !success()) { <p>L’effet temporaire s’applique à vous uniquement.</p> }
   @if (hasTargets() && !pending() && !success()) {
-    <app-spell-target-picker [accessToken]="accessToken()" [maximum]="maximumTargets()" [locked]="locked()"
+    <app-spell-target-picker [accessToken]="accessToken()" [maximum]="maximumTargets()" [minimum]="optionalTargets() ? 0 : 1" [locked]="locked()"
       (changed)="updateTargets($event)" />
+    @if (optionalTargets()) { <p>Sélectionnez uniquement les participants effectivement affectés. Sans sélection, le sort est consommé sans appliquer d’effet aux participants. La concentration éventuelle reste active et peut être terminée manuellement.</p> }
     @if (targetIds().length > maximumTargets()) { <p role="alert">Sélectionnez au maximum {{ maximumTargets() }} bénéficiaires pour ce niveau de lancement.</p> }
     @if (hitPointEffect() === 'feast') {
       <label class="roll-input" for="spell-cast-hit-point-roll">Résultat des 2d10

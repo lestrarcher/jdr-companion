@@ -168,7 +168,7 @@ export class PlayerSpells implements OnInit, OnChanges {
     }
     const targets = selection?.targetCharacterIds;
     const roll = selection?.hitPointRoll;
-    if (hasTargets && (!targets || targets.length < 1 || targets.length > maximumTargets
+    if (hasTargets && (!targets || (!policy && targets.length < 1) || targets.length > maximumTargets
       || targets.some(id => !Number.isInteger(id) || id < 1) || new Set(targets).size !== targets.length
       || method.castingLevel < minimumLevel
       || effect === 'feast' && (roll === undefined || !Number.isInteger(roll) || roll < 2 || roll > 20))) return;

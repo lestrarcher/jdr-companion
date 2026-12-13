@@ -63,7 +63,9 @@ describe('Catalogue-driven informational spell targets', () => {
       c.select(c.options().find(o => o.method.castingLevel === level)!.key);
       c.targetIds.set([]); f.detectChanges();
       expect(c.maximumTargets()).toBe(1);
-      expect(c.canConfirm()).toBe(false);
+      expect(c.canConfirm()).toBe(true);
+      c.confirm();
+      expect(emit).toHaveBeenLastCalledWith(expect.objectContaining({castingLevel:level,targetCharacterIds:[]}));
       c.targetIds.set([1, 2]); f.detectChanges();
       expect(c.canConfirm()).toBe(false);
       for (const recipient of [1, 2]) {

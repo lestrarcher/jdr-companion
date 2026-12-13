@@ -49,6 +49,7 @@ export class SpellCastDialog implements AfterViewInit, OnDestroy {
   readonly hitPointEffect = computed(() => spellHitPointEffect(this.spell()));
   readonly targetPolicy = computed(() => this.spell().temporaryEffect?.targeting);
   readonly selfEffect = computed(() => this.spell().temporaryEffect?.target === 'self');
+  readonly optionalTargets = computed(() => !!this.targetPolicy() && !this.selfEffect());
   readonly hasTargets = computed(() => !this.selfEffect() && (!!this.targetPolicy() || !!this.hitPointEffect()));
   readonly maximumTargets = computed(() => {
     const policy = this.targetPolicy();
@@ -92,7 +93,7 @@ export class SpellCastDialog implements AfterViewInit, OnDestroy {
   readonly canConfirm = computed(() => !this.locked() && !!this.selected()
     && this.selectedMetamagics().every(selected => this.metamagics().some(option => option.key === selected.key && option.status === 'available'))
     && this.combinedAffordable() && this.validProgression()
-    && (!this.hasTargets() || this.targetIds().length >= 1 && this.targetIds().length <= this.maximumTargets()
+    && (!this.hasTargets() || (this.optionalTargets() || this.targetIds().length >= 1) && this.targetIds().length <= this.maximumTargets()
       && (this.hitPointEffect() !== 'feast' || this.validRoll())));
   updateTargets(ids: number[]): void { if (!this.locked()) this.targetIds.set([...ids]); }
   updateRoll(value: string): void {

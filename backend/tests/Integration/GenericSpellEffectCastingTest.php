@@ -304,6 +304,21 @@ final class GenericSpellEffectCastingTest extends TestCase
         self::assertSame(13, $this->armor($this->target));
     }
 
+    public function testEmptyRecipientsSpendSlotAndKeepConcentrationWithoutEffects(): void
+    {
+        $this->configureEffect();
+        $command = $this->command(null, ['targetCharacterIds'=>[]]);
+        $this->cast($command);
+        self::assertSame(1, $this->caster->getState()['resources'][0]['currentValue']);
+        self::assertSame(0, $this->effects());
+        self::assertSame($this->spell->getId(), $this->caster->getCharacter()->getConcentration()['spellId']);
+        self::assertSame([], $this->caster->getCharacter()->getConcentration()['effectIds']);
+        self::assertTrue($this->cast($command)['replayed']);
+        self::assertSame(1, $this->caster->getState()['resources'][0]['currentValue']);
+        $this->stop($this->caster);
+        self::assertNull($this->caster->getCharacter()->getConcentration());
+    }
+
     public function testUpcastingStillAllowsOnlyOneTargetAndInvalidTargetsSpendNothing(): void
     {
         $this->configureEffect();
@@ -317,7 +332,6 @@ final class GenericSpellEffectCastingTest extends TestCase
         $state['resources'][] = ['id'=>'spell-slot-2', 'currentValue'=>2];
         $this->caster->setState($state); $this->em->flush();
         $this->reject($this->command(null, ['castingLevel'=>2, 'targetCharacterIds'=>[$character->getId(), $this->target->getCharacter()->getId()]]), 'invalid_spell_targets');
-        $this->reject($this->command(null, ['targetCharacterIds'=>[]]), 'invalid_targets');
         $this->reject($this->command(null, ['targetCharacterIds'=>[2147483647]]), 'invalid_spell_target');
         $this->reject($this->command(null, ['targetCharacterIds'=>[$character->getId(), $character->getId()]]), 'duplicate_targets');
         $this->target->setParticipating(false); $this->em->flush();
