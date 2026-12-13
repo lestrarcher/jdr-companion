@@ -232,7 +232,7 @@ final class ImportClassFeaturesCommand extends Command
             $resourceId = $resources[$e->resourceSlug] ?? null;
             if ($sourceId === null || $resourceId === null) { $this->conflict('resourceRules', "$e->resourceSlug : dépendance absente"); continue; }
             $column = $e->sourceType === 'class' ? 'character_class_id' : 'character_subclass_id';
-            $this->rule('resourceRules', 'trackable_resource_rule', [$column => $sourceId, 'resource_definition_id' => $resourceId, 'unlock_level' => $e->unlockLevel], ['maximum_override' => $e->maximumOverride, 'maximum_bonus' => $e->maximumBonus], $write, $update);
+            $this->rule('resourceRules', 'trackable_resource_rule', [$column => $sourceId, 'resource_definition_id' => $resourceId, 'unlock_level' => $e->unlockLevel], ['maximum_override' => $e->maximumOverride, 'maximum_bonus' => $e->maximumBonus, 'recharge_type_override' => $e->rechargeTypeOverride ?? null], $write, $update);
         }
     }
 

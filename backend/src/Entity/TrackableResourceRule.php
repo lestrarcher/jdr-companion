@@ -130,6 +130,16 @@ class TrackableResourceRule
     #[ORM\Column(options: ['default' => 0])]
     private int $maximumBonus = 0;
 
+    #[ORM\Column(nullable: true, enumType: \App\Enum\ResourceRechargeType::class)]
+    private ?\App\Enum\ResourceRechargeType $rechargeTypeOverride = null;
+
+    public function getRechargeTypeOverride(): ?\App\Enum\ResourceRechargeType { return $this->rechargeTypeOverride; }
+    public function setRechargeTypeOverride(?\App\Enum\ResourceRechargeType $type): self
+    {
+        $this->rechargeTypeOverride = $type;
+        return $this;
+    }
+
     private function __construct(
         TrackableResourceDefinition $resourceDefinition,
         int $unlockLevel,

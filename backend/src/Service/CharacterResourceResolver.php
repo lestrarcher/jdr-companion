@@ -43,6 +43,7 @@ final readonly class CharacterResourceResolver
 
         /** @var array<string, int> $maximumBonuses */
         $maximumBonuses = [];
+        $rechargeRules = [];
 
         /*
          * Une capacité débloquée peut donner accès directement
@@ -78,6 +79,10 @@ final readonly class CharacterResourceResolver
 
             $definitions[$slug] = $definition;
             $maximumBonuses[$slug] = ($maximumBonuses[$slug] ?? 0) + $rule->getMaximumBonus();
+            if ($rule->getRechargeTypeOverride() !== null
+                && (!isset($rechargeRules[$slug]) || $rule->getUnlockLevel() > $rechargeRules[$slug]->getUnlockLevel())) {
+                $rechargeRules[$slug] = $rule;
+            }
 
             if ($rule->getMaximumOverride() !== null && (!$currentRule instanceof TrackableResourceRule || $rule->getUnlockLevel() > $currentRule->getUnlockLevel())) {
                 $progressionRules[$slug] = $rule;
@@ -108,6 +113,7 @@ final readonly class CharacterResourceResolver
             $resources[$slug] = new ResolvedCharacterResource(
                 definition: $definition,
                 maximum: $definition->getConsumptionType() !== 'counter' ? null : $this->resolveMaximum($character, $definition, $progressionRules[$slug] ?? null) + ($maximumBonuses[$slug] ?? 0),
+                rechargeType: ($rechargeRules[$slug] ?? null)?->getRechargeTypeOverride(),
             );
         }
 

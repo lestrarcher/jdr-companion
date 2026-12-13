@@ -189,7 +189,7 @@ final readonly class CharacterRestService
                 }
 
                 if (!in_array(
-                    $definition->getRechargeType()->value,
+                    ($resource?->getRechargeType() ?? $definition->getRechargeType())->value,
                     $resetPeriods,
                     true,
                 )) {

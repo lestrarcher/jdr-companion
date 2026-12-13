@@ -133,6 +133,57 @@ final class TemporaryEffectsTest extends TestCase
         return $session;
     }
 
+    public static function bardRechargeCases(): iterable
+    {
+        yield 'minimum' => [1, 0, 8, 1, false];
+        yield 'before font' => [4, 0, 18, 4, false];
+        yield 'font' => [5, 0, 18, 4, true];
+        yield 'higher level' => [10, 0, 20, 5, true];
+        yield 'multiclass below threshold' => [3, 5, 16, 3, false];
+        yield 'multiclass at threshold' => [5, 3, 16, 3, true];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('bardRechargeCases')]
+    public function testBardicRechargeUsesClassLevelAndCharisma(int $bardLevel, int $fighterLevel, int $charisma, int $maximum, bool $shortRest): void
+    {
+        $session = $this->grantBardicInspiration($bardLevel);
+        $character = $session->getCharacter();
+        $bard = $character->getClassLevels()->first()->getCharacterClass();
+        $fighter = $this->state->getCharacter()->getClassLevels()->first()->getCharacterClass();
+        for ($i = 1; $i <= $fighterLevel; ++$i) {
+            $level = new CharacterClassLevel($character, $fighter, $bardLevel + $i);
+            $character->addClassLevel($level);
+            $this->em->persist($level);
+        }
+        $character->getAbilityScore(\App\Enum\Ability::Charisma)->setBaseValue($charisma);
+        $resource = $this->em->getRepository(\App\Entity\TrackableResourceDefinition::class)->findOneBy(['slug' => 'bardic-inspiration-uses']);
+        $this->db->executeStatement("UPDATE trackable_resource_definition SET maximum_type = 'ability-modifier', base_maximum = 0, multiplier = 1, minimum_maximum = 1, scaling_ability = 'charisma' WHERE id = ?", [$resource->getId()]);
+        $this->em->refresh($resource);
+        $this->em->persist(\App\Entity\TrackableResourceRule::forClass($resource, $bard, 1));
+        $this->em->persist(\App\Entity\TrackableResourceRule::forClass($resource, $bard, 5)->setRechargeTypeOverride(\App\Enum\ResourceRechargeType::ShortRest));
+        $this->em->flush();
+
+        $slug = 'bardic-inspiration-uses';
+        $expectedRecharge = $shortRest ? 'short-rest' : 'long-rest';
+        $resolved = $this->service(\App\Service\CharacterResourceResolver::class)->resolve($character)[$slug];
+        self::assertSame($maximum, $resolved->getMaximum());
+        self::assertSame($expectedRecharge, $resolved->getRechargeType()->value);
+        $profile = $this->service(\App\Service\CharacterProfileSerializer::class)->serializeForDashboard($character);
+        $profileResources = array_column($profile['resources'], null, 'slug');
+        self::assertSame($expectedRecharge, $profileResources[$slug]['rechargeType']);
+        self::assertSame($maximum, $profileResources[$slug]['maximum']);
+
+        $rest = $this->service(CharacterRestService::class);
+        foreach (['short-rest' => $shortRest ? $maximum : 0, 'long-rest' => $maximum] as $type => $expected) {
+            $state = $session->getState();
+            $state['resources'] = [['id' => $slug, 'currentValue' => 0]];
+            $session->setState($state);
+            $rest->apply($session, $type);
+            $this->em->flush();
+            self::assertSame($expected, array_column($session->getState()['resources'], 'currentValue', 'id')[$slug]);
+        }
+    }
+
     public static function bardLevels(): iterable
     {
         foreach ([1=>'d6',4=>'d6',5=>'d8',9=>'d8',10=>'d10',14=>'d10',15=>'d12',20=>'d12'] as $level=>$die) yield [$level, $die];

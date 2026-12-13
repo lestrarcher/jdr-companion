@@ -163,7 +163,8 @@ final class ClassFeatureCatalogueValidator
         $seen = [];
         foreach ($entries as $i => $entry) {
             $label = "resourceRules[$i]";
-            if (!$this->entry($entry, ['resourceSlug', 'sourceType', 'classSlug', 'subclassSlug', 'unlockLevel', 'maximumOverride', 'maximumBonus', 'reviewStatus', 'reviewNotes'], $label, $errors)) continue;
+            if (!$this->entry($entry, ['resourceSlug', 'sourceType', 'classSlug', 'subclassSlug', 'unlockLevel', 'maximumOverride', 'maximumBonus', 'reviewStatus', 'reviewNotes', ...($entry instanceof stdClass && property_exists($entry, 'rechargeTypeOverride') ? ['rechargeTypeOverride'] : [])], $label, $errors)) continue;
+            if (isset($entry->rechargeTypeOverride) && (!is_string($entry->rechargeTypeOverride) || \App\Enum\ResourceRechargeType::tryFrom($entry->rechargeTypeOverride) === null)) $errors[] = "$label.rechargeTypeOverride is invalid.";
             $this->sourceRule($entry, $label, $classes, $subclasses, $errors);
             if (!isset($resources[$entry->resourceSlug])) $errors[] = "$label.resourceSlug references an unknown resource.";
             $this->level($entry->unlockLevel, "$label.unlockLevel", $errors);
