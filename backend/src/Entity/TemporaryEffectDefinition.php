@@ -11,6 +11,10 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Table(name: 'temporary_effect_definition')]
 #[ORM\UniqueConstraint(name: 'uniq_temporary_effect_version', columns: ['effect_key', 'version'])]
 #[ORM\Index(name: 'idx_effect_icon', columns: ['icon_id'])]
+#[ORM\Index(name: 'idx_temporary_effect_spell', columns: ['spell_id'])]
+#[ORM\Index(name: 'idx_temporary_effect_feature', columns: ['feature_id'])]
+#[ORM\Index(name: 'idx_temporary_effect_owner', columns: ['owner_id'])]
+#[ORM\UniqueConstraint(name: 'uniq_temporary_effect_enabled', columns: ['effect_key'], options: ['where' => 'enabled'])]
 class TemporaryEffectDefinition
 {
     #[ORM\Id, ORM\GeneratedValue, ORM\Column]
