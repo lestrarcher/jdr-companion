@@ -1,0 +1,435 @@
+{
+  "schemaVersion": 1,
+  "edition": "2014",
+  "effects": [
+    {
+      "spellImportKey": "aidedd-2014:charme-personne",
+      "name": "Charme-personne",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 1,
+      "informationalBenefits": [
+        "Charmé par le lanceur ; fin si le lanceur ou ses alliés lui font du mal."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:duel-force",
+      "name": "Duel forcé",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Désavantage aux attaques contre les autres créatures ; sauvegarde de Sagesse pour s’éloigner à plus de 9 m. Fin selon les conditions du sort."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:fleau",
+      "name": "Fléau",
+      "application": "on-cast",
+      "maximumTargets": 3,
+      "additionalTargetsPerLevel": 1,
+      "informationalBenefits": [
+        "Soustraire 1d4 aux attaques et sauvegardes."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:fou-rire-de-tasha",
+      "name": "Fou rire de Tasha",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "À terre et incapable d’agir ; sauvegarde en fin de tour et après dégâts."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:frayeur",
+      "name": "Frayeur",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 1,
+      "informationalBenefits": [
+        "Effrayé par le lanceur ; sauvegarde de Sagesse en fin de tour."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:trait-ensorcele",
+      "name": "Trait ensorcelé",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Lien de foudre ; action du lanceur pour infliger 1d12 supplémentaires. Fin si hors portée ou abri total, ou si le lanceur utilise son action autrement."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:agrandissement-rapetissement",
+      "name": "Agrandissement/Rapetissement",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Choisir agrandissement ou rapetissement ; taille, tests et sauvegardes de Force, dégâts des armes modifiés selon le choix."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:attraction-terrestre",
+      "name": "Attraction terrestre",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Vitesse de vol réduite à zéro ; descente de 18 m par round."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:couronne-du-dement",
+      "name": "Couronne du dément",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Charmé ; attaque de mêlée imposée selon le sort ; action du lanceur pour maintenir, sauvegarde en fin de tour."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:cecite-surdite",
+      "name": "Cécité/Surdité",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 1,
+      "informationalBenefits": [
+        "Aveuglé ou assourdi selon le choix ; sauvegarde de Constitution en fin de tour."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:force-fantasmagorique",
+      "name": "Force fantasmagorique",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Illusion perçue comme réelle ; investigation pour la dissiper ; dégâts psychiques possibles."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:rayon-affaiblissant",
+      "name": "Rayon affaiblissant",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Dégâts divisés par deux pour les attaques d’arme utilisant la Force ; sauvegarde de Constitution en fin de tour."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:suggestion",
+      "name": "Suggestion",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Suit la suggestion raisonnable ; fin à son accomplissement ou si le lanceur ou ses alliés lui infligent des dégâts."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:epine-mentale",
+      "name": "Épine mentale",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Le lanceur connaît la position de la cible sur le même plan ; elle ne peut se cacher de lui ni bénéficier de l’invisibilité contre lui."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:ennemis-a-foison",
+      "name": "Ennemis à foison",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Ne distingue plus alliés et ennemis ; sélection aléatoire des cibles ; sauvegarde après dégâts."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:lenteur",
+      "name": "Lenteur",
+      "application": "on-cast",
+      "maximumTargets": 6,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Vitesse divisée par deux, −2 CA et sauvegardes de Dextérité, pas de réaction ; restrictions d’actions et d’incantation. Sauvegarde en fin de tour."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:sieste",
+      "name": "Sieste",
+      "application": "on-cast",
+      "maximumTargets": 3,
+      "additionalTargetsPerLevel": 1,
+      "informationalBenefits": [
+        "Inconscient pendant 10 minutes ; repos court si la durée est complète. Fin anticipée si réveillé ou blessé."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:assassin-imaginaire",
+      "name": "Assassin imaginaire",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Effrayé ; sauvegarde de Sagesse en fin de tour, dégâts psychiques en cas d’échec."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:bannissement",
+      "name": "Bannissement",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 1,
+      "informationalBenefits": [
+        "Banni sur un autre plan ou demi-plan selon son origine ; retour selon la durée et les conditions du sort."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:charme-monstre",
+      "name": "Charme-monstre",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 1,
+      "informationalBenefits": [
+        "Charmé par le lanceur ; fin si le lanceur ou ses alliés lui font du mal."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:fleau-elementaire",
+      "name": "Fléau élémentaire",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 1,
+      "informationalBenefits": [
+        "Perd la résistance au type choisi ; dégâts supplémentaires 2d6 la première fois par tour qu’il subit ce type."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:sphere-resiliente-d-otiluke",
+      "name": "Sphère résiliente d'Otiluke",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Enfermé dans une sphère de force ; échanges de dégâts et effets bloqués selon le sort."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:domination-de-personne",
+      "name": "Domination de personne",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Charmé ; ordres télépathiques et contrôle selon le sort ; nouvelle sauvegarde après dégâts."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:immobilisation-de-monstre",
+      "name": "Immobilisation de monstre",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 1,
+      "informationalBenefits": [
+        "Paralysé ; sauvegarde de Sagesse en fin de tour."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:immolation",
+      "name": "Immolation",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "En flammes ; dégâts de feu et sauvegarde de Dextérité en fin de tour."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:lien-telepathique-de-rary",
+      "name": "Lien télépathique de Rary",
+      "application": "on-cast",
+      "maximumTargets": 8,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Communication télépathique entre les bénéficiaires sur le même plan."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:enervation",
+      "name": "Énervation",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Lien d’énergie ; dégâts et soins du lanceur lors du maintien ; vérifier portée et conditions de fin."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:danse-irresistible-d-otto",
+      "name": "Danse irrésistible d'Otto",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Danse sur place ; désavantages aux attaques et sauvegardes de Dextérité, avantage aux attaques contre la cible ; action pour tenter une sauvegarde."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:prison-mentale",
+      "name": "Prison mentale",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Entravé par une illusion ; dégâts psychiques supplémentaires si franchissement ou interaction selon le sort."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:mot-de-pouvoir-douloureux",
+      "name": "Mot de pouvoir douloureux",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Si applicable : vitesse limitée à 3 m, désavantages aux attaques, tests et sauvegardes hors Constitution ; sauvegarde de Constitution pour incanter et en fin de tour."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:domination-de-monstre",
+      "name": "Domination de monstre",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Charmé ; ordres télépathiques et contrôle selon le sort ; nouvelle sauvegarde après dégâts."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:dedale",
+      "name": "Dédale",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Banni dans un labyrinthe ; action pour tenter un test d’Intelligence DD 20."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:emprisonnement",
+      "name": "Emprisonnement",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Emprisonné selon la variante choisie ; fin selon les conditions du sort."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    }
+  ]
+}
