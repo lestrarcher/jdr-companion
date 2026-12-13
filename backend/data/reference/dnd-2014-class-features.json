@@ -24366,7 +24366,7 @@
                                           ],
                           "name":  "Utilisations d’Inspiration bardique",
                           "description":  "Nombre d’utilisations égal au modificateur de Charisme, avec un minimum de 1.",
-                          "rechargeType":  "short-rest",
+                          "rechargeType":  "long-rest",
                           "maximumType":  "ability-modifier",
                           "baseMaximum":  0,
                           "multiplier":  1,
@@ -25103,6 +25103,18 @@
                               "reviewNotes":  [
 
                                               ]
+                          },
+                          {
+                              "resourceSlug":  "bardic-inspiration-uses",
+                              "sourceType":  "class",
+                              "classSlug":  "bard",
+                              "subclassSlug":  null,
+                              "unlockLevel":  5,
+                              "maximumOverride":  null,
+                              "maximumBonus":  0,
+                              "rechargeTypeOverride":  "short-rest",
+                              "reviewStatus":  "approved",
+                              "reviewNotes":  []
                           },
                           {
                               "resourceSlug":  "universal-speech-use",

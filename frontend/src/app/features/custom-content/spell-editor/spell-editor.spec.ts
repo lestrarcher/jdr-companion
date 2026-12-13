@@ -6,6 +6,7 @@ import { CustomContent } from '../custom-content';
 import { Spell, SpellGrant, SpellGrantOptions } from '@core/models/spell.model';
 import { By } from '@angular/platform-browser';
 import { SpellGrants } from './spell-grants';
+import { ReferenceIconPicker } from '../../../shared/components/reference-icon-picker/reference-icon-picker';
 
 describe('Spell editor in personal content', () => {
   let fixture: ComponentFixture<CustomContent>;
@@ -59,6 +60,15 @@ describe('Spell editor in personal content', () => {
   });
   afterEach(() => { http.verify(); vi.restoreAllMocks(); });
 
+  it('includes the selected icon in the spell save and keeps it out of mechanical fields', async () => {
+    await load(); await click('Modifier');
+    const picker=fixture.debugElement.query(By.directive(ReferenceIconPicker)).componentInstance as ReferenceIconPicker;
+    picker.choose({id:42,name:'Protection',category:'spell',url:'/fixture.png'});await settle();await click('Enregistrer');
+    const request=http.expectOne(base+'/5');expect(request.request.body.iconId).toBe(42);expect(request.request.body.level).toBe(item.level);expect(request.request.body).not.toHaveProperty('iconUrl');
+    request.flush({spell:{...item,iconId:42,iconUrl:'/fixture.png'}});flush([{...item,iconId:42,iconUrl:'/fixture.png'}]);await settle();
+    await click('Modifier');http.match('/api/reference/icons/42/usages').forEach(req=>req.flush({item:{id:42,name:'Protection',category:'spell',url:'/fixture.png'}}));await settle();expect((fixture.debugElement.query(By.directive(ReferenceIconPicker)).componentInstance as ReferenceIconPicker).value()).toBe(42);
+  });
+
   it('can include official spells in the personal catalogue without enabling official spell edits', async () => {
     await load([]);
     const toggle = root().querySelector<HTMLInputElement>('input[name="includeOfficial"]')!;
@@ -70,6 +80,7 @@ describe('Spell editor in personal content', () => {
     http.expectOne(base + '/options').flush({ schools: [], classes: [] }); await settle();
     await click('Consulter');
     expect(root().querySelector('.spell-form fieldset')?.hasAttribute('disabled')).toBe(true);
+    expect((fixture.debugElement.query(By.directive(ReferenceIconPicker)).componentInstance as ReferenceIconPicker).disabled()).toBe(true);
     expect(root().querySelector('app-spell-grants')).not.toBeNull();
   });
 

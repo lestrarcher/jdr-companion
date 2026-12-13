@@ -48,7 +48,9 @@ export class SpellCastDialog implements AfterViewInit, OnDestroy {
   private readonly sourceChoice = signal<string | null>(null);
   readonly hitPointEffect = computed(() => spellHitPointEffect(this.spell()));
   readonly targetPolicy = computed(() => this.spell().temporaryEffect?.targeting);
-  readonly hasTargets = computed(() => !!this.targetPolicy() || !!this.hitPointEffect());
+  readonly selfEffect = computed(() => this.spell().temporaryEffect?.target === 'self');
+  readonly optionalTargets = computed(() => !!this.targetPolicy() && !this.selfEffect());
+  readonly hasTargets = computed(() => !this.selfEffect() && (!!this.targetPolicy() || !!this.hitPointEffect()));
   readonly maximumTargets = computed(() => {
     const policy = this.targetPolicy();
     return policy ? policy.maximumTargets + ((this.selected()?.method.castingLevel ?? policy.baseLevel) - policy.baseLevel) * policy.additionalTargetsPerLevel
@@ -91,7 +93,7 @@ export class SpellCastDialog implements AfterViewInit, OnDestroy {
   readonly canConfirm = computed(() => !this.locked() && !!this.selected()
     && this.selectedMetamagics().every(selected => this.metamagics().some(option => option.key === selected.key && option.status === 'available'))
     && this.combinedAffordable() && this.validProgression()
-    && (!this.hasTargets() || this.targetIds().length >= 1 && this.targetIds().length <= this.maximumTargets()
+    && (!this.hasTargets() || (this.optionalTargets() || this.targetIds().length >= 1) && this.targetIds().length <= this.maximumTargets()
       && (this.hitPointEffect() !== 'feast' || this.validRoll())));
   updateTargets(ids: number[]): void { if (!this.locked()) this.targetIds.set([...ids]); }
   updateRoll(value: string): void {
@@ -103,7 +105,7 @@ export class SpellCastDialog implements AfterViewInit, OnDestroy {
       .map((method, index) => ({ source, method,
         key: JSON.stringify([source.key, source.policyId, method.kind, method.castingLevel, method.poolSlug, method.cost, index]) }))
       .filter(({ method }) => method.kind !== 'normal' && method.castingLevel !== null
-        && (!this.hasTargets() || method.castingLevel >= (this.targetPolicy()?.baseLevel ?? (this.hitPointEffect() === 'mage-armor' ? 1 : this.hitPointEffect() === 'aid' ? 2 : 6)))
+        && (!(this.targetPolicy() || this.hitPointEffect()) || method.castingLevel >= (this.targetPolicy()?.baseLevel ?? (this.hitPointEffect() === 'mage-armor' ? 1 : this.hitPointEffect() === 'aid' ? 2 : 6)))
         // Only explicit server reasons establish structural inapplicability.
         // Missing/invalid counters (unknown) must remain visible and disabled.
         && !(method.status === 'unavailable' && [

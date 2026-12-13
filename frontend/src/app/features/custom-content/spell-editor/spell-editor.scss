@@ -77,6 +77,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .tab-radio:checked + .editor-tab { background: #d1ad57; border-color: #d1ad57; color: #15110a; }
 .tab-radio:focus-visible + .editor-tab { outline: 2px solid #e0c471; outline-offset: 3px; }
 .tab-panel { display: none; }
+.reference-manager__content:has(#spell-tab-effects:checked) .tab-panel--effects { display: block; }
+.reference-manager__content:has(#spell-tab-effects:checked) > .spell-form > .form-actions > button[type=submit] { display: none; }
 .tab-panel h3 { margin: 0 0 1.2rem; padding-bottom: .75rem; border-bottom: 1px solid rgba(202,165,86,.18); color: #f7f1e7; font-family: Georgia,serif; font-size: 1.2rem; }
 .reference-manager__content:has(#spell-tab-general:checked) .tab-panel--general,
 .reference-manager__content:has(#spell-tab-casting:checked) .tab-panel--casting,
@@ -86,3 +88,5 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .reference-manager__content:has(#spell-tab-grants:checked) .tab-panel--grants { display: block; }
 .grants-section { margin-top: 1rem; }
 @media (max-width: 650px) { .editor-tabs { gap: .35rem; } .editor-tab { font-size: .78rem; padding: .4rem .6rem; } }
+
+.iconography { margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid rgba(202, 165, 86, .25); }

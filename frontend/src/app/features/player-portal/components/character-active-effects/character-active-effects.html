@@ -5,12 +5,13 @@
       @for (effect of effects(); track effect.id) {
         <div class="effect-item">
         <button type="button" class="effect-card" (click)="open(effect.id)">
-          <i class="bi bi-stars" aria-hidden="true"></i>
+          <img class="effect-art" [src]="effect.iconUrl || '/assets/icons/reference-generic.svg'" alt="" loading="lazy" (error)="$any($event.target).hidden = true" />
           <strong>{{ effectName(effect) }}</strong>
+          @if (effect.die) { <small>{{ effect.die }}</small> }
           <small>{{ effect.durationLabel }}</small>
           @if (compact() && effect.sourceCharacter; as source) { <small>Source : {{ source.name }}</small> }
         </button>
-        @if (compact() && effect.manualRemoval !== false) { <button type="button" class="effect-end" [disabled]="readonly()" (click)="terminateDirectly(effect.id)">Terminer</button> }
+        @if (compact() && effect.manualRemoval !== false) { <button type="button" class="effect-end" [disabled]="readonly()" (click)="terminateDirectly(effect.id)">{{ effect.consumable ? 'Consommer' : 'Terminer' }}</button> }
         </div>
       }
     </div>
@@ -21,6 +22,7 @@
   @if (selected(); as effect) {
     <header><h2>{{ effectName(effect) }}</h2><button type="button" aria-label="Fermer" (click)="close()">×</button></header>
     <p>{{ effect.durationLabel }}</p>
+    @if (effect.die) { <p>Dé disponible : {{ effect.die }}</p> }
     @if (effect.concentration) { <p>Nécessite la concentration du lanceur.</p> }
         @if (effect.sourceCharacter; as source) { <small>Source : {{ source.name }}</small> }
         @if (sections().benefits.length) {
@@ -38,9 +40,11 @@
         @if (effect.exclusionReason) { <small>{{ effect.exclusionReason }}</small> }
         @if (effect.manualRemoval !== false) {
           @if (confirming() === effect.id) {
-            <div class="actions"><span>Terminer cet effet ?</span><button type="button" (click)="confirming.set(null)">Annuler</button><button type="button" [disabled]="readonly()" (click)="confirm(effect.id)">Confirmer</button></div>
+            <div class="actions"><span>{{ effect.consumable ? 'Consommer ou retirer cet effet ?' : 'Terminer cet effet ?' }}</span><button type="button" (click)="confirming.set(null)">Annuler</button><button type="button" [disabled]="readonly()" (click)="confirm(effect.id)">Confirmer</button></div>
           } @else {
-            <div class="actions"><button type="button" [disabled]="readonly()" (click)="confirming.set(effect.id)">Terminer</button></div>
+            <div class="actions"><button type="button" [disabled]="readonly()" (click)="confirming.set(effect.id)">{{ effect.consumable ? 'Consommer' : 'Terminer' }}</button>
+              @if (effect.consumable) { <button type="button" [disabled]="readonly()" (click)="confirming.set(effect.id)">Retirer</button> }
+            </div>
           }
         }
     @if (error()) { <p role="alert">{{ error() }}</p> }

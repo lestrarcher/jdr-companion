@@ -21,6 +21,8 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 .detail-heading { display: flex; gap: .8rem; align-items: center; }
 .detail-heading h3 { font-size: 1.35rem; margin: .3rem 0; }
 .detail-heading p { color: #b9b5c1; font-size: .8rem; }
+.detail-icon img, .row-icon img { width: 100%; height: 100%; object-fit: contain; }
+.row-icon img { width: 1.5rem; height: 1.5rem; }
 .detail-icon { display: grid; place-items: center; flex: 0 0 3rem; height: 3rem; border: 1px solid #c6ac7955; border-radius: .65rem; color: #d1b580; font-size: 2rem; }
 .spell-tags { display: flex; gap: .4rem; flex-wrap: wrap; margin: .6rem 0; }
 .spell-tags span { font-size: .65rem; padding: .25rem .55rem; border: 1px solid #aaa1bb45; border-radius: 2rem; color: #d4cbdc; }

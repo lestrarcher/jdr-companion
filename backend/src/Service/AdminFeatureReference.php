@@ -123,7 +123,7 @@ final readonly class AdminFeatureReference
                 'baseMaximum' => $resource->getBaseMaximum(), 'multiplier' => $resource->getMultiplier(),
                 'minimumMaximum' => $resource->getMinimumMaximum(), 'scalingAbility' => $resource->getScalingAbility()?->value,
                 'rules' => array_map(fn ($r) => [
-                    ...$this->origin($r), 'maximumOverride' => $r->getMaximumOverride(), 'maximumBonus' => $r->getMaximumBonus(),
+                    ...$this->origin($r), 'maximumOverride' => $r->getMaximumOverride(), 'maximumBonus' => $r->getMaximumBonus(), 'rechargeTypeOverride' => $r->getRechargeTypeOverride()?->value,
                 ], $rules),
             ];
         }

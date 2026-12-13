@@ -1,0 +1,67 @@
+<section aria-label="Effets temporaires du sort">
+  <h3>Effets temporaires</h3>
+  @if (spell().targetType === 'self') { <p class="form-note">Sort personnel : seul le lanceur reçoit l’effet.</p> }
+  <p class="form-note">Cette association est également visible dans la bibliothèque des effets temporaires officiels.</p>
+  @if (unsavedSpell()) { <p role="status">Enregistrez les modifications du sort avant de modifier son association.</p> }
+  @if (loading()) { <p role="status">Chargement des effets…</p> }
+  @if (error()) { <p class="message message--error" role="alert">{{ error() }}</p> }
+  @if (message()) { <p class="message message--success" role="status">{{ message() }}</p> }
+  <button type="button" class="secondary-button" [disabled]="saving() || loading()" (click)="canDiscard() && load()">Recharger les effets</button>
+  @if (!loading()) {
+    @if (associated(); as entry) {
+      <article class="spell-card">
+        <h4>{{ entry.definition.name }}</h4>
+        <p>Associé à {{ spell().name }} · Version {{ entry.version }}</p>
+        <p>{{ entry.definition.durationLabel }} · Concentration : {{ entry.definition.concentration ? 'oui, par le lanceur' : 'non' }}</p>
+        @if (entry.definition.spellApplication; as targeting) {
+          <p>Nombre maximal de cibles : {{ targeting.maximumTargets }} · Cibles supplémentaires par niveau : {{ targeting.additionalTargetsPerLevel }}</p>
+        }
+        <p class="form-note">La dissociation concerne les prochaines incantations. Les versions historiques et les occurrences déjà actives sont conservées.</p>
+        @if (canEdit() && !disabled()) {
+          <fieldset [disabled]="!writable()">
+            <label class="field">Nombre maximal de cibles au niveau de base
+              <input [disabled]="spell().targetType === 'self'" type="number" min="1" max="12" step="1" [ngModel]="maximumTargets()" (ngModelChange)="maximumTargets.set($event)">
+            </label>
+            <label class="field">Cibles supplémentaires par niveau d’emplacement
+              <input [disabled]="spell().targetType === 'self'" type="number" min="0" max="12" step="1" [ngModel]="additionalTargets()" (ngModelChange)="additionalTargets.set($event)">
+            </label>
+            @if(problem()){<p role="alert">{{problem()}}</p>}
+            <button type="button" class="primary-button" [disabled]="!writable() || !targetingDirty() || !!problem()" (click)="saveTargeting()">Enregistrer le ciblage</button>
+            <button type="button" class="secondary-button" [disabled]="!writable() || !targetingDirty()" (click)="resetTargeting()">Annuler le ciblage</button>
+          </fieldset>
+          <button type="button" class="danger-button" [disabled]="!writable()" (click)="dissociate()">Dissocier l’effet</button>
+        }
+      </article>
+    } @else if (!error()) {
+      <p>Aucun effet temporaire associé.</p>
+      @if (canEdit() && !disabled()) {
+        <fieldset [disabled]="!writable()">
+          <label class="field">Rechercher un effet officiel indépendant
+            <input type="search" [ngModel]="query()" (ngModelChange)="query.set($event)" placeholder="Nom de l’effet">
+          </label>
+          <div class="spell-list">
+            @for (entry of candidates(); track entry.key) {
+              <button type="button" class="spell-card spell-card__select" [class.spell-card--selected]="selectedKey() === entry.key" [attr.aria-pressed]="selectedKey() === entry.key" (click)="select(entry.key)">
+                <strong>{{ entry.definition.name }}</strong><span>Version {{ entry.version }} · {{ entry.definition.modifiers.length }} modificateur(s)</span>
+              </button>
+            } @empty { <p>Aucun effet indépendant ne correspond à la recherche.</p> }
+          </div>
+          @if (selected(); as entry) {
+            <p>Effet sélectionné : {{ entry.definition.name }}</p>
+            <div class="form-grid">
+              <label class="field">Nombre maximal de cibles au niveau de base
+                <input [disabled]="spell().targetType === 'self'" type="number" min="1" max="12" step="1" [ngModel]="maximumTargets()" (ngModelChange)="maximumTargets.set($event)">
+              </label>
+              <label class="field">Cibles supplémentaires par niveau d’emplacement
+                <input [disabled]="spell().targetType === 'self'" type="number" min="0" max="12" step="1" [ngModel]="additionalTargets()" (ngModelChange)="additionalTargets.set($event)">
+              </label>
+            </div>
+            <p class="form-note">La durée et la concentration sont héritées du sort enregistré.</p>
+            @if (problem()) { <p role="status">{{ problem() }}</p> }
+            <button type="button" class="primary-button" [disabled]="!writable() || !!problem()" (click)="associate()">Associer l’effet</button>
+          }
+        </fieldset>
+      }
+    }
+  }
+</section>

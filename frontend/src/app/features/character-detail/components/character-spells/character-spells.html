@@ -96,7 +96,7 @@
           <div class="spell-grid">@for (spell of group.spells; track spell.id + '-' + spell.origin) {
             <article class="spell-card" role="button" tabindex="0" [class.selected]="selectedSpell() === spell" [attr.aria-pressed]="selectedSpell() === spell" aria-controls="spell-detail" (click)="selectedSpell.set(spell)" (keydown.enter)="selectedSpell.set(spell)" (keydown.space)="$event.preventDefault(); selectedSpell.set(spell)">
               <div class="spell-card-content">
-                <span class="spell-icon-placeholder" aria-hidden="true"><span class="spell-icon-rune">✧</span></span>
+                <span class="spell-icon-placeholder" aria-hidden="true"><img [src]="spell.detail?.iconUrl || '/assets/icons/reference-generic.svg'" alt="" loading="lazy" (error)="$any($event.target).hidden = true" /></span>
                 <div class="spell-card-body">
                   <div class="spell-card-top"><h4>{{ spell.name }}</h4><span class="spell-level">{{ spell.level === 0 ? 'Tour' : 'Niv. ' + spell.level }}</span></div>
                   <p class="spell-school">{{ schoolLabel(spell.detail?.school) }}</p>

@@ -1,4 +1,5 @@
 export interface SpellPayload {
+  iconId?: number | null;
   slug: string;
   name: string;
   originalName: string | null;
@@ -28,6 +29,7 @@ export interface SpellPayload {
   classIds: number[];
 }
 export interface Spell extends SpellPayload {
+  iconUrl?: string;
   id: number;
   origin: 'OFFICIAL' | 'CUSTOM';
   edition: string;

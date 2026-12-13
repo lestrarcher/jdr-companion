@@ -1,0 +1,660 @@
+<?php
+
+declare(strict_types=1);
+namespace App\Tests\Integration;
+
+use App\Entity\{Campaign, Character, CharacterClass, CharacterClassLevel, CharacterSessionState, CharacterSpellAcquisition, GameSession, SpellDefinition, SpellcastingPolicyDefinition, User};
+use App\Enum\{Ability, HitPointGainMethod, SpellSchool, SpellcastingProgressionType};
+use App\Service\{CharacterSpellCastExecutor, CharacterSessionStateSerializer, CharacterProfileSerializer, CharacterRestService};
+use Doctrine\ORM\Tools\SchemaTool;
+use PHPUnit\Framework\TestCase;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
+
+final class GenericSpellEffectCastingTest extends TestCase
+{
+    private \App\Kernel $kernel;
+    private \Doctrine\ORM\EntityManagerInterface $em;
+    private \Doctrine\DBAL\Connection $db;
+    private CharacterSessionState $caster;
+    private CharacterSessionState $target;
+    private SpellDefinition $spell;
+    private string $source;
+    private int $request = 0;
+
+    private function service(string $class): object
+    {
+        return $this->kernel->getContainer()->get('test.service_container')->get($class);
+    }
+
+    protected function setUp(): void
+    {
+        $this->kernel = new \App\Kernel('test', true);
+        $this->kernel->boot();
+        $this->em = $this->service('doctrine')->getManager();
+        $this->db = $this->em->getConnection();
+        $this->db->beginTransaction();
+        $metadata = $this->em->getMetadataFactory()->getAllMetadata();
+        foreach ((new SchemaTool($this->em))->getCreateSchemaSql($metadata) as $sql) {
+            $this->db->executeStatement(preg_replace(['/^CREATE TABLE /', '/^CREATE SEQUENCE /'], ['CREATE TEMP TABLE ', 'CREATE TEMP SEQUENCE '], $sql));
+        }
+        foreach (['Version20261108020000', 'Version20261108030000'] as $version) {
+            require_once dirname(__DIR__, 2).'/migrations/'.$version.'.php';
+            $class = 'DoctrineMigrations\\'.$version;
+            foreach ($class::statements() as $sql) $this->db->executeStatement(preg_replace('/^CREATE TABLE /', 'CREATE TEMP TABLE ', $sql));
+        }
+        foreach (['Version20261022220000', 'Version20261023001000'] as $version) {
+            require_once dirname(__DIR__, 2).'/migrations/'.$version.'.php';
+            $class = 'DoctrineMigrations\\'.$version;
+            $migration = new $class($this->db, new \Psr\Log\NullLogger());
+            $migration->up(new \Doctrine\DBAL\Schema\Schema());
+            foreach ($migration->getSql() as $query) $this->db->executeStatement(preg_replace('/^CREATE TABLE /', 'CREATE TEMP TABLE ', $query->getStatement()));
+        }
+        $this->db->executeStatement('ALTER TABLE feature_spell_grant ADD enabled BOOLEAN DEFAULT TRUE, ADD casting_ability VARCHAR(10), ADD casting_rules JSONB, ADD resource_definition_id INT, ADD managed_resource_id INT');
+        foreach ($metadata as $mapping) {
+            self::assertSame('t', $this->db->fetchOne('SELECT relpersistence FROM pg_class WHERE oid=to_regclass(?)', [$mapping->getTableName()]));
+        }
+        $owner = (new User())->setEmail('generic-effect@example.invalid')->setPassword('unused')->setRoles(['ROLE_REFERENCE_ADMIN']);
+        $campaign = new Campaign($owner, 'generic-effects', 'Generic effects');
+        $wizard = new CharacterClass('wizard', 'Wizard', 6, 2, SpellcastingProgressionType::Full);
+        $a = new Character($campaign, 'caster', 'Caster', Character::TYPE_PLAYER);
+        $b = new Character($campaign, 'target', 'Target', Character::TYPE_PLAYER);
+        $a->getAbilityScore(Ability::Dexterity)->setBaseValue(16);
+        $b->getAbilityScore(Ability::Dexterity)->setBaseValue(16);
+        $level = new CharacterClassLevel($a, $wizard, 1, null, 6, HitPointGainMethod::FirstLevel);
+        $otherLevel = new CharacterClassLevel($b, $wizard, 1, null, 6, HitPointGainMethod::FirstLevel);
+        $a->addClassLevel($level); $b->addClassLevel($otherLevel);
+        $policy = new SpellcastingPolicyDefinition($wizard, new \App\Dto\SpellcastingPolicy('fixture-mage', 1, Ability::Intelligence, 'known',
+            array_fill(0, 20, ['maxSpellLevel'=>1, 'cantrips'=>0, 'known'=>1, 'bookAdditions'=>0, 'replacements'=>0, 'preparationBase'=>null]), 'Fixture'));
+        $this->spell = (new SpellDefinition('generic-ward', 'Protection de fixture', 1, SpellSchool::Abjuration, '1 action bonus', '18 metres', 'Concentration, 10 minutes', 'Fixture'))
+            ->setImportKey('fixture:generic-ward')->setConcentration(true)->setTargeting('creature', false, null, null)->setComponents(true, true, true, 'Un morceau de cuir tanné');
+        $acquisition = new CharacterSpellAcquisition($a, $this->spell, $policy, $level, $owner, 'manual-reconciliation', 'known', 'Fixture');
+        $game = (new GameSession($campaign, 'live', 'Live'))->setStatus(GameSession::STATUS_LIVE);
+        $state = ['hitPoints'=>['current'=>6, 'temporary'=>0, 'maximumAdjustment'=>0], 'resources'=>[['id'=>'spell-slot-1', 'currentValue'=>2]]];
+        $this->caster = new CharacterSessionState($game, $a, $state);
+        $this->target = new CharacterSessionState($game, $b, $state);
+        foreach ([$owner,$campaign,$wizard,$a,$b,$level,$otherLevel,$policy,$this->spell,$acquisition,$game,$this->caster,$this->target] as $entity) $this->em->persist($entity);
+        $this->em->flush();
+        $this->source = 'acquisition:'.$acquisition->getId();
+        $this->db->commit(); // Only temporary fixtures: executor owns its transaction.
+    }
+
+    protected function tearDown(): void
+    {
+        if (isset($this->db)) { while ($this->db->isTransactionActive()) $this->db->rollBack(); $this->db->close(); }
+        if (isset($this->em)) $this->em->clear();
+        $this->kernel->shutdown();
+    }
+
+    public function testGenericEffectImporterDryRunApplyAndPreservation(): void
+    {
+        $importer = new \App\Service\SpellEffect2014Importer($this->db, $this->service(\App\Service\TemporaryEffectCatalogue::class));
+        $entry = ['spellImportKey'=>'fixture:generic-ward','name'=>'Fixture','application'=>'on-cast','maximumTargets'=>1,'additionalTargetsPerLevel'=>0,'informationalBenefits'=>['Protection.'],'modifiers'=>[],'endOnShortRest'=>false,'endOnLongRest'=>false];
+        $document = ['schemaVersion'=>1,'edition'=>'2014','effects'=>[$entry]];
+        $count = (int)$this->db->fetchOne('SELECT count(*) FROM temporary_effect_definition');
+        self::assertSame(0, $importer->run($document)['applied']);
+        self::assertSame($count, (int)$this->db->fetchOne('SELECT count(*) FROM temporary_effect_definition'));
+        $invalid = $document;
+        $invalid['effects'][] = array_replace($entry, ['spellImportKey'=>'fixture:missing']);
+        self::assertNotEmpty($importer->run($invalid, true)['errors']);
+        self::assertSame($count, (int)$this->db->fetchOne('SELECT count(*) FROM temporary_effect_definition'));
+        $invalid['effects'] = [array_replace($entry, ['maximumTargets'=>2])];
+        self::assertNotEmpty($importer->run($invalid, true)['errors']);
+        $invalid['effects'] = [array_replace($entry, ['modifiers'=>[['key'=>'bad','type'=>'unknown']]])];
+        self::assertNotEmpty($importer->run($invalid, true)['errors']);
+        $invalid['effects'] = [array_replace($entry, ['application'=>'conditional'])];
+        self::assertNotEmpty($importer->run($invalid, true)['review']);
+        self::assertSame(1, $importer->run($document, true)['applied']);
+        self::assertSame(['fixture:generic-ward'], $importer->run($document, true)['preserved']);
+        $this->db->executeStatement('UPDATE temporary_effect_definition SET enabled=false WHERE spell_id=?', [$this->spell->getId()]);
+        self::assertSame(0, $importer->run($document, true)['applied']);
+        self::assertSame($count+1, (int)$this->db->fetchOne('SELECT count(*) FROM temporary_effect_definition'));
+    }
+
+    public function testImporterAcceptsPersonalSpellOnlyWithOneRecipient(): void
+    {
+        $this->spell->setTargeting('self', false, null, null);
+        $this->em->flush();
+        $importer = new \App\Service\SpellEffect2014Importer($this->db, $this->service(\App\Service\TemporaryEffectCatalogue::class));
+        $entry = ['spellImportKey'=>'fixture:generic-ward','name'=>'Fixture','application'=>'on-cast','maximumTargets'=>1,'additionalTargetsPerLevel'=>0,'informationalBenefits'=>['Protection.'],'modifiers'=>[],'endOnShortRest'=>false,'endOnLongRest'=>false];
+        $document = ['schemaVersion'=>1,'edition'=>'2014','effects'=>[$entry]];
+        foreach (['maximumTargets'=>2,'additionalTargetsPerLevel'=>1] as $field=>$value) {
+            $invalid = $document;
+            $invalid['effects'][0][$field] = $value;
+            self::assertNotEmpty($importer->run($invalid, true)['errors']);
+        }
+        self::assertSame(1, $importer->run($document, true)['applied']);
+        self::assertSame('self', $this->service(\App\Service\TemporaryEffectCatalogue::class)->forSpell('fixture:generic-ward')->target);
+    }
+
+    private function command(?CharacterSessionState $target = null, array $overrides = []): array
+    {
+        return array_replace(['revision'=>$this->caster->getRevision(), 'requestId'=>sprintf('22222222-2222-4222-8222-%012d', ++$this->request),
+            'sourceKey'=>$this->source, 'method'=>'standard-slot', 'castingLevel'=>1,
+            'targetCharacterIds'=>[($target ?? $this->target)->getCharacter()->getId()]], $overrides);
+    }
+
+    private function cast(array $command): array { return $this->service(CharacterSpellCastExecutor::class)->execute($this->caster, $command); }
+    private function view(CharacterSessionState $state): array { return $this->service(CharacterSessionStateSerializer::class)->serialize($state); }
+    private function effects(): int { return (int)$this->db->fetchOne('SELECT count(*) FROM character_active_effect'); }
+
+    private function request(array $data): \Symfony\Component\HttpFoundation\Request
+    {
+        return \Symfony\Component\HttpFoundation\Request::create('/', 'POST', server: ['CONTENT_TYPE'=>'application/json'], content: json_encode($data, JSON_THROW_ON_ERROR));
+    }
+
+    /** Exercise the same controller operations as the editor, without seeding a runtime definition. */
+    private function configureEffect(?array $modifiers = null, array $information = []): array
+    {
+        $actor = $this->caster->getCharacter()->getCampaign()->getOwner();
+        $this->service('security.token_storage')->setToken(new \Symfony\Component\Security\Core\Authentication\Token\UsernamePasswordToken($actor, 'main', $actor->getRoles()));
+        $controller = $this->service(\App\Controller\TemporaryEffectLibraryController::class);
+        $catalogue = $this->service(\App\Service\TemporaryEffectCatalogue::class);
+        self::assertNull($catalogue->forSpell($this->spell->getImportKey()));
+        $created = $controller->create('official', $this->request(['name'=>'Protection configurable']), $this->db);
+        self::assertSame(201, $created->getStatusCode());
+        $draft = json_decode($created->getContent(), true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame(1, $draft['version']);
+        self::assertFalse($draft['enabled']);
+        $payload = $draft['definition'];
+        $payload['modifiers'] = $modifiers ?? [['key'=>'armor-bonus', 'type'=>'armor-class-bonus', 'value'=>2]];
+        $payload['informationalBenefits'] = $information;
+        $payload['endOnShortRest'] = $payload['endOnLongRest'] = false;
+        $saved = $controller->saveDraft('official', $draft['key'], $this->request(['expectedVersion'=>1, 'enabled'=>false, 'definition'=>$payload]), $this->db);
+        $configured = json_decode($saved->getContent(), true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame(2, $configured['version']);
+        $history = $this->db->fetchAllAssociative('SELECT version, payload FROM temporary_effect_definition WHERE effect_key=? ORDER BY version', [$draft['key']]);
+        $response = $controller->associateSpell($draft['key'], $this->request(['spellId'=>$this->spell->getId(), 'expectedVersion'=>2, 'maximumTargets'=>1, 'additionalTargetsPerLevel'=>0]), $this->db, $catalogue);
+        $linked = json_decode($response->getContent(), true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame(3, $linked['version']);
+        self::assertTrue($linked['enabled']);
+        self::assertSame('spell', $linked['sourceType']);
+        self::assertSame($this->spell->getId(), $linked['sourceId']);
+        self::assertSame($history, $this->db->fetchAllAssociative('SELECT version, payload FROM temporary_effect_definition WHERE effect_key=? AND version<3 ORDER BY version', [$draft['key']]));
+        self::assertSame($payload['modifiers'], $linked['definition']['modifiers']);
+        self::assertSame($this->spell->isConcentration(), $linked['definition']['concentration']);
+        self::assertFalse($linked['definition']['endOnShortRest']);
+        self::assertFalse($linked['definition']['endOnLongRest']);
+        self::assertSame($this->spell->isConcentration() ? 'coexist' : 'reject', $linked['definition']['stackingPolicy']);
+        self::assertSame(3, $catalogue->forSpell($this->spell->getImportKey())->version);
+        $directory = $this->service(\App\Service\PlayerSpellDirectory::class)->forCharacter($this->caster->getCharacter(), $this->caster->getState());
+        self::assertSame($linked['key'], $directory[0]['temporaryEffect']['key']);
+        self::assertSame(1, $directory[0]['temporaryEffect']['targeting']['maximumTargets']);
+        self::assertSame(0, $directory[0]['temporaryEffect']['targeting']['additionalTargetsPerLevel']);
+        return $linked;
+    }
+
+    private function armor(CharacterSessionState $state): int
+    {
+        return $this->view($state)['character']['armorClass']['value'];
+    }
+
+    private function stop(CharacterSessionState $caster): void
+    {
+        $id = $caster->getCharacter()->getConcentration()['id'];
+        $this->service(\App\Controller\CharacterConcentrationController::class)->player($caster->getAccessToken(), $id, $this->service(\App\Service\PlayerCharacterAccess::class));
+        self::assertNull($caster->getCharacter()->getConcentration());
+    }
+
+    public static function recipients(): array { return [[true], [false]]; }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('recipients')]
+    public function testEditorToCastingOnSelfOrAnotherCharacter(bool $self): void
+    {
+        $linked = $this->configureEffect();
+        $recipient = $self ? $this->caster : $this->target;
+        $other = $self ? $this->target : $this->caster;
+        $permanent = $this->service(CharacterProfileSerializer::class)->serialize($recipient->getCharacter())['armorClass'];
+        $command = $this->command($recipient);
+        $this->cast($command);
+        self::assertSame(15, $this->armor($recipient));
+        self::assertSame(13, $this->armor($other));
+        self::assertSame($permanent, $this->service(CharacterProfileSerializer::class)->serialize($recipient->getCharacter())['armorClass']);
+        self::assertSame(1, $this->caster->getState()['resources'][0]['currentValue']);
+        self::assertSame(2, $this->target->getState()['resources'][0]['currentValue']);
+        self::assertSame($this->spell->getId(), $this->caster->getCharacter()->getConcentration()['spellId']);
+        self::assertNull($this->target->getCharacter()->getConcentration());
+        $effect = $this->view($recipient)['activeEffects'][0];
+        self::assertSame($linked['key'], $effect['type']);
+        self::assertSame(3, $effect['definitionVersion']);
+        self::assertSame($this->caster->getCharacter()->getId(), $effect['sourceCharacter']['id']);
+        self::assertTrue($this->cast($command)['replayed']);
+        self::assertSame(1, $this->effects());
+        self::assertSame(1, $this->caster->getState()['resources'][0]['currentValue']);
+        $this->stop($this->caster);
+        self::assertSame(13, $this->armor($recipient));
+        self::assertSame(0, $this->effects());
+        self::assertSame(3, (int)$this->db->fetchOne('SELECT COUNT(*) FROM temporary_effect_definition'));
+    }
+
+    public function testPersonalSpellAppliesWithoutRecipientAndRejectsAnotherCharacter(): void
+    {
+        $this->spell->setTargeting('self', false, null, null);
+        $this->em->flush();
+        $linked = $this->configureEffect();
+        self::assertSame('self', $linked['definition']['target']);
+        try {
+            $this->cast($this->command($this->target));
+            self::fail('A personal spell cannot target another character.');
+        } catch (HttpExceptionInterface $error) {
+            self::assertSame(422, $error->getStatusCode());
+        }
+        self::assertSame(2, $this->caster->getState()['resources'][0]['currentValue']);
+        self::assertSame(0, $this->effects());
+        $command = $this->command();
+        unset($command['targetCharacterIds']);
+        $this->cast($command);
+        self::assertSame(15, $this->armor($this->caster));
+        self::assertSame(13, $this->armor($this->target));
+        self::assertSame(1, $this->caster->getState()['resources'][0]['currentValue']);
+        self::assertSame($this->spell->getId(), $this->caster->getCharacter()->getConcentration()['spellId']);
+        self::assertTrue($this->cast($command)['replayed']);
+        $this->stop($this->caster);
+        self::assertSame(0, $this->effects());
+    }
+
+    public function testAnotherConcentrationSpellRemovesTheRemoteBonus(): void
+    {
+        $this->configureEffect();
+        $this->cast($this->command());
+        $old = $this->caster->getCharacter()->getConcentration()['id'];
+        $previous = $this->em->find(CharacterSpellAcquisition::class, (int)substr($this->source, strlen('acquisition:')));
+        $spell = (new SpellDefinition('another-concentration', 'Autre concentration', 1, SpellSchool::Divination, '1 action', 'soi', '1 minute', 'Fixture'))->setConcentration(true);
+        $acquisition = new CharacterSpellAcquisition($this->caster->getCharacter(), $spell, $previous->getPolicyDefinition(), $previous->getClassLevel(), $this->caster->getCharacter()->getCampaign()->getOwner(), 'manual-reconciliation', 'known', 'Fixture');
+        $this->em->remove($previous);
+        $this->em->persist($spell); $this->em->persist($acquisition); $this->em->flush();
+        $this->source = 'acquisition:'.$acquisition->getId();
+        $command = $this->command(); unset($command['targetCharacterIds']);
+        $this->cast($command);
+        self::assertSame(13, $this->armor($this->target));
+        self::assertSame(0, $this->effects());
+        self::assertSame(0, $this->caster->getState()['resources'][0]['currentValue']);
+        self::assertSame($spell->getId(), $this->caster->getCharacter()->getConcentration()['spellId']);
+        self::assertNotSame($old, $this->caster->getCharacter()->getConcentration()['id']);
+    }
+
+    public static function terminationOrders(): array { return [[true], [false]]; }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('terminationOrders')]
+    public function testTwoRealCastsNeverStackAndConcentrationsEndIndependently(bool $oldestFirst): void
+    {
+        $this->configureEffect();
+        $previous = $this->em->find(CharacterSpellAcquisition::class, (int)substr($this->source, strlen('acquisition:')));
+        $second = new CharacterSpellAcquisition($this->target->getCharacter(), $this->spell, $previous->getPolicyDefinition(), $this->target->getCharacter()->getClassLevels()->first(), $this->target->getCharacter()->getCampaign()->getOwner(), 'manual-reconciliation', 'known', 'Fixture');
+        $this->em->persist($second); $this->em->flush();
+        $this->cast($this->command());
+        $command = $this->command($this->target, ['revision'=>$this->target->getRevision(), 'sourceKey'=>'acquisition:'.$second->getId()]);
+        $this->service(CharacterSpellCastExecutor::class)->execute($this->target, $command);
+        self::assertSame(2, $this->effects());
+        self::assertSame(15, $this->armor($this->target));
+        self::assertSame(13, $this->armor($this->caster));
+        self::assertCount(1, $this->view($this->target)['activeEffectModifiers']['excluded']);
+        foreach ([$this->caster, $this->target] as $caster) {
+            self::assertSame(1, $caster->getState()['resources'][0]['currentValue']);
+            self::assertCount(1, $caster->getCharacter()->getConcentration()['effectIds']);
+        }
+        $first = $oldestFirst ? $this->caster : $this->target;
+        $last = $oldestFirst ? $this->target : $this->caster;
+        $remaining = $last->getCharacter()->getConcentration();
+        $this->stop($first);
+        self::assertSame($remaining, $last->getCharacter()->getConcentration());
+        self::assertSame(1, $this->effects());
+        self::assertSame(15, $this->armor($this->target));
+        $this->stop($last);
+        self::assertSame(0, $this->effects());
+        self::assertSame(13, $this->armor($this->target));
+    }
+
+    public function testEmptyRecipientsSpendSlotAndKeepConcentrationWithoutEffects(): void
+    {
+        $this->configureEffect();
+        $command = $this->command(null, ['targetCharacterIds'=>[]]);
+        $this->cast($command);
+        self::assertSame(1, $this->caster->getState()['resources'][0]['currentValue']);
+        self::assertSame(0, $this->effects());
+        self::assertSame($this->spell->getId(), $this->caster->getCharacter()->getConcentration()['spellId']);
+        self::assertSame([], $this->caster->getCharacter()->getConcentration()['effectIds']);
+        self::assertTrue($this->cast($command)['replayed']);
+        self::assertSame(1, $this->caster->getState()['resources'][0]['currentValue']);
+        $this->stop($this->caster);
+        self::assertNull($this->caster->getCharacter()->getConcentration());
+    }
+
+    public function testUpcastingStillAllowsOnlyOneTargetAndInvalidTargetsSpendNothing(): void
+    {
+        $this->configureEffect();
+        $character = $this->caster->getCharacter();
+        $class = $character->getClassLevels()->first()->getCharacterClass();
+        foreach ([2, 3] as $number) {
+            $level = new CharacterClassLevel($character, $class, $number, null, 4, HitPointGainMethod::Average);
+            $character->addClassLevel($level); $this->em->persist($level);
+        }
+        $state = $this->caster->getState();
+        $state['resources'][] = ['id'=>'spell-slot-2', 'currentValue'=>2];
+        $this->caster->setState($state); $this->em->flush();
+        $this->reject($this->command(null, ['castingLevel'=>2, 'targetCharacterIds'=>[$character->getId(), $this->target->getCharacter()->getId()]]), 'invalid_spell_targets');
+        $this->reject($this->command(null, ['targetCharacterIds'=>[2147483647]]), 'invalid_spell_target');
+        $this->reject($this->command(null, ['targetCharacterIds'=>[$character->getId(), $character->getId()]]), 'duplicate_targets');
+        $this->target->setParticipating(false); $this->em->flush();
+        $this->reject($this->command(), 'invalid_spell_target');
+        $this->target->setParticipating(true);
+        $otherSession = new GameSession($character->getCampaign(), 'elsewhere', 'Elsewhere');
+        $outsider = new Character($character->getCampaign(), 'outsider', 'Outsider', Character::TYPE_PLAYER);
+        $outsideState = new CharacterSessionState($otherSession, $outsider, $state);
+        foreach ([$otherSession, $outsider, $outsideState] as $entity) $this->em->persist($entity);
+        $this->em->flush();
+        $this->reject($this->command(null, ['targetCharacterIds'=>[$outsider->getId()]]), 'invalid_spell_target');
+        $this->cast($this->command(null, ['castingLevel'=>2]));
+        self::assertSame(2, $this->caster->getState()['resources'][0]['currentValue']);
+        self::assertSame(1, $this->caster->getState()['resources'][1]['currentValue']);
+        self::assertSame(15, $this->armor($this->target));
+        self::assertSame(1, $this->effects());
+    }
+
+    public function testBeneficiaryRestsDoNotRemoveAnEffectMaintainedByAnotherCaster(): void
+    {
+        $this->configureEffect();
+        $this->cast($this->command());
+        $concentration = $this->caster->getCharacter()->getConcentration();
+        foreach (['short-rest', 'long-rest'] as $rest) {
+            $this->em->wrapInTransaction(fn () => $this->service(CharacterRestService::class)->apply($this->target, $rest));
+            self::assertSame(15, $this->armor($this->target));
+            self::assertSame($concentration, $this->caster->getCharacter()->getConcentration());
+        }
+        // Existing concentration lifecycle still ends concentration when the caster rests.
+        $this->em->wrapInTransaction(fn () => $this->service(CharacterRestService::class)->apply($this->caster, 'short-rest'));
+        self::assertSame(13, $this->armor($this->target));
+    }
+
+    public function testDissociationAndReassociationPreserveActiveOccurrencesAndHistoricalPayloads(): void
+    {
+        $linked = $this->configureEffect();
+        $this->cast($this->command());
+        $controller = $this->service(\App\Controller\TemporaryEffectLibraryController::class);
+        $catalogue = $this->service(\App\Service\TemporaryEffectCatalogue::class);
+        $historical = $catalogue->get($linked['key'], 3);
+        $concentration = $this->caster->getCharacter()->getConcentration();
+        $effects = $this->db->fetchAllAssociative('SELECT * FROM character_active_effect ORDER BY id');
+        $payloads = $this->db->fetchAllAssociative('SELECT version, payload, spell_id FROM temporary_effect_definition ORDER BY version');
+        $response = $controller->dissociateSpell($linked['key'], $this->request(['spellId'=>$this->spell->getId(), 'expectedVersion'=>3]), $this->db, $catalogue);
+        $detached = json_decode($response->getContent(), true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame(4, $detached['version']);
+        self::assertSame('standalone', $detached['sourceType']);
+        self::assertTrue($detached['hasLinkedHistory']);
+        self::assertFalse($detached['enabled']);
+        self::assertNull($catalogue->forSpell($this->spell->getImportKey()));
+        self::assertEquals($historical, $catalogue->get($linked['key'], 3));
+        self::assertSame($payloads, $this->db->fetchAllAssociative('SELECT version, payload, spell_id FROM temporary_effect_definition WHERE version<=3 ORDER BY version'));
+        self::assertSame($effects, $this->db->fetchAllAssociative('SELECT * FROM character_active_effect ORDER BY id'));
+        self::assertSame($concentration, $this->caster->getCharacter()->getConcentration());
+        self::assertSame(15, $this->armor($this->target));
+        $library = json_decode($controller->list('official', $this->db)->getContent(), true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame('standalone', $library['items'][0]['sourceType']);
+        self::assertNull($library['items'][0]['sourceId']);
+        $directory = $this->service(\App\Service\PlayerSpellDirectory::class)->forCharacter($this->caster->getCharacter(), $this->caster->getState());
+        self::assertArrayNotHasKey('temporaryEffect', $directory[0]);
+        $response = $controller->associateSpell($linked['key'], $this->request(['spellId'=>$this->spell->getId(), 'expectedVersion'=>4, 'maximumTargets'=>1, 'additionalTargetsPerLevel'=>0]), $this->db, $catalogue);
+        $relinked = json_decode($response->getContent(), true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame(5, $relinked['version']);
+        self::assertSame(5, $catalogue->forSpell($this->spell->getImportKey())->version);
+        self::assertSame(3, $this->view($this->target)['activeEffects'][0]['definitionVersion']);
+        $library = json_decode($controller->list('official', $this->db)->getContent(), true, 512, JSON_THROW_ON_ERROR);
+        self::assertCount(1, $library['items']);
+        self::assertSame('spell', $library['items'][0]['sourceType']);
+        self::assertSame($this->spell->getId(), $library['items'][0]['sourceId']);
+        self::assertSame($this->spell->getName(), $library['items'][0]['sourceName']);
+        self::assertSame(5, $library['items'][0]['version']);
+        $this->stop($this->caster);
+        self::assertSame(13, $this->armor($this->target));
+        $this->cast($this->command());
+        self::assertSame(5, $this->view($this->target)['activeEffects'][0]['definitionVersion']);
+        self::assertSame(15, $this->armor($this->target));
+    }
+
+    public function testRelationRejectsStaleVersionsCompetingAssociationsAndNonAdministrators(): void
+    {
+        $linked = $this->configureEffect();
+        $controller = $this->service(\App\Controller\TemporaryEffectLibraryController::class);
+        $catalogue = $this->service(\App\Service\TemporaryEffectCatalogue::class);
+        $before = $this->db->fetchAllAssociative('SELECT * FROM temporary_effect_definition ORDER BY id');
+        foreach ([['spellId'=>$this->spell->getId(), 'expectedVersion'=>2], ['spellId'=>2147483647, 'expectedVersion'=>3]] as $data) {
+            try { $controller->dissociateSpell($linked['key'], $this->request($data), $this->db, $catalogue); self::fail('Stale association accepted'); }
+            catch (\Symfony\Component\HttpKernel\Exception\ConflictHttpException) {}
+            self::assertSame($before, $this->db->fetchAllAssociative('SELECT * FROM temporary_effect_definition ORDER BY id'));
+        }
+        $other = json_decode($controller->create('official', $this->request(['name'=>'Competing effect']), $this->db)->getContent(), true);
+        $data = ['spellId'=>$this->spell->getId(), 'expectedVersion'=>1, 'maximumTargets'=>1, 'additionalTargetsPerLevel'=>0];
+        try { $controller->associateSpell($other['key'], $this->request($data), $this->db, $catalogue); self::fail('Second association accepted'); }
+        catch (\Symfony\Component\HttpKernel\Exception\ConflictHttpException) {}
+        $actor = (new User())->setEmail('non-admin@example.invalid')->setPassword('unused');
+        $this->em->persist($actor); $this->em->flush();
+        $this->service('security.token_storage')->setToken(new \Symfony\Component\Security\Core\Authentication\Token\UsernamePasswordToken($actor, 'main', $actor->getRoles()));
+        foreach (['associateSpell', 'dissociateSpell', 'saveSpellTargeting'] as $method) {
+            try { $controller->$method($linked['key'], $this->request($data), $this->db, $catalogue); self::fail('Non-admin accepted'); }
+            catch (\Symfony\Component\Security\Core\Exception\AccessDeniedException) {}
+        }
+        self::assertSame(3, $catalogue->forSpell($this->spell->getImportKey())->version);
+    }
+
+    public function testAStaleDetachCannotRemoveTheReassociatedVersionAndDraftDeletionRemainsProtected(): void
+    {
+        $linked = $this->configureEffect();
+        $controller = $this->service(\App\Controller\TemporaryEffectLibraryController::class);
+        $catalogue = $this->service(\App\Service\TemporaryEffectCatalogue::class);
+        $data = ['spellId'=>$this->spell->getId(), 'expectedVersion'=>3];
+        $controller->dissociateSpell($linked['key'], $this->request($data), $this->db, $catalogue);
+        $delete = \Symfony\Component\HttpFoundation\Request::create('/?expectedVersion=4', 'DELETE');
+        try { $controller->deleteDraft('official', $linked['key'], $delete, $this->db); self::fail('History deleted'); }
+        catch (\Symfony\Component\HttpKernel\Exception\ConflictHttpException) {}
+        $controller->associateSpell($linked['key'], $this->request(array_replace($data, ['expectedVersion'=>4, 'maximumTargets'=>1, 'additionalTargetsPerLevel'=>0])), $this->db, $catalogue);
+        try { $controller->dissociateSpell($linked['key'], $this->request($data), $this->db, $catalogue); self::fail('New relation removed by stale request'); }
+        catch (\Symfony\Component\HttpKernel\Exception\ConflictHttpException) {}
+        self::assertSame(5, $catalogue->forSpell($this->spell->getImportKey())->version);
+        self::assertSame(5, (int)$this->db->fetchOne('SELECT COUNT(*) FROM temporary_effect_definition'));
+    }
+
+    public function testDefinitionsLinkedSinceTheirFirstVersionCanAlsoBeReassociated(): void
+    {
+        $actor = $this->caster->getCharacter()->getCampaign()->getOwner();
+        $this->service('security.token_storage')->setToken(new \Symfony\Component\Security\Core\Authentication\Token\UsernamePasswordToken($actor, 'main', $actor->getRoles()));
+        $payload = ['key'=>'legacy-ward', 'version'=>1, 'name'=>'Legacy ward', 'sourceType'=>'spell', 'sourceKey'=>$this->spell->getImportKey(),
+            'target'=>'character', 'durationLabel'=>'10 minutes', 'stackingGroup'=>'legacy-ward', 'stackingPolicy'=>'coexist',
+            'manualRemoval'=>true, 'endOnShortRest'=>false, 'endOnLongRest'=>false, 'concentration'=>true, 'equipmentConditions'=>[],
+            'modifiers'=>[['key'=>'armor', 'type'=>'armor-class-bonus', 'value'=>2]],
+            'spellApplication'=>['importKey'=>$this->spell->getImportKey(), 'baseLevel'=>1, 'maximumTargets'=>1, 'additionalTargetsPerLevel'=>0]];
+        $this->em->persist(new \App\Entity\TemporaryEffectDefinition($payload, $this->spell, null, true)); $this->em->flush();
+        $controller = $this->service(\App\Controller\TemporaryEffectLibraryController::class);
+        $catalogue = $this->service(\App\Service\TemporaryEffectCatalogue::class);
+        $controller->dissociateSpell('legacy-ward', $this->request(['spellId'=>$this->spell->getId(), 'expectedVersion'=>1]), $this->db, $catalogue);
+        self::assertNull($catalogue->forSpell($this->spell->getImportKey()));
+        $controller->associateSpell('legacy-ward', $this->request(['spellId'=>$this->spell->getId(), 'expectedVersion'=>2, 'maximumTargets'=>1, 'additionalTargetsPerLevel'=>0]), $this->db, $catalogue);
+        self::assertSame(3, $catalogue->forSpell($this->spell->getImportKey())->version);
+        self::assertSame(1, $catalogue->get('legacy-ward', 1)->version);
+        self::assertEquals($payload, json_decode($this->db->fetchOne("SELECT payload FROM temporary_effect_definition WHERE effect_key='legacy-ward' AND version=1"), true));
+    }
+
+    public function testInformativeDraftAssociationCastingAndManualRemoval(): void
+    {
+        $this->spell->setConcentration(false)->setDuration('1 minute');
+        $this->em->flush();
+        $information = ["Protection descriptive.\nUne seconde ligne.", 'Les zones restent applicables.'];
+        $linked = $this->configureEffect([], $information);
+        self::assertSame($information, $linked['definition']['informationalBenefits']);
+        $this->cast($this->command());
+        $effect = $this->view($this->target)['activeEffects'][0];
+        self::assertSame($information, $effect['informationalBenefits']);
+        self::assertSame([], $effect['contributions']);
+        self::assertSame([], $effect['benefits']);
+        self::assertSame(13, $this->armor($this->target));
+        self::assertSame(1, $this->caster->getState()['resources'][0]['currentValue']);
+        self::assertNull($this->caster->getCharacter()->getConcentration());
+        $this->service(\App\Controller\PublicCharacterActiveEffectController::class)->remove($this->target->getAccessToken(), $effect['id'], $this->service(\App\Service\PlayerCharacterAccess::class), $this->service(\App\Service\CharacterActiveEffectService::class), $this->service(CharacterSessionStateSerializer::class), $this->em);
+        self::assertSame(0, $this->effects());
+    }
+
+    public function testEmptyDraftRemainsSaveableButCannotBeAssociated(): void
+    {
+        $actor = $this->caster->getCharacter()->getCampaign()->getOwner();
+        $this->service('security.token_storage')->setToken(new \Symfony\Component\Security\Core\Authentication\Token\UsernamePasswordToken($actor, 'main', $actor->getRoles()));
+        $controller = $this->service(\App\Controller\TemporaryEffectLibraryController::class);
+        $catalogue = $this->service(\App\Service\TemporaryEffectCatalogue::class);
+        $draft = json_decode($controller->create('official', $this->request(['name'=>'Empty fixture']), $this->db)->getContent(), true);
+        $controller->saveDraft('official', $draft['key'], $this->request(['expectedVersion'=>1, 'enabled'=>false, 'definition'=>$draft['definition']]), $this->db);
+        try { $controller->associateSpell($draft['key'], $this->request(['spellId'=>$this->spell->getId(), 'expectedVersion'=>2, 'maximumTargets'=>1, 'additionalTargetsPerLevel'=>0]), $this->db, $catalogue); self::fail('Empty effect activated'); }
+        catch (\Symfony\Component\HttpKernel\Exception\BadRequestHttpException) {}
+        self::assertNull($catalogue->forSpell($this->spell->getImportKey()));
+        self::assertSame(2, (int)$this->db->fetchOne('SELECT COUNT(*) FROM temporary_effect_definition'));
+    }
+
+    public function testEditingAssociatedHybridPreservesHistoryAndChangesOnlyFutureCasts(): void
+    {
+        $linked = $this->configureEffect(null, ['Ancien bénéfice']);
+        $this->cast($this->command());
+        $controller = $this->service(\App\Controller\TemporaryEffectLibraryController::class);
+        $catalogue = $this->service(\App\Service\TemporaryEffectCatalogue::class);
+        $history = $this->db->fetchAllAssociative('SELECT version, payload, spell_id FROM temporary_effect_definition ORDER BY version');
+        $payload = $linked['definition'];
+        $payload['name'] = 'Protection révisée';
+        $payload['modifiers'][0]['value'] = 3;
+        $payload['informationalBenefits'] = ['Nouveau bénéfice'];
+        $payload['equipmentConditions'] = ['no-shield'];
+        $payload['manualEndConditions'] = ['Sur décision du bénéficiaire'];
+        $updated = json_decode($controller->saveSpell($linked['key'], $this->request(['expectedVersion'=>3, 'definition'=>$payload]), $this->db, $catalogue)->getContent(), true);
+        self::assertSame(4, $updated['version']);
+        self::assertSame($linked['key'], $updated['key']);
+        self::assertSame($linked['sourceId'], $updated['sourceId']);
+        self::assertTrue($updated['enabled']);
+        self::assertSame($history, $this->db->fetchAllAssociative('SELECT version, payload, spell_id FROM temporary_effect_definition WHERE version<=3 ORDER BY version'));
+        self::assertSame([4], array_map('intval', $this->db->fetchFirstColumn('SELECT version FROM temporary_effect_definition WHERE enabled=true')));
+        self::assertSame(15, $this->armor($this->target));
+        self::assertSame(['Ancien bénéfice'], $this->view($this->target)['activeEffects'][0]['informationalBenefits']);
+        self::assertSame(3, $this->view($this->target)['activeEffects'][0]['definitionVersion']);
+        $this->stop($this->caster);
+        $this->cast($this->command());
+        self::assertSame(16, $this->armor($this->target));
+        self::assertSame(4, $this->view($this->target)['activeEffects'][0]['definitionVersion']);
+        self::assertSame(['Nouveau bénéfice'], $this->view($this->target)['activeEffects'][0]['informationalBenefits']);
+    }
+
+    public function testAssociatedEditsRejectStaleUnauthorizedEmptyAndInheritedChanges(): void
+    {
+        $linked = $this->configureEffect();
+        $controller = $this->service(\App\Controller\TemporaryEffectLibraryController::class);
+        $catalogue = $this->service(\App\Service\TemporaryEffectCatalogue::class);
+        $before = $this->db->fetchAllAssociative('SELECT * FROM temporary_effect_definition ORDER BY id');
+        $changes = ['durationLabel'=>'99 heures', 'sourceKey'=>'another', 'sourceType'=>'standalone', 'target'=>'self', 'concentration'=>false, 'stackingPolicy'=>'reject', 'activation'=>['type'=>'bonus_action'], 'spellApplication'=>array_replace($linked['definition']['spellApplication'], ['maximumTargets'=>2]), 'modifiers'=>[], 'informationalBenefits'=>[' ']];
+        foreach ($changes as $field=>$value) {
+            try { $controller->saveSpell($linked['key'], $this->request(['expectedVersion'=>3, 'definition'=>array_replace($linked['definition'], [$field=>$value])]), $this->db, $catalogue); self::fail('Invalid change accepted: '.$field); }
+            catch (\Symfony\Component\HttpKernel\Exception\BadRequestHttpException) {}
+        }
+        try { $controller->saveSpell($linked['key'], $this->request(['expectedVersion'=>2, 'definition'=>$linked['definition']]), $this->db, $catalogue); self::fail('Stale edit accepted'); }
+        catch (\Symfony\Component\HttpKernel\Exception\ConflictHttpException) {}
+        try { $controller->saveSpell($linked['key'], $this->request(['expectedVersion'=>3, 'definition'=>$linked['definition'], 'enabled'=>false]), $this->db, $catalogue); self::fail('Manual deactivation accepted'); }
+        catch (\Symfony\Component\HttpKernel\Exception\BadRequestHttpException) {}
+        $actor = (new User())->setEmail('non-admin-edit@example.invalid')->setPassword('unused');
+        $this->service('security.token_storage')->setToken(new \Symfony\Component\Security\Core\Authentication\Token\UsernamePasswordToken($actor, 'main', $actor->getRoles()));
+        try { $controller->saveSpell($linked['key'], $this->request(['expectedVersion'=>3, 'definition'=>$linked['definition']]), $this->db, $catalogue); self::fail('Non-admin edit accepted'); }
+        catch (\Symfony\Component\Security\Core\Exception\AccessDeniedException) {}
+        self::assertSame($before, $this->db->fetchAllAssociative('SELECT * FROM temporary_effect_definition ORDER BY id'));
+    }
+
+    public function testSavingDisabledAssociatedDefinitionDoesNotActivateIt(): void
+    {
+        $linked = $this->configureEffect();
+        // Isolated fixture only: no activation toggle is exposed by the editor.
+        $this->db->executeStatement('UPDATE temporary_effect_definition SET enabled=false WHERE effect_key=?', [$linked['key']]);
+        $catalogue = $this->service(\App\Service\TemporaryEffectCatalogue::class);
+        $updated = json_decode($this->service(\App\Controller\TemporaryEffectLibraryController::class)->saveSpell($linked['key'], $this->request(['expectedVersion'=>3, 'definition'=>$linked['definition']]), $this->db, $catalogue)->getContent(), true);
+        self::assertFalse($updated['enabled']);
+        self::assertNull($catalogue->forSpell($this->spell->getImportKey()));
+        self::assertSame(3, $catalogue->get($linked['key'], 3)->version);
+    }
+
+    public function testTargetingEditsPreserveVersionsAndDriveLevelTwoUpcasting(): void
+    {
+        $this->spell->setLevel(2)->setTargeting('creature', false, 'slot', 3);
+        $character = $this->caster->getCharacter();
+        $previous = $this->em->find(CharacterSpellAcquisition::class, (int)substr($this->source, strlen('acquisition:')));
+        $class = $previous->getPolicyDefinition()->getCharacterClass();
+        for ($number=2; $number<=5; ++$number) {
+            $level = new CharacterClassLevel($character, $class, $number, null, 4, HitPointGainMethod::Average);
+            $character->addClassLevel($level); $this->em->persist($level);
+        }
+        $policy = new SpellcastingPolicyDefinition($class, new \App\Dto\SpellcastingPolicy('fixture-mage', 2, Ability::Intelligence, 'known',
+            array_fill(0, 20, ['maxSpellLevel'=>3, 'cantrips'=>0, 'known'=>1, 'bookAdditions'=>0, 'replacements'=>0, 'preparationBase'=>null]), 'Fixture'));
+        $acquisition = new CharacterSpellAcquisition($character, $this->spell, $policy, $previous->getClassLevel(), $character->getCampaign()->getOwner(), 'manual-reconciliation', 'known', 'Fixture');
+        $this->em->remove($previous); $this->em->persist($policy); $this->em->persist($acquisition);
+        $state = $this->caster->getState(); $state['resources'] = [['id'=>'spell-slot-2', 'currentValue'=>3], ['id'=>'spell-slot-3', 'currentValue'=>2]];
+        $this->caster->setState($state); $this->em->flush(); $this->source = 'acquisition:'.$acquisition->getId();
+        $linked = $this->configureEffect([], [str_repeat('Texte descriptif. ', 40)."\n\nFin."]);
+        $this->cast($this->command(null, ['castingLevel'=>2]));
+        $effects = $this->db->fetchAllAssociative('SELECT * FROM character_active_effect');
+        $controller = $this->service(\App\Controller\TemporaryEffectLibraryController::class);
+        $catalogue = $this->service(\App\Service\TemporaryEffectCatalogue::class);
+        $data = ['spellId'=>$this->spell->getId(), 'expectedVersion'=>3, 'maximumTargets'=>1, 'additionalTargetsPerLevel'=>1];
+        $updated = json_decode($controller->saveSpellTargeting($linked['key'], $this->request($data), $this->db, $catalogue)->getContent(), true);
+        self::assertSame(4, $updated['version']);
+        self::assertSame($linked['sourceId'], $updated['sourceId']);
+        self::assertSame($effects, $this->db->fetchAllAssociative('SELECT * FROM character_active_effect'));
+        self::assertSame(0, $catalogue->get($linked['key'], 3)->spellApplication['additionalTargetsPerLevel']);
+        self::assertSame(1, $catalogue->forSpell($this->spell->getImportKey())->spellApplication['additionalTargetsPerLevel']);
+        $ids = [$character->getId(), $this->target->getCharacter()->getId()];
+        $this->reject($this->command(null, ['castingLevel'=>2, 'targetCharacterIds'=>$ids]), 'invalid_spell_targets');
+        $this->cast($this->command(null, ['castingLevel'=>3, 'targetCharacterIds'=>$ids]));
+        self::assertSame(2, $this->effects());
+        self::assertSame(4, $this->view($this->target)['activeEffects'][0]['definitionVersion']);
+        self::assertSame(1, $this->caster->getState()['resources'][1]['currentValue']);
+        $before = $this->db->fetchAllAssociative('SELECT * FROM temporary_effect_definition ORDER BY id');
+        foreach ([$data, array_replace($data, ['expectedVersion'=>4, 'spellId'=>999999])] as $stale) {
+            try { $controller->saveSpellTargeting($linked['key'], $this->request($stale), $this->db, $catalogue); self::fail('Stale targeting accepted'); }
+            catch (\Symfony\Component\HttpKernel\Exception\ConflictHttpException) {}
+        }
+        foreach ([['maximumTargets'=>2], ['additionalTargetsPerLevel'=>2], ['maximumTargets'=>0], ['additionalTargetsPerLevel'=>-1], ['additionalTargetsPerLevel'=>1.5]] as $invalid) {
+            try { $controller->saveSpellTargeting($linked['key'], $this->request(array_replace($data, ['expectedVersion'=>4], $invalid)), $this->db, $catalogue); self::fail('Invalid targeting accepted'); }
+            catch (\Symfony\Component\HttpKernel\Exception\BadRequestHttpException) {}
+        }
+        self::assertSame($before, $this->db->fetchAllAssociative('SELECT * FROM temporary_effect_definition ORDER BY id'));
+        $this->spell->setTargeting('creature', true); $this->em->flush();
+        $controller->saveSpellTargeting($linked['key'], $this->request(array_replace($data, ['expectedVersion'=>4, 'maximumTargets'=>2, 'additionalTargetsPerLevel'=>0])), $this->db, $catalogue);
+        self::assertSame(2, $catalogue->forSpell($this->spell->getImportKey())->spellApplication['maximumTargets']);
+        self::assertSame(4, $this->view($this->target)['activeEffects'][0]['definitionVersion']);
+    }
+
+    public function testVisualEditsOfAcquiredSpellAndActiveEffectNeverChangeMechanics(): void
+    {
+        $entry = $this->configureEffect();
+        $this->cast($this->command());
+        $before = $this->view($this->target);
+        $payloads = $this->db->fetchAllAssociative('SELECT version,payload FROM temporary_effect_definition WHERE effect_key=? ORDER BY version', [$entry['key']]);
+        $icon = (int)$this->db->fetchOne("INSERT INTO reference_icon (name,category,filename,sha256) VALUES ('Fixture','spell',?,?) RETURNING id", [str_repeat('a',64).'.png',str_repeat('a',64)]);
+        $owner = $this->caster->getCharacter()->getCampaign()->getOwner();
+        $spells = new \App\Service\SpellCatalogue($this->db);
+        self::assertSame($icon, $spells->patch($this->spell->getId(), ['iconId'=>$icon], $owner, true)['iconId']);
+        try { $spells->patch($this->spell->getId(), ['level'=>2], $owner, true); self::fail('Acquired mechanics must remain locked'); }
+        catch (\Symfony\Component\HttpKernel\Exception\ConflictHttpException) {}
+        $expected = $before;
+        $expected['activeEffects'][0]['iconUrl'] =
+            '/api/reference/icons/image/'.str_repeat('a', 64).'.png';
+
+        $visuals = new \App\Service\ReferenceIconLibrary($this->db);
+        $controller = $this->service(\App\Controller\TemporaryEffectLibraryController::class);
+        $controller->saveIcon('official', $entry['key'], $this->request(['iconId'=>$icon,'expectedIconId'=>null,'expectedVersion'=>3]), $this->db, $visuals);
+        self::assertSame($payloads, $this->db->fetchAllAssociative('SELECT version,payload FROM temporary_effect_definition WHERE effect_key=? ORDER BY version', [$entry['key']]));
+        self::assertSame($expected, $this->view($this->target));
+        self::assertSame('effect', $visuals->effects([$entry['key']])[$entry['key'].':3']['iconSource']);
+        $controller->saveIcon('official', $entry['key'], $this->request(['iconId'=>null,'expectedIconId'=>$icon,'expectedVersion'=>3]), $this->db, $visuals);
+        self::assertSame('spell', $visuals->effects([$entry['key']])[$entry['key'].':3']['iconSource']);
+        self::assertSame($expected, $this->view($this->target));
+    }
+
+    private function reject(array $command, string $reason): void
+    {
+        $before = $this->db->fetchAllAssociative('SELECT id, state, revision FROM character_session_state ORDER BY id');
+        $concentration = $this->caster->getCharacter()->getConcentration();
+        $effects = $this->effects();
+        try { $this->cast($command); self::fail('Invalid cast accepted'); }
+        catch (HttpExceptionInterface $error) { self::assertSame($reason, $error->getMessage()); }
+        self::assertSame($before, $this->db->fetchAllAssociative('SELECT id, state, revision FROM character_session_state ORDER BY id'));
+        self::assertSame($effects, $this->effects());
+        self::assertSame($concentration, $this->caster->getCharacter()->getConcentration());
+    }
+}

@@ -52,22 +52,26 @@ final readonly class CharacterTemporaryEffectActivation
                 }
                 $reason = $maximum === null ? 'Ressource indisponible.' : null;
                 if (!$unlimited && $reason === null && (!is_int($current) || $current < 1)) $reason = 'Utilisations épuisées.';
-                if ($definition->equipmentFailure(TemporaryEffectContext::fromEquipment($character)) !== null) $reason = 'Équipement incompatible.';
+                $die = $definition->grant?->die(TemporaryEffectContext::fromEquipment($character));
+                if ($definition->grant !== null && $die === null) $reason = 'Niveau de classe insuffisant.';
+                if ($definition->target === 'self' && $definition->equipmentFailure(TemporaryEffectContext::fromEquipment($character)) !== null) $reason = 'Équipement incompatible.';
                 foreach ($active as $effect) {
-                    if ($effect->getDefinitionVersion() !== null
+                    if ($definition->target === 'self' && $definition->stackingPolicy === 'reject' && $effect->getDefinitionVersion() !== null
                         && $this->catalogue->get($effect->getType(), $effect->getDefinitionVersion())->stackingGroup === $definition->stackingGroup) {
                         $reason = 'Effet déjà actif.';
                     }
                 }
                 $result[$feature->getSlug()] = ['key' => $definition->key, 'version' => $definition->version,
                     'resourceSlug' => $slug, 'current' => min((int) $current, (int) $maximum),
-                    'maximum' => $maximum, 'unlimited' => $unlimited, 'unavailableReason' => $reason];
+                    'maximum' => $maximum, 'unlimited' => $unlimited, 'unavailableReason' => $reason,
+                    'target' => $definition->target, 'sourceCharacterId' => $character->getId(), 'name' => $definition->name,
+                    'die' => $die, 'manualChecks' => $definition->grant?->manualChecks ?? []];
             }
         }
         return $result;
     }
 
-    public function activate(CharacterSessionState $session, string $key): void
+    public function activate(CharacterSessionState $session, string $key, ?CharacterSessionState $target = null, bool $checksConfirmed = false): void
     {
         if (!$this->em->getConnection()->isTransactionActive()) throw new \LogicException('Transaction requise.');
         // Collections may have been loaded before the caller acquired the character lock.
@@ -78,7 +82,17 @@ final readonly class CharacterTemporaryEffectActivation
         }
         if ($activation === null) throw new \DomainException('Cette capacité n’est pas disponible.');
         if ($activation['unavailableReason'] !== null) throw new \DomainException($activation['unavailableReason']);
-        $this->lifecycle->validate($session, $session->getCharacter(), $session->getGameSession(), $key, $activation['version']);
+        $definition = $this->catalogue->get($key, $activation['version']);
+        if ($definition->target !== 'self' && $target === null) throw new \DomainException('Choisissez un bénéficiaire.');
+        $target ??= $session;
+        if ($target->getGameSession()->getId() !== $session->getGameSession()->getId() || !$target->isParticipating()) throw new \DomainException('Bénéficiaire indisponible dans cette session.');
+        if ($definition->grant?->manualChecks && !$checksConfirmed) throw new \DomainException('Confirmez les conditions manuelles d’attribution.');
+        $this->lifecycle->validate($target, $session->getCharacter(), $session->getGameSession(), $key, $activation['version']);
+        $snapshot = null;
+        if ($definition->grant !== null) {
+            $sourceFeatures = $this->features->resolve($session->getCharacter(), CharacterSessionStateSynchronizer::extractProgressionValues($session->getState()));
+            $snapshot = $definition->grant->snapshot(TemporaryEffectContext::fromEquipment($session->getCharacter(), [], array_map(static fn($rule)=>$rule->getFeatureDefinition()->getSlug(), array_values($sourceFeatures))), $definition->informationalBenefits);
+        }
         $state = $session->getState();
         $index = null;
         foreach ($state['resources'] ?? [] as $i => $row) {
@@ -89,7 +103,8 @@ final readonly class CharacterTemporaryEffectActivation
             if ($index === null) $state['resources'][] = ['id' => $activation['resourceSlug'], 'currentValue' => $activation['current'] - 1];
             else $state['resources'][$index]['currentValue'] = $activation['current'] - 1;
         }
-        $this->lifecycle->apply($session, $session->getCharacter(), $session->getGameSession(), $key, $activation['version']);
+        $effect = $this->lifecycle->apply($target, $session->getCharacter(), $session->getGameSession(), $key, $activation['version']);
+        if ($snapshot !== null) $effect->captureGrant($snapshot);
         foreach ($this->catalogue->get($key, $activation['version'])->modifiers as $modifier) {
             if ($modifier->type === \App\Enum\TemporaryEffectModifierType::Restriction && $modifier->scope === 'concentration') {
                 $this->concentration->end($session);

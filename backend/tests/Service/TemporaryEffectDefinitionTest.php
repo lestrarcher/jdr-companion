@@ -12,11 +12,34 @@ use PHPUnit\Framework\TestCase;
 
 final class TemporaryEffectDefinitionTest extends TestCase
 {
+    use \App\Tests\TemporaryEffectFixtures;
+
+    public function testConsumableGrantMetadataIsStrictAndUsesTheExistingActivationContract(): void
+    {
+        require_once dirname(__DIR__, 2).'/migrations/Version20261213010000.php';
+        $data = \DoctrineMigrations\Version20261213010000::definition();
+        self::assertSame('other-character', TemporaryEffectDefinition::fromArray($data)->target);
+        foreach ([
+            ['grant'=>['sourceClass'=>'bard','dieSteps'=>[['level'=>5,'sides'=>8],['level'=>1,'sides'=>6]]]],
+            ['grant'=>['sourceClass'=>'bard','dieSteps'=>[['level'=>1,'sides'=>7]]]],
+            ['grant'=>['sourceClass'=>'bard','dieSteps'=>[['level'=>1,'sides'=>6]],'manualChecks'=>['']]],
+            ['grant'=>['sourceClass'=>'bard','dieSteps'=>[['level'=>1,'sides'=>6]],'unknown'=>true]],
+            ['activation'=>['type'=>'bonus_action','uses'=>'resource','recharge'=>'long-rest','unknown'=>true]],
+            ['activation'=>null], ['stackingPolicy'=>'replace'],
+        ] as $invalid) {
+            try { TemporaryEffectDefinition::fromArray(array_replace($data, $invalid)); self::fail('Invalid grant metadata accepted'); }
+            catch (\InvalidArgumentException $exception) { self::assertNotEmpty($exception->getMessage()); }
+        }
+    }
+
     public function testPilotPoliciesAndTashaMetadata(): void
     {
-        $catalogue = new TemporaryEffectCatalogue();
+        $catalogue = $this->fixtureCatalogue();
         $mage = $catalogue->get('mage-armor', 1);
         $song = $catalogue->get('bladesong', 1);
+        self::assertSame('replace', $mage->stackingPolicy);
+        self::assertSame('reject', $song->stackingPolicy);
+        self::assertSame('coexist', $catalogue->get('bless', 1)->stackingPolicy);
         self::assertSame('8 heures', $mage->durationLabel);
         self::assertFalse($mage->endOnShortRest);
         self::assertTrue($mage->endOnLongRest);
@@ -31,7 +54,7 @@ final class TemporaryEffectDefinitionTest extends TestCase
 
     public function testInformationalEffectHasNoMechanicalContributions(): void
     {
-        $catalogue = new TemporaryEffectCatalogue();
+        $catalogue = $this->fixtureCatalogue();
         $definition = $catalogue->get('bless', 1);
         self::assertSame([], $definition->modifiers);
         self::assertNotEmpty($definition->informationalBenefits);
@@ -48,7 +71,7 @@ final class TemporaryEffectDefinitionTest extends TestCase
         $mage = new CharacterActiveEffect($target, $target, 'mage-armor', 0, 1, $session);
         $song = new CharacterActiveEffect($target, $target, 'bladesong', 0, 1, $session);
         $otherSong = new CharacterActiveEffect($target, $target, 'bladesong', 0, 1, $session);
-        $resolver = new TemporaryEffectResolver(new TemporaryEffectCatalogue());
+        $resolver = new TemporaryEffectResolver($this->fixtureCatalogue());
         $negative = $resolver->resolve([$mage, $song, $otherSong], new TemporaryEffectContext($target, ['intelligence' => -2]));
         self::assertCount(5, $negative['contributions']);
         self::assertSame('non-stacking', $negative['excluded'][0]['reason']);
@@ -68,7 +91,7 @@ final class TemporaryEffectDefinitionTest extends TestCase
     public function testEquipmentPoliciesDistinguishLightArmorAndShield(): void
     {
         $target = new Character($this->createMock(Campaign::class), 'hero', 'Hero', Character::TYPE_PLAYER);
-        $catalogue = new TemporaryEffectCatalogue();
+        $catalogue = $this->fixtureCatalogue();
         self::assertNull($catalogue->get('mage-armor', 1)->equipmentFailure(new TemporaryEffectContext($target, shield: true)));
         self::assertNotNull($catalogue->get('mage-armor', 1)->equipmentFailure(new TemporaryEffectContext($target, armorType: 'light')));
         self::assertNull($catalogue->get('bladesong', 1)->equipmentFailure(new TemporaryEffectContext($target, armorType: 'light')));
@@ -143,7 +166,7 @@ final class TemporaryEffectDefinitionTest extends TestCase
     #[DataProvider('invalidDefinitions')]
     public function testInvalidDefinitionsAreRejected(array $overrides): void
     {
-        $rows = json_decode(file_get_contents(__DIR__.'/../../data/reference/dnd-2014-temporary-effects.json'), true, 512, JSON_THROW_ON_ERROR);
+        $rows = self::effectRows();
         $this->expectException(\InvalidArgumentException::class);
         TemporaryEffectDefinition::fromArray(array_replace($rows[0], $overrides));
     }
@@ -152,6 +175,8 @@ final class TemporaryEffectDefinitionTest extends TestCase
     {
         yield [['version' => 0]];
         yield [['informationalBenefits' => ['']]];
+        yield [['informationalBenefits' => [str_repeat('é', 5001)]]];
+        yield [['informationalBenefits' => [str_repeat('a', 2500), str_repeat('b', 2501)]]];
         yield [['concentration' => 'true']];
         yield [['spellApplication' => ['importKey'=>'test', 'baseLevel'=>1, 'maximumTargets'=>3, 'additionalTargetsPerLevel'=>2]]];
         yield [['endOnShortRest' => 'false']];
@@ -164,5 +189,13 @@ final class TemporaryEffectDefinitionTest extends TestCase
             ['key' => 'same', 'type' => 'walking-speed-bonus', 'value' => 3],
             ['key' => 'same', 'type' => 'walking-speed-bonus', 'value' => 4],
         ]]];
+    }
+
+    public function testInformativeDescriptionUsesOneGlobalUnicodeLimitAndPreservesLegacyLists(): void
+    {
+        foreach ([[str_repeat('é', 5000)], array_fill(0, 20, str_repeat('x', 250)), ["Premier\n\n\nDeuxième\n", 'Historique']] as $texts) {
+            $definition = TemporaryEffectDefinition::fromArray(array_replace(self::effectRows()[0], ['informationalBenefits'=>$texts]));
+            self::assertSame($texts, $definition->informationalBenefits);
+        }
     }
 }

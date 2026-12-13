@@ -41,6 +41,7 @@ export interface TrackableResourceDefinition {
 export type ResourceRuleSourceType = 'class' | 'subclass' | 'race' | 'feat';
 
 export interface TrackableResourceRule {
+  rechargeTypeOverride?: string | null;
   editable?: boolean;
   id: number;
   sourceType: ResourceRuleSourceType;
@@ -151,6 +152,7 @@ export interface SaveResourcePayload {
 }
 
 export interface CreateResourceRulePayload {
+  rechargeTypeOverride?: string | null;
   sourceType: ResourceRuleSourceType;
   sourceId: number;
   unlockLevel: number;
@@ -159,6 +161,7 @@ export interface CreateResourceRulePayload {
 }
 
 export interface UpdateResourceRulePayload {
+  rechargeTypeOverride?: string | null;
   maximumOverride?: number | null;
   maximumBonus?: number;
 }

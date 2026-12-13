@@ -239,7 +239,7 @@ final readonly class PlayerSpellDirectory
         foreach ($catalogueSpells as $spellId => $spell) {
             $details[$spellId] = array_intersect_key($spell, array_flip([
                 'description', 'higherLevels', 'castingTime', 'range', 'duration', 'verbal', 'somatic', 'material', 'materialDescription', 'concentration', 'ritual', 'importKey',
-                'targetType', 'multipleTargets', 'multipleTargetsProgression', 'multipleTargetsThreshold',
+                'targetType', 'multipleTargets', 'multipleTargetsProgression', 'multipleTargetsThreshold', 'iconUrl',
             ]));
         }
         unset($catalogueSpells);
@@ -247,7 +247,7 @@ final readonly class PlayerSpellDirectory
             $spellId = $entry['spellId'];
             $entry['details'] = $details[$spellId] ?? null;
             $effect = $this->temporaryEffects->forSpell($entry['details']['importKey'] ?? null);
-            if ($effect !== null) $entry['temporaryEffect'] = ['key' => $effect->key, 'targeting' => $effect->spellApplication];
+            if ($effect !== null) $entry['temporaryEffect'] = ['key' => $effect->key, 'target' => $effect->target, 'targeting' => $effect->spellApplication];
             // Resolve the exact source policy, never a character-wide casting style.
             $policy = $entry['sourceType'] === 'class' && $entry['policyId'] !== null
                 ? $this->em->find(SpellcastingPolicyDefinition::class, $entry['policyId']) : null;

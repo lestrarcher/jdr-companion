@@ -116,6 +116,7 @@ describe('Shared spell quicklist', () => {
     expect(selected).toHaveBeenCalledTimes(2);
   });
   it('uses stable spell IDs for custom art, and school assets otherwise', () => {
+    expect(spellArtwork({ spellId: 219, school: 'conjuration', details: { iconUrl: '/api/reference/icons/image/test.webp' } })).toBe('/api/reference/icons/image/test.webp');
     expect(spellArtwork({ spellId: 219, school: 'conjuration' })).toBe('/spells/custom/misty-step.svg');
     expect(spellArtwork({ spellId: 99999, school: 'abjuration' })).toBe('/spells/schools/abjuration.svg');
     expect(spellArtwork({ spellId: 99999, school: null })).toBeNull();

@@ -1,3 +1,4 @@
+import { ReferenceIcon, ReferenceIconPicker } from '../../../shared/components/reference-icon-picker/reference-icon-picker';
 import { REFERENCE_READ_ONLY } from '@core/services/reference-editor-context';
 import { afterNextRender, Component, DestroyRef, ElementRef, inject, Injector, output, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -7,9 +8,10 @@ import { finalize, forkJoin, Subscription } from 'rxjs';
 import { CustomContentApiService } from '@core/services/custom-content-api.service';
 import { Spell, SpellOptions, SpellPage, SpellPayload } from '@core/models/spell.model';
 import { SpellGrants } from './spell-grants';
+import { SpellTemporaryEffects } from './spell-temporary-effects';
 
 @Component({
-  selector: 'app-spell-editor', imports: [FormsModule, SpellGrants],
+  selector: 'app-spell-editor', imports: [FormsModule, SpellGrants, SpellTemporaryEffects, ReferenceIconPicker],
   templateUrl: './spell-editor.html', styleUrls: ['../resource-editor/resource-editor.scss', './spell-editor.scss'],
 })
 export class SpellEditor {
@@ -33,6 +35,8 @@ export class SpellEditor {
   private pending?: Subscription;
   private original = '';
   private readonly grants = viewChild(SpellGrants);
+  private readonly temporaryEffects = viewChild(SpellTemporaryEffects);
+  spellDirty(): boolean { return JSON.stringify(this.draft) !== this.original; }
   readonly busyChange = output<boolean>();
   readonly busy = signal(false);
   readonly loading = signal(false);
@@ -43,6 +47,8 @@ export class SpellEditor {
   readonly opened = signal(false);
   readonly selected = signal<Spell | null>(null);
   filters = { q: '', level: '', school: '', origin: '', source: '', classId: '' };
+  iconUrl = '/assets/icons/reference-generic.svg';
+  chooseIcon(icon: ReferenceIcon | null): void { this.draft.iconId = icon?.id ?? null; this.iconUrl = icon?.url ?? '/assets/icons/reference-generic.svg'; }
   draft: SpellPayload = this.blank();
   readonly textFields = [
     { key: 'castingTime', label: 'Temps d’incantation', required: true },
@@ -59,7 +65,7 @@ export class SpellEditor {
   constructor() { this.load(); }
 
   private blank(): SpellPayload {
-    return { slug: '', name: '', originalName: null, level: 0, school: 'abjuration', castingTime: '', range: '', duration: '', description: '', higherLevels: null,
+    return { iconId: null, slug: '', name: '', originalName: null, level: 0, school: 'abjuration', castingTime: '', range: '', duration: '', description: '', higherLevels: null,
       targetType: null, multipleTargets: false, multipleTargetsProgression: null, multipleTargetsThreshold: null,
       materialDescription: null, materialCostCp: null, rulesVariant: null, sourceCode: null, sourceReference: null, sourceUrl: null,
       verbal: false, somatic: false, material: false, materialConsumed: false, concentration: false, ritual: false, classIds: [] };
@@ -78,6 +84,7 @@ export class SpellEditor {
     if ((!item && this.contextReadOnly) || this.busy() || !this.canDiscard()) return;
     this.trigger = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
     this.selected.set(item);
+    this.iconUrl = item?.iconUrl ?? '/assets/icons/reference-generic.svg';
     this.draft = this.blank();
     if (item) for (const key of Object.keys(this.draft) as (keyof SpellPayload)[]) Object.assign(this.draft, { [key]: structuredClone(item[key]) });
     this.original = JSON.stringify(this.draft); this.opened.set(true); this.error.set(''); this.feedback.set('');
@@ -85,7 +92,7 @@ export class SpellEditor {
   }
 
   canDiscard(): boolean {
-    return !this.busy() && (this.grants()?.canDiscard() ?? true) && (!this.opened() || this.readOnly() || JSON.stringify(this.draft) === this.original || window.confirm('Abandonner les modifications du sort ?'));
+    return !this.busy() && (this.grants()?.canDiscard() ?? true) && (this.temporaryEffects()?.canDiscard() ?? true) && (!this.opened() || this.readOnly() || !this.spellDirty() || window.confirm('Abandonner les modifications du sort ?'));
   }
 
   close(): void {
@@ -116,7 +123,7 @@ export class SpellEditor {
   }
 
   save(): void {
-    if (this.busy() || this.readOnly() || !(this.grants()?.canDiscard() ?? true)) return;
+    if (this.busy() || this.readOnly() || !(this.grants()?.canDiscard() ?? true) || !(this.temporaryEffects()?.canDiscard() ?? true)) return;
     this.setBusy(true); this.error.set('');
     const { slug, ...update } = this.draft;
     this.api.saveSpell(this.selected()?.id ?? null, this.selected() ? update : this.draft)

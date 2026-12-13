@@ -33,6 +33,9 @@ export interface CharacterActionsState {
 }
 
 export interface CharacterActiveEffectSummary {
+  iconUrl?: string;
+  die?: string | null;
+  consumable?: boolean;
   informationalBenefits?: string[];
   concentration?: boolean;
   contributions?: Array<{key: string; type: string; scope?: string; label: string}>;
@@ -64,13 +67,14 @@ interface CharacterActionTargetsResponse {
 }
 
 export interface PlayerSpell {
-  temporaryEffect?: {key: string; targeting: {baseLevel: number; maximumTargets: number; additionalTargetsPerLevel: number}};
+  temporaryEffect?: {key: string; target?: 'self' | 'character'; targeting: {baseLevel: number; maximumTargets: number; additionalTargetsPerLevel: number}};
   castingRulesResolution?: { provenance?: { type: string; id: number; ruleIds: number[] } | null };
   castingAvailability?: SpellCastingAvailability;
   key?: string;
   policyId?: number | null;
   alwaysPrepared?: boolean;
   details?: {
+    iconUrl?: string;
     importKey?: string | null;
     targetType?: 'self' | 'creature' | 'object' | 'area' | 'special' | null;
     multipleTargets?: boolean;
@@ -206,8 +210,10 @@ export class CharacterSessionStateApiService {
     );
   }
 
-  activateTemporaryEffect(accessToken: string, key: string, revision: number): Observable<CharacterSessionStateApiResponse> {
-    return this.http.post<CharacterSessionStateApiResponse>(`/api/public/characters/${encodeURIComponent(accessToken)}/temporary-effects/${encodeURIComponent(key)}`, { revision });
+  activateTemporaryEffect(accessToken: string, key: string, revision: number, targetCharacterId?: number, checksConfirmed = false): Observable<CharacterSessionStateApiResponse> {
+    return this.http.post<CharacterSessionStateApiResponse>(`/api/public/characters/${encodeURIComponent(accessToken)}/temporary-effects/${encodeURIComponent(key)}`, {
+      revision, ...(targetCharacterId === undefined ? {} : { targetCharacterId, checksConfirmed }),
+    });
   }
 
   getByAccessToken(

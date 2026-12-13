@@ -98,6 +98,59 @@ final class MediaStorageService
         return $filename;
     }
 
+    /** Store a validated icon under its content hash, independently of campaigns. */
+    public function storeIcon(UploadedFile $file): string
+    {
+        $this->validate($file);
+        if (!$file->isValid() || $file->getSize() > 2 * 1024 * 1024) {
+            throw new \InvalidArgumentException('Icône invalide ou supérieure à 2 Mo.');
+        }
+        $dimensions = @getimagesize($file->getPathname());
+        if (!$dimensions || max($dimensions[0], $dimensions[1]) > 1024) {
+            throw new \InvalidArgumentException('Icône invalide ou supérieure à 1024 pixels.');
+        }
+        $extension = match ($file->getMimeType()) {
+            'image/png' => 'png', 'image/webp' => 'webp', 'image/jpeg' => 'jpg',
+            default => throw new \InvalidArgumentException('Format PNG, WebP ou JPEG requis.'),
+        };
+        $decoded = @imagecreatefromstring(file_get_contents($file->getPathname()));
+        if ($decoded === false) throw new \InvalidArgumentException('Image illisible.');
+        imagedestroy($decoded);
+        $hash = hash_file('sha256', $file->getPathname());
+        if ($hash === false) throw new \RuntimeException('Empreinte inaccessible.');
+        $filename = $hash . '.' . $extension;
+        $directory = $this->projectDir . '/var/media/icons';
+        if (!is_dir($directory) && !mkdir($directory, 0775, true) && !is_dir($directory)) {
+            throw new \RuntimeException('Stockage des icônes inaccessible.');
+        }
+        if (is_link($directory) || is_link($directory . '/' . $filename)) {
+            throw new \RuntimeException('Chemin de stockage invalide.');
+        }
+        if (!is_file($directory . '/' . $filename)) {
+            $temporary = bin2hex(random_bytes(16)) . '.tmp';
+            $file->move($directory, $temporary);
+            try {
+                if (!rename($directory . '/' . $temporary, $directory . '/' . $filename)) {
+                    throw new \RuntimeException('Enregistrement impossible.');
+                }
+            } finally {
+                if (is_file($directory . '/' . $temporary)) unlink($directory . '/' . $temporary);
+            }
+        }
+        return $filename;
+    }
+
+    public function iconPath(string $filename): string
+    {
+        if (!preg_match('/^[a-f0-9]{64}\.(png|webp|jpg)$/D', $filename)) {
+            throw new \InvalidArgumentException('Nom de fichier invalide.');
+        }
+        $directory = $this->projectDir . '/var/media/icons';
+        $path = $directory . '/' . $filename;
+        if (is_link($directory) || is_link($path)) throw new \RuntimeException('Chemin de stockage invalide.');
+        return $path;
+    }
+
     public function removeBeast(string $filename): void
     {
         if (!preg_match('/^[a-f0-9]{32}\.(?:jpg|png|webp|gif)$/D', $filename)) {

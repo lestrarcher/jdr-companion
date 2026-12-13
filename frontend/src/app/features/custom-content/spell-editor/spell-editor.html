@@ -86,12 +86,21 @@
         <label class="editor-tab" for="spell-tab-sources">Sources</label>
         <input class="tab-radio" type="radio" name="spell-editor-tab" id="spell-tab-classes">
         <label class="editor-tab" for="spell-tab-classes">Classes</label>
+        @if (official && selected()?.origin === 'OFFICIAL') {
+          <input class="tab-radio" type="radio" name="spell-editor-tab" id="spell-tab-effects">
+          <label class="editor-tab" for="spell-tab-effects">Effets temporaires</label>
+        }
         @if (selected()) {
           <input class="tab-radio" type="radio" name="spell-editor-tab" id="spell-tab-grants">
           <label class="editor-tab" for="spell-tab-grants">Attributions</label>
         }
       </div>
 
+      @if (official && selected()?.origin === 'OFFICIAL') {
+        <section class="tab-panel tab-panel--effects">
+          <app-spell-temporary-effects [spell]="selected()!" [disabled]="readOnly()" [blocked]="busy()" [unsavedSpell]="spellDirty()" (busyChange)="grantBusy($event)" />
+        </section>
+      }
       <form #spellForm="ngForm" class="spell-form" (ngSubmit)="save()">
         <fieldset class="properties" [disabled]="busy() || readOnly()">
           <section class="tab-panel tab-panel--general" aria-label="Informations générales">
@@ -104,6 +113,10 @@
               <label class="field">École<select name="school" [(ngModel)]="draft.school">@for (school of options().schools; track school.value) { <option [value]="school.value">{{ school.label }}</option> }</select></label>
               <label class="field">Variante maison<input name="rulesVariant" [(ngModel)]="draft.rulesVariant" maxlength="150"></label>
             </div>
+            <section class="iconography" aria-label="Iconographie">
+              <h3>Iconographie</h3>
+              <app-reference-icon-picker [value]="draft.iconId ?? null" [previewUrl]="iconUrl" [disabled]="readOnly() || busy()" (selection)="chooseIcon($event)" />
+            </section>
           </section>
 
           <section class="tab-panel tab-panel--casting" aria-label="Incantation et composantes">

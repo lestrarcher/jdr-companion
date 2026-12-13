@@ -1,0 +1,15 @@
+@use '../../../features/dnd-reference/components/feature-definition-manager/feature-editor-fields';
+:host{display:block;color:#eee8df;color-scheme:dark}
+.current{display:flex;align-items:center;gap:.85rem;flex-wrap:wrap;padding:.8rem;border:1px solid rgba(202,165,86,.25);background:#111016}
+.current-name{flex:1;min-width:8rem;overflow-wrap:anywhere}.actions{display:flex;flex-wrap:wrap;gap:.5rem}img{object-fit:contain;background:#08080e;flex-shrink:0}
+button{font:inherit}button:focus-visible{outline:2px solid #f0cf73;outline-offset:3px}option{background:#111016;color:#eee8df}
+dialog{width:min(850px,calc(100vw - 2rem));max-height:90dvh;padding:0;border:1px solid #806b48;background:#111016;color:#eee8df;box-sizing:border-box;box-shadow:0 1.5rem 5rem #0008}
+dialog[open]{display:flex;flex-direction:column}dialog::backdrop{background:#000b}
+header,footer{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;padding:1rem 1.3rem;flex:none;background:#111016}
+header{border-bottom:1px solid #51452f}footer{border-top:1px solid #51452f}h2{font-family:Georgia,serif;color:#f7f1e7;font-size:1.4rem;margin:0}
+.dialog-body{min-height:0;overflow:auto;padding:1rem 1.3rem;scrollbar-color:#806b48 #111016}
+.filters{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto;gap:.75rem;align-items:end}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(105px,1fr));gap:.5rem;margin:1rem 0}.icon-card{display:flex;align-items:center;flex-direction:column;gap:.5rem;min-width:0;padding:.75rem .4rem;border:1px solid rgba(202,165,86,.22);background:#16151e;color:#eee8df;cursor:pointer;font-size:.8rem;overflow-wrap:anywhere}
+.icon-card:hover,.icon-card[aria-pressed=true]{border-color:#d6b45e;background:linear-gradient(135deg,rgba(202,165,86,.16),transparent),#16151e}
+nav{display:flex;align-items:center;justify-content:center;gap:.75rem}.preview{display:flex;align-items:center;gap:.75rem;min-width:0}.preview strong{overflow-wrap:anywhere}footer>span{color:#aaa3a7;font-size:.85rem}
+@media(max-width:600px){.filters{grid-template-columns:1fr}header,footer,.dialog-body{padding:.8rem}.current .actions{width:100%}.grid{grid-template-columns:repeat(auto-fill,minmax(90px,1fr))}}

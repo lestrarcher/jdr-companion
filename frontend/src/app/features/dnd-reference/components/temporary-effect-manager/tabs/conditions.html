@@ -1,0 +1,3 @@
+<p>Restrictions générales d’équipement</p>
+@for (option of options; track option.key) { <label><input type="checkbox" [disabled]="!editable()" [ngModel]="entry().definition.equipmentConditions.includes(option.key)" (ngModelChange)="toggle(option.key,$event)"> {{option.label}}</label> }
+<p>Les conditions propres aux modificateurs sont conservées dans leurs cartes.</p>

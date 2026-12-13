@@ -1,0 +1,1 @@
+{"schemaVersion":1,"edition":"2014","effects":[{"spellImportKey":"aidedd-2014:bouclier-de-la-foi","name":"Bouclier de la foi","application":"on-cast","maximumTargets":1,"additionalTargetsPerLevel":0,"informationalBenefits":["Votre CA augmente de 2."],"modifiers":[{"key":"armor-bonus","type":"armor-class-bonus","value":2}],"endOnShortRest":false,"endOnLongRest":false}]}

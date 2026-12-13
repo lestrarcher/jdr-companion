@@ -5,7 +5,8 @@ import type { TemporaryEffectActivation as Activation } from '@core/services/cha
   selector: 'app-temporary-effect-activation',
   template: `@if (activation(); as action) {
     <button type="button" [disabled]="readonly() || !!action.unavailableReason"
-      (click)="activate()">Activer</button>
+      (click)="activate()">{{ action.target && action.target !== 'self' ? 'Attribuer' : 'Activer' }}</button>
+    @if (action.die) { <small>{{ action.die }}</small> }
     @if (action.unlimited) { <small>Utilisations illimitées</small> }
     @if (action.unavailableReason) { <small role="status">{{ action.unavailableReason }}</small> }
   }`,

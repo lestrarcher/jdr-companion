@@ -1,4 +1,6 @@
 import { CharacterActiveEffects } from './components/character-active-effects/character-active-effects';
+import { TemporaryEffectGrantDialog } from './components/temporary-effect-grant-dialog/temporary-effect-grant-dialog';
+import type { TemporaryEffectActivation } from '@core/services/character-api.service';
 import { CharacterConcentration } from './components/character-concentration/character-concentration';
 import { ActiveConcentration } from '@core/services/character-session-state-api.service';
 import { divineSmiteSpell } from './components/player-spells/divine-smite';
@@ -67,6 +69,7 @@ type SaveStatus =
     CharacterProgressions,
     CharacterResources,
     CharacterActiveEffects,
+    TemporaryEffectGrantDialog,
     CharacterConcentration,
     ResourceSlotDialog,
     CharacterStoredValues,
@@ -142,15 +145,22 @@ export class PlayerPortal {
   protected readonly effectRemovalError = signal<string | null>(null);
   protected readonly damageAffinities = signal<NonNullable<import('@core/services/character-api.service').CharacterProfile['damageAffinities']>>([]);
   protected readonly conditionalModifiers = signal<import('@core/services/character-api.service').ConditionalModifier[]>([]);
-  protected activateTemporaryEffect(key: string): void {
+  protected readonly pendingEffectGrant = signal<TemporaryEffectActivation | null>(null);
+  protected activateTemporaryEffect(key: string, targetCharacterId?: number): void {
     if (!this.canEdit() || this.saveStatus() === 'saving' || this.saveStatus() === 'error'
       || this.pendingRestRequest() || this.preparationPending()) return;
+    const activation = this.features().find(feature => feature.temporaryEffect?.key === key)?.temporaryEffect;
+    if (targetCharacterId === undefined && activation?.target && activation.target !== 'self') {
+      this.effectRemovalError.set(null);
+      this.pendingEffectGrant.set(activation);
+      return;
+    }
     this.effectRemoving.set(true);
     this.effectRemovalError.set(null);
-    this.characterSessionStateApi.activateTemporaryEffect(this.accessToken, key, this.serverRevision).pipe(
+    this.characterSessionStateApi.activateTemporaryEffect(this.accessToken, key, this.serverRevision, targetCharacterId, targetCharacterId !== undefined).pipe(
       takeUntilDestroyed(this.destroyRef), finalize(() => this.effectRemoving.set(false)),
     ).subscribe({
-      next: response => this.adoptSpellCast(response),
+      next: response => { this.pendingEffectGrant.set(null); this.adoptSpellCast(response); },
       error: error => { this.effectRemovalError.set(error?.error?.message ?? 'Activation impossible.'); this.loadCharacter(false); },
     });
   }

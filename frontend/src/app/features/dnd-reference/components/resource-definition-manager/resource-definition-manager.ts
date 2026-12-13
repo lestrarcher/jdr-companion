@@ -24,6 +24,7 @@ interface SourceOption {
 }
 
 interface ResourceRuleForm {
+  rechargeTypeOverride: string | null;
   sourceType: ResourceRuleSourceType;
   sourceId: number | null;
   unlockLevel: number;
@@ -267,7 +268,7 @@ export class ResourceDefinitionManager {
   protected selectResourceRule(rule: TrackableResourceRule): void {
     this.selectedResourceRuleId.set(rule.id);
     this.ruleEditorOpen.set(true);
-    this.ruleForm = { sourceType: rule.sourceType, sourceId: rule.sourceId, unlockLevel: rule.unlockLevel, maximumOverride: rule.maximumOverride, maximumBonus: rule.maximumBonus };
+    this.ruleForm = { sourceType: rule.sourceType, sourceId: rule.sourceId, unlockLevel: rule.unlockLevel, maximumOverride: rule.maximumOverride, maximumBonus: rule.maximumBonus, rechargeTypeOverride: rule.rechargeTypeOverride ?? null };
     this.clearMessages();
   }
 
@@ -302,6 +303,7 @@ export class ResourceDefinitionManager {
 
     if (selectedRuleId !== null) {
       this.api.updateResourceRule(selectedRuleId, {
+        rechargeTypeOverride: this.ruleForm.rechargeTypeOverride,
         maximumOverride: this.ruleForm.maximumOverride === null ? null : Number(this.ruleForm.maximumOverride),
         maximumBonus: Number(this.ruleForm.maximumBonus),
       }).subscribe({
@@ -317,6 +319,7 @@ export class ResourceDefinitionManager {
     }
 
     const payload: CreateResourceRulePayload = {
+      rechargeTypeOverride: this.ruleForm.rechargeTypeOverride,
       sourceType: this.ruleForm.sourceType,
       sourceId: Number(this.ruleForm.sourceId),
       unlockLevel: Number(this.ruleForm.unlockLevel),
@@ -486,7 +489,7 @@ export class ResourceDefinitionManager {
   }
 
   private emptyRuleForm(): ResourceRuleForm {
-    return { sourceType: 'class', sourceId: null, unlockLevel: 1, maximumOverride: null, maximumBonus: 0 };
+    return { sourceType: 'class', sourceId: null, unlockLevel: 1, maximumOverride: null, maximumBonus: 0, rechargeTypeOverride: null };
   }
 
   private emptyForm(): ResourceForm {

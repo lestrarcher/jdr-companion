@@ -7,6 +7,15 @@ import { FeatureManager } from './feature-manager';
 import { AuthService } from '@core/services/auth.service';
 
 describe('Unified reference navigation', () => {
+  it('opens the icon library directly from its dedicated route',async()=>{
+    TestBed.configureTestingModule({providers:[provideHttpClient(),provideHttpClientTesting(),
+      {provide:AuthService,useValue:{user:()=>({roles:['ROLE_USER']})}},
+      {provide:ActivatedRoute,useValue:{snapshot:{data:{referenceScope:'official',section:'icons'}}}}]});
+    const fixture=TestBed.createComponent(FeatureManager);fixture.detectChanges();const http=TestBed.inject(HttpTestingController);
+    http.expectOne(r=>r.url==='/api/reference/icons').flush({items:[],total:0,page:1,pageSize:60,hasMore:false,canUpload:true,canManage:false});await fixture.whenStable();fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('app-icon-library')).not.toBeNull();expect(fixture.nativeElement.querySelector('.manager-tab--active[aria-selected]')?.textContent).toContain('Bibliothèque d’icônes');
+    http.verify();fixture.destroy();TestBed.resetTestingModule();
+  });
   for (const [context, scope, admin] of [['custom', 'custom', false], ['official', 'official', true], ['official', 'custom', false]] as const) {
     it(`loads grouped tabs in ${context} with admin=${admin} through ${scope}`, async () => {
       TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(),
@@ -16,13 +25,13 @@ describe('Unified reference navigation', () => {
       const fixture = TestBed.createComponent(FeatureManager);
       const responses = { classes: [], subclasses: [], feats: [], races: [], abilities: [], hitDice: [], spellcastingProgressions: [],
         progressions: [], features: [], resources: [], rules: [], activationTypes: [], rechargeTypes: [], maximumTypes: [],
-        campaigns: [], beasts: [], links: [], backgrounds: [], proficiencies: [], languages: [], spells: [], schools: [], total: 0, page: 1, pageSize: 25 };
+        campaigns: [], beasts: [], links: [], items: [], canEdit: false, canManage: admin, canUpload: true, hasMore: false, backgrounds: [], proficiencies: [], languages: [], spells: [], schools: [], total: 0, page: 1, pageSize: 25 };
       const seen = new Set<string>();
       async function flush() {
         fixture.detectChanges();
         for (const request of http.match(() => true)) {
           expect(request.request.method).toBe('GET');
-          if (request.request.url !== '/api/campaigns' && !request.request.url.startsWith('/api/dnd/beast-features')) expect(request.request.url).toMatch(new RegExp(`^/api/reference/${scope}/`));
+          if (request.request.url !== '/api/reference/icons' && !request.request.url.includes('/temporary-effects/editor') && request.request.url !== '/api/campaigns' && !request.request.url.startsWith('/api/dnd/beast-features')) expect(request.request.url).toMatch(new RegExp(`^/api/reference/${scope}/`));
           seen.add(request.request.url);
           request.flush(request.request.url.endsWith('/classes/editor') ? { ...responses, classes: [
             { id: 10, name: 'Classe officielle test', slug: 'official-test', custom: false, origin: 'OFFICIAL', hitDie: 8, subclassSelectionLevel: 3, spellcastingProgression: 'none', editable: admin },
@@ -33,9 +42,9 @@ describe('Unified reference navigation', () => {
       }
       await flush();
       const tabs = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('.manager-tabs button'));
-      expect(tabs).toHaveLength(context === 'official' ? 12 : 11);
+      expect(tabs).toHaveLength(14);
       expect(fixture.nativeElement.querySelectorAll('.manager-tabs__assignments button')).toHaveLength(1);
-      expect(fixture.nativeElement.querySelectorAll('.manager-tabs__catalogue button')).toHaveLength(context === 'official' ? 11 : 10);
+      expect(fixture.nativeElement.querySelectorAll('.manager-tabs__catalogue button')).toHaveLength(13);
       for (const tab of tabs) {
         if (['Équipement','Bêtes'].includes(tab.querySelector('strong')?.textContent ?? '')) continue;
         tab.click(); await flush();

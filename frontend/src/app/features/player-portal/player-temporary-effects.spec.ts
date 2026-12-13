@@ -20,6 +20,31 @@ function session(spells: unknown[]): any {
 afterEach(()=>{TestBed.inject(HttpTestingController).verify({ignoreCancelled:true}); TestBed.resetTestingModule(); vi.restoreAllMocks(); vi.unstubAllGlobals();});
 
 describe('Temporary feature activation in the portal', () => {
+  it('selects a recipient before spending and adopts a single targeted grant without a resource PATCH', async () => {
+    vi.stubGlobal('matchMedia', vi.fn(() => ({matches:false,addEventListener:vi.fn(),removeEventListener:vi.fn()})));
+    TestBed.configureTestingModule({providers:[provideHttpClient(),provideHttpClientTesting(),provideRouter([]),
+      {provide:ActivatedRoute,useValue:{snapshot:{paramMap:convertToParamMap({campaignId:'2',sessionId:'3',accessToken:'test'}),queryParamMap:convertToParamMap({tab:'status'})}}},
+      {provide:CampaignConfigurationRegistryService,useValue:{getConfiguration:()=>({id:'2',name:'Test'})}},
+      {provide:RestRequestApiService,useValue:{getLatest:()=>of(null)}}]});
+    const f = TestBed.createComponent(PlayerPortal); const p = f.componentInstance as any;
+    const http = TestBed.inject(HttpTestingController); const initial = session([]);
+    initial.character.resources = [{slug:'bardic-inspiration-uses',name:'Inspiration bardique',maximum:3,rechargeType:'long-rest'}];
+    initial.state.resources = [{id:'bardic-inspiration-uses',currentValue:3}];
+    initial.character.features = [{id:1,slug:'bardic-inspiration',name:'Inspiration bardique',temporaryEffect:{key:'bardic-inspiration',target:'other-character',sourceCharacterId:1,manualChecks:['18 m et audition'],die:'d6'}}];
+    http.expectOne('/api/public/characters/test').flush(initial); f.detectChanges(); await f.whenStable();
+    p.activateTemporaryEffect('bardic-inspiration');
+    expect(p.pendingEffectGrant()?.key).toBe('bardic-inspiration');
+    http.expectNone(r => r.method === 'POST');
+    p.activateTemporaryEffect('bardic-inspiration',2); p.activateTemporaryEffect('bardic-inspiration',2);
+    const request = http.expectOne('/api/public/characters/test/temporary-effects/bardic-inspiration');
+    expect(request.request.body).toEqual({revision:42,targetCharacterId:2,checksConfirmed:true});
+    const granted = structuredClone(initial); granted.revision = 43; granted.state.resources[0].currentValue = 2;
+    request.flush(granted); f.detectChanges(); await f.whenStable();
+    expect(p.pendingEffectGrant()).toBeNull();
+    expect(p.activeEffects()).toEqual([]);
+    expect(TestBed.inject(CharacterStateService).character()?.resources[0].currentValue).toBe(2);
+    http.expectNone(r => r.method === 'PATCH'); f.destroy();
+  });
   it('adopts activation/removal responses immediately without a reload or a resource PATCH', async () => {
     vi.stubGlobal('matchMedia', vi.fn(() => ({matches:false,addEventListener:vi.fn(),removeEventListener:vi.fn()})));
     TestBed.configureTestingModule({providers:[provideHttpClient(),provideHttpClientTesting(),provideRouter([]),

@@ -1,0 +1,27 @@
+<div class="current">
+  <img [src]="previewUrl()" alt="" width="56" height="56">
+  <span class="current-name">{{displayName()}}</span>
+  <div class="actions"><button class="secondary-button" type="button" [disabled]="disabled()" (click)="open()">Modifier</button><button class="secondary-button" type="button" [disabled]="disabled() || value()===null" (click)="choose(null)">Retirer</button></div>
+</div>
+<dialog #dialog aria-label="Choisir une icône" (cancel)="$event.preventDefault(); close()">
+  <header><div><span class="eyebrow">Iconographie</span><h2>Choisir une icône</h2></div><button class="secondary-button" type="button" (click)="close()">Fermer</button></header>
+  @if(opened()){
+    <div class="dialog-body">
+      <div class="filters">
+        <label class="field"><span>Rechercher par nom</span><input autofocus type="search" [(ngModel)]="query" [ngModelOptions]="{standalone:true}" maxlength="150" (keydown.enter)="$event.preventDefault(); $event.stopPropagation(); search()"></label>
+        <label class="field"><span>Catégorie</span><select [(ngModel)]="filter" [ngModelOptions]="{standalone:true}" (change)="search()"><option value="">Toutes</option>@for(c of categories;track c.id){<option [value]="c.id">{{c.name}}</option>}</select></label>
+        <button class="secondary-button" type="button" (click)="search()">Rechercher</button>
+      </div>
+      @if(message()){<p class="message message--error" role="alert">{{message()}}</p>}
+      @if(loading()){<p role="status">Chargement…</p>}
+      @else {
+        <div class="grid">@for(icon of items();track icon.id){<button class="icon-card" type="button" [attr.aria-pressed]="preview()?.id===icon.id" (click)="preview.set(icon)"><img [src]="icon.url" alt="" width="56" height="56" loading="lazy"><span>{{icon.name}}</span></button>}@empty{<p>Aucune icône trouvée.</p>}</div>
+        <nav aria-label="Pages d’icônes"><button class="secondary-button" type="button" [disabled]="page()===1" (click)="search(page()-1)">Précédent</button><span>Page {{page()}}</span><button class="secondary-button" type="button" [disabled]="!hasMore()" (click)="search(page()+1)">Suivant</button></nav>
+      }
+    </div>
+    <footer>
+      @if(preview();as icon){<div class="preview"><img [src]="icon.url" [alt]="icon.name" width="64" height="64"><strong>{{icon.name}}</strong></div>}@else{<span>Sélectionnez une image dans la grille.</span>}
+      <div class="actions"><button class="secondary-button" type="button" (click)="close()">Annuler</button><button class="primary-button" type="button" [disabled]="disabled() || !preview()" (click)="choose(preview())">Utiliser cette icône</button></div>
+    </footer>
+  }
+</dialog>

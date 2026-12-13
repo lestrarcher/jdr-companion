@@ -56,6 +56,17 @@ class CharacterActiveEffect
     #[ORM\Column(nullable: true)]
     private ?int $definitionVersion = null;
 
+    // Immutable resolved source information; the occurrence itself is the only consumable state.
+    #[ORM\Column(type: 'json', nullable: true)]
+    private ?array $grantSnapshot = null;
+
+    public function getGrantSnapshot(): ?array { return $this->grantSnapshot; }
+    public function captureGrant(array $snapshot): void
+    {
+        if ($this->grantSnapshot !== null || $this->definitionVersion === null) throw new \LogicException('Attribution déjà capturée ou effet historique.');
+        $this->grantSnapshot = $snapshot;
+    }
+
     #[ORM\ManyToOne]
     #[ORM\JoinColumn(nullable: true, onDelete: 'SET NULL')]
     private ?GameSession $originSession = null;

@@ -46,7 +46,7 @@ final class CustomReferenceResourceRuleService
             'sourceType'=>$data['sourceType'],'sourceId'=>$data['sourceId'],'sourceName'=>$view['source']['name'],
             'unlockLevel'=>$data['unlockLevel'],'maximumBonus'=>$data['maximumBonus'],'maximumOverride'=>$row['maximum_override']===null?null:(int)$row['maximum_override']];
 
-        return $out;
+        return $out + ['rechargeTypeOverride' => $row['recharge_type_override'] ?? null];
     }
 
     public function saveEditor(?int $id,array $payload,User $actor,bool $official,bool $delete=false): ?array
@@ -67,12 +67,15 @@ final class CustomReferenceResourceRuleService
             $extra=array_key_exists('maximumOverride',$payload)?$payload['maximumOverride']:($row?($row['maximum_override']===null?null:(int)$row['maximum_override']):null);
             if ($extra!==null && !$this->integer($extra,0,2147483647)) throw new BadRequestHttpException('Paramètre maximumOverride invalide.');
             unset($payload['maximumOverride']);
+            $recharge = array_key_exists('rechargeTypeOverride', $payload) ? $payload['rechargeTypeOverride'] : ($row['recharge_type_override'] ?? null);
+            if ($recharge !== null && (!is_string($recharge) || \App\Enum\ResourceRechargeType::tryFrom($recharge) === null)) throw new BadRequestHttpException('Recharge de palier invalide.');
+            unset($payload['rechargeTypeOverride']);
             $data=$this->validate($payload,$row?$this->data($row):null,$actor);
             if ($row) foreach(['resourceDefinitionId','sourceType','sourceId'] as $key) if ($data[$key]!==$this->data($row)[$key]) throw new ConflictHttpException('Identité de relation immuable.');
             if ($official && ($this->reference('trackable_resource_definition',$data['resourceDefinitionId'],null)===null || $this->reference(self::SOURCES[$data['sourceType']][0],$data['sourceId'],null)===null)) throw new BadRequestHttpException('Une attribution officielle exige des dépendances officielles.');
-            $columns=$this->columns($data)+['maximum_override'=>$extra];
+            $columns=$this->columns($data)+['maximum_override'=>$extra, 'recharge_type_override'=>$recharge];
             if ($row) {
-                if (($data!==$this->data($row) || $extra!==($row['maximum_override']===null?null:(int)$row['maximum_override'])) && $this->editorUsed($row)) throw new ConflictHttpException('Attribution utilisée.');
+                if (($data!==$this->data($row) || $extra!==($row['maximum_override']===null?null:(int)$row['maximum_override']) || $recharge!==($row['recharge_type_override'] ?? null)) && $this->editorUsed($row)) throw new ConflictHttpException('Attribution utilisée.');
                 $this->db->update('trackable_resource_rule',$columns,['id'=>$id]);
             } else {
                 $this->db->insert('trackable_resource_rule',$columns+['origin'=>$official?'OFFICIAL':'CUSTOM','owner_id'=>$official?null:$actor->getId(),'maximum_override'=>$extra]);

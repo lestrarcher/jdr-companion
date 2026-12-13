@@ -153,7 +153,9 @@ export class PlayerSpells implements OnInit, OnChanges {
     if (!this.canCast() || !spell?.key || !method || isDivineSmite(spell)) return;
     const effect = spellHitPointEffect(spell);
     const policy = spell.temporaryEffect?.targeting;
-    const hasTargets = !!policy || !!effect;
+    const selfEffect = spell.temporaryEffect?.target === 'self';
+    const hasTargets = !selfEffect && (!!policy || !!effect);
+    if (selfEffect && (selection?.targetCharacterIds !== undefined || method.castingLevel < (policy?.baseLevel ?? 1))) return;
     const minimumLevel = policy?.baseLevel ?? (effect === 'mage-armor' ? 1 : effect === 'aid' ? 2 : 6);
     const maximumTargets = policy
       ? policy.maximumTargets + (method.castingLevel - policy.baseLevel) * policy.additionalTargetsPerLevel
@@ -166,7 +168,7 @@ export class PlayerSpells implements OnInit, OnChanges {
     }
     const targets = selection?.targetCharacterIds;
     const roll = selection?.hitPointRoll;
-    if (hasTargets && (!targets || targets.length < 1 || targets.length > maximumTargets
+    if (hasTargets && (!targets || (!policy && targets.length < 1) || targets.length > maximumTargets
       || targets.some(id => !Number.isInteger(id) || id < 1) || new Set(targets).size !== targets.length
       || method.castingLevel < minimumLevel
       || effect === 'feast' && (roll === undefined || !Number.isInteger(roll) || roll < 2 || roll > 20))) return;

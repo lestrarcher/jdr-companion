@@ -12,6 +12,8 @@ use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 final class MageArmorCastingTest extends TestCase
 {
+    use \App\Tests\TemporaryEffectFixtures;
+
     private \App\Kernel $kernel;
     private \Doctrine\ORM\EntityManagerInterface $em;
     private \Doctrine\DBAL\Connection $db;
@@ -74,6 +76,7 @@ final class MageArmorCastingTest extends TestCase
         $this->target = new CharacterSessionState($game, $b, $state);
         foreach ([$owner,$campaign,$wizard,$a,$b,$level,$otherLevel,$policy,$this->spell,$acquisition,$game,$this->caster,$this->target] as $entity) $this->em->persist($entity);
         $this->em->flush();
+        $this->seedEffectDefinitions($this->em, $this->spell);
         $this->source = 'acquisition:'.$acquisition->getId();
         $this->db->commit(); // Only temporary fixtures: executor owns its transaction.
     }
@@ -137,8 +140,11 @@ final class MageArmorCastingTest extends TestCase
         self::assertSame(1, $this->effects());
         self::assertSame(1, $this->caster->getState()['resources'][0]['currentValue']);
         $this->reject(array_replace($command, ['targetCharacterIds'=>[$this->target->getCharacter()->getId()]]), 'request_id_conflict');
+        $previousId = $view['activeEffects'][0]['id'];
         $this->cast($this->command($this->caster));
-        self::assertSame(2, $this->effects());
+        self::assertSame(1, $this->effects());
+        self::assertNotSame($previousId, $this->view($this->caster)['activeEffects'][0]['id']);
+        self::assertSame(0, $this->caster->getState()['resources'][0]['currentValue']);
         self::assertSame(16, $this->view($this->caster)['character']['armorClass']['value']);
         self::assertSame(13, $this->service(CharacterProfileSerializer::class)->serialize($this->caster->getCharacter())['armorClass']['value']);
     }
@@ -214,8 +220,7 @@ final class MageArmorCastingTest extends TestCase
     {
         $character = $this->caster->getCharacter();
         $previous = $this->em->find(CharacterSpellAcquisition::class, (int) substr($this->source, strlen('acquisition:')));
-        $this->spell = (new SpellDefinition('bless', 'Bénédiction', 1, SpellSchool::Enchantment, '1 action', '9 m', '1 minute', 'Fixture'))
-            ->setImportKey('aidedd-2014:benediction')->setConcentration(true);
+        $this->spell = $this->em->getRepository(SpellDefinition::class)->findOneBy(['importKey' => 'aidedd-2014:benediction']);
         $acquisition = new CharacterSpellAcquisition($character, $this->spell, $previous->getPolicyDefinition(), $previous->getClassLevel(),
             $character->getCampaign()->getOwner(), 'manual-reconciliation', 'known', 'Fixture');
         $this->em->remove($previous); $this->em->persist($this->spell); $this->em->persist($acquisition);
@@ -253,7 +258,7 @@ final class MageArmorCastingTest extends TestCase
         $this->reject($this->command(null, $overrides), 'invalid_spell_target');
         $this->target->setParticipating(true); $this->em->flush();
         $directory = $this->service(\App\Service\PlayerSpellDirectory::class)->forCharacter($this->caster->getCharacter(), $this->caster->getState());
-        self::assertSame(['importKey'=>'aidedd-2014:benediction', 'baseLevel'=>1, 'maximumTargets'=>3, 'additionalTargetsPerLevel'=>1], $directory[0]['temporaryEffect']['targeting']);
+        self::assertEquals(['importKey'=>'aidedd-2014:benediction', 'baseLevel'=>1, 'maximumTargets'=>3, 'additionalTargetsPerLevel'=>1], $directory[0]['temporaryEffect']['targeting']);
         $before = $this->view($this->target)['character'];
         $revision = $this->target->getRevision();
         $command = $this->command(null, $overrides);

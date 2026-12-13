@@ -135,6 +135,11 @@ export interface CharacterProgressionSummary {
 }
 
 export interface TemporaryEffectActivation {
+  target?: 'self' | 'character' | 'other-character';
+  sourceCharacterId?: number;
+  name?: string;
+  die?: string | null;
+  manualChecks?: string[];
   unlimited?: boolean;
   key: string;
   version: number;

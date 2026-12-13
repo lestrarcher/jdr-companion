@@ -9,7 +9,7 @@ use App\Entity\CharacterActiveEffect;
 
 final readonly class CharacterActiveEffectSerializer
 {
-    public function __construct(private TemporaryEffectCatalogue $catalogue, private TemporaryEffectResolver $resolver) {}
+    public function __construct(private TemporaryEffectCatalogue $catalogue, private TemporaryEffectResolver $resolver, private ?ReferenceIconLibrary $icons = null) {}
 
     /** Keep the historical id/type/amount/sourceCharacter contract.
      * @param list<CharacterActiveEffect> $effects
@@ -17,6 +17,8 @@ final readonly class CharacterActiveEffectSerializer
     public function serialize(array $effects, TemporaryEffectContext $context): array
     {
         $projection = $this->resolver->resolve($effects, $context);
+        $visuals = $this->icons?->effects(array_values(array_unique(array_map(static fn ($effect) => $effect->getType(), $effects)))) ?? [];
+        $legacy = $this->icons?->legacyEffectIcons(array_map(static fn ($effect) => $effect->getType(), array_filter($effects, static fn ($effect) => $effect->getDefinitionVersion() === null))) ?? [];
         $rows = [];
         foreach ($effects as $effect) {
             $definition = $effect->getDefinitionVersion() === null ? null
@@ -26,6 +28,7 @@ final readonly class CharacterActiveEffectSerializer
             $rows[] = [
                 'id' => $effect->getId(), 'type' => $effect->getType(), 'amount' => $effect->getAmount(),
                 'sourceCharacter' => ['id' => $effect->getSourceCharacter()->getId(), 'name' => $effect->getSourceCharacter()->getName()],
+                'iconUrl' => $visuals[$effect->getType().':'.$effect->getDefinitionVersion()]['iconUrl'] ?? $legacy[$effect->getType()] ?? ReferenceIconLibrary::GENERIC_URL,
                 'definitionVersion' => $effect->getDefinitionVersion(),
                 'originSessionId' => $effect->getOriginSession()?->getId(),
                 'name' => $definition?->name ?? match ($effect->getType()) {
@@ -36,7 +39,9 @@ final readonly class CharacterActiveEffectSerializer
                 'sourceType' => $definition?->sourceType,
                 'sourceKey' => $definition?->sourceKey,
                 'benefits' => array_map($this->describe(...), $contributions),
-                'informationalBenefits' => $definition?->informationalBenefits ?? [],
+                'informationalBenefits' => $effect->getGrantSnapshot()['informationalBenefits'] ?? $definition?->informationalBenefits ?? [],
+                'die' => $effect->getGrantSnapshot()['die'] ?? null,
+                'consumable' => $effect->getGrantSnapshot() !== null,
                 'concentration' => $definition?->concentration ?? false,
                 'contributions' => array_map(fn ($modifier) => $modifier + ['label' => $this->describe($modifier)], $contributions),
                 'exclusionReason' => $this->exclusionReason($effect->getId(), $projection['excluded']),

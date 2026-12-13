@@ -15,6 +15,6 @@
         </label>
       } @empty { <p>Aucun participant disponible dans cette session.</p> }
     </div>
-    <p>Choisissez de 1 à {{ maximum() }} participants, vous-même inclus si souhaité.</p>
+    <p>Choisissez de {{ minimum() }} à {{ maximum() }} participants{{ excludedCharacterId() === null ? ', vous-même inclus si souhaité.' : ', autres que vous-même.' }}</p>
   }
 </fieldset>

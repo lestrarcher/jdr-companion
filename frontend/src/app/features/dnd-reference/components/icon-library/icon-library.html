@@ -1,0 +1,84 @@
+<section class="icon-library">
+  <header class="content-header">
+    <div><span class="eyebrow">Images partagées</span><h2>Bibliothèque d’icônes</h2><p>Retrouvez et gérez les images réutilisées dans vos référentiels.</p></div>
+    @if(result().canUpload){<button class="primary-button" type="button" [disabled]="busy() || loading()" (click)="openImport()">Importer des images</button>}
+  </header>
+
+  @if(error()){<p class="message message--error" role="alert">{{error()}}</p>}
+  @if(message()){<p class="message message--success" role="status">{{message()}}</p>}
+
+  @if(importing()){
+    <section class="import-panel" aria-labelledby="icon-import-title">
+      <header class="panel-header"><h3 id="icon-import-title">Import individuel ou multiple</h3><button class="secondary-button" type="button" [disabled]="busy()" (click)="closeImport()">Fermer l’import</button></header>
+      <p>PNG, WebP ou JPEG · 2 Mo maximum · 1 024 pixels maximum par côté. Les doublons sont réutilisés et les autres fichiers continuent en cas d’erreur.</p>
+      <div class="import-tools">
+        <input #files type="file" hidden multiple accept="image/png,image/webp,image/jpeg" (change)="filesChanged($event)">
+        <button class="secondary-button" type="button" [disabled]="busy()" (click)="files.click()">Choisir des fichiers</button>
+        <label class="field"><span>Catégorie du lot</span><select [(ngModel)]="batchCategory" [disabled]="busy()">@for(c of categories;track c.id){<option [value]="c.id">{{c.name}}</option>}</select></label>
+        <button class="secondary-button" type="button" [disabled]="busy() || !hasPending()" (click)="applyCategory()">Appliquer au lot</button>
+      </div>
+      <div class="import-queue">
+        @for(row of queue();track $index;let i=$index){
+          <div class="import-row">
+            <span class="filename" [title]="row.file.name">{{row.file.name}}</span>
+            <label class="field"><span>Nom</span><input [ngModel]="row.name" (ngModelChange)="changeRow(i,{name:$event})" maxlength="150" [disabled]="busy() || row.status==='done' || row.status==='duplicate'"></label>
+            <label class="field"><span>Catégorie</span><select [ngModel]="row.category" (ngModelChange)="changeRow(i,{category:$event})" [disabled]="busy() || row.status==='done' || row.status==='duplicate'">@for(c of categories;track c.id){<option [value]="c.id">{{c.name}}</option>}</select></label>
+            <span class="import-status" [class.failed]="row.status==='error'">{{row.message || 'En attente'}}</span>
+            <button type="button" class="secondary-button" [disabled]="busy()" [attr.aria-label]="'Retirer '+row.file.name+' du lot'" (click)="dropRow(i)">Retirer</button>
+          </div>
+        } @empty {<p>Aucun fichier sélectionné. Vous pouvez choisir plusieurs images à la fois.</p>}
+      </div>
+      <footer class="actions"><span role="status">{{completed()}} / {{queue().length}} fichier(s) traité(s)</span><button class="primary-button" type="button" [disabled]="busy() || !hasPending()" (click)="upload()">{{busy()?'Import en cours…':'Importer / réessayer les fichiers restants'}}</button></footer>
+    </section>
+  }
+
+  <form class="filters" (ngSubmit)="load()">
+    <label class="field"><span>Rechercher par nom</span><input name="query" type="search" [(ngModel)]="query" maxlength="150" placeholder="Protection, épée…" [disabled]="busy()"></label>
+    <label class="field"><span>Catégorie</span><select name="category" [(ngModel)]="category" [disabled]="busy()" (change)="load()"><option value="">Toutes les catégories</option>@for(c of categories;track c.id){<option [value]="c.id">{{c.name}}</option>}</select></label>
+    <button class="secondary-button" type="submit" [disabled]="busy()">Rechercher</button>
+  </form>
+  <div class="list-heading"><span>{{result().total}} icône(s) trouvée(s)</span><span>Page {{result().page}} / {{pages()}}</span></div>
+  <div class="library-layout" [class.with-detail]="selected()">
+    <div>
+      @if(loading()){<p role="status" class="empty-state">Chargement des icônes…</p>}
+      @else {
+        <div class="icon-grid">
+          @for(icon of result().items;track icon.id){
+            <button type="button" class="icon-card" [class.selected]="selected()?.id===icon.id" [attr.aria-pressed]="selected()?.id===icon.id" [disabled]="busy() || importing()" (click)="select(icon)">
+              <img [src]="icon.url" alt="" width="64" height="64" loading="lazy" decoding="async"><strong>{{icon.name}}</strong><small>{{categoryName(icon.category)}}</small>
+            </button>
+          } @empty {<p class="empty-state">Aucune icône ne correspond à la recherche.</p>}
+        </div>
+      }
+      <nav class="pagination" aria-label="Pagination des icônes"><button class="secondary-button" type="button" [disabled]="busy() || loading() || result().page<=1" (click)="load(result().page-1)">Précédent</button><span>{{result().page}} / {{pages()}}</span><button class="secondary-button" type="button" [disabled]="busy() || loading() || !result().hasMore" (click)="load(result().page+1)">Suivant</button></nav>
+    </div>
+    @if(selected();as icon){
+      <aside class="detail" aria-label="Détails de l’icône">
+        <img class="preview" [src]="icon.url" [alt]="icon.name" width="144" height="144">
+        <h3>{{icon.name}}</h3>
+        @if(result().canManage){
+          <form (ngSubmit)="save()">
+            <label class="field"><span>Nom de l’icône</span><input name="iconName" [(ngModel)]="name" maxlength="150" required [disabled]="busy()"></label>
+            <label class="field"><span>Catégorie</span><select name="iconCategory" [(ngModel)]="editCategory" [disabled]="busy()">@for(c of categories;track c.id){<option [value]="c.id">{{c.name}}</option>}</select></label>
+            <div class="actions"><button class="secondary-button" type="button" [disabled]="busy() || !dirty()" (click)="cancel()">Annuler</button><button class="primary-button" type="submit" [disabled]="busy() || !dirty() || !name.trim()">Enregistrer</button></div>
+          </form>
+        } @else {<p>{{categoryName(icon.category)}}</p><p>La modification et la suppression des images partagées sont réservées aux administrateurs.</p>}
+        <h4>Utilisations</h4>
+        @if(usagesLoading()){<p role="status">Chargement des utilisations…</p>}
+        @if(usagesError()){<p role="alert">{{usagesError()}}</p><button class="secondary-button" type="button" (click)="loadUsages()">Réessayer</button>}
+        @if(usages();as usage){
+          <p>{{usage.total}} utilisation(s)</p>
+          <ul class="usages">@for(use of usage.items;track $index){<li><strong>{{use.name}}</strong><span>{{use.type==='spell'?'Sort':'Effet temporaire'}} · {{use.origin==='OFFICIAL'?'Officiel':'Personnel'}}{{use.inherited?' · Héritée du sort':''}}</span>@if(use.versions.length){<small>Versions {{use.versions.join(', ')}}</small>}</li>}</ul>
+          @if(usage.hiddenCount){<p>{{usage.hiddenCount}} utilisation(s) dans des créations privées d’autres MJ.</p>}
+          @if(usage.total===0){<p>Cette icône n’est utilisée par aucun sort ni effet.</p>}
+          @if(result().canManage){
+            @if(confirmingDelete()){
+              <div class="delete-confirm" role="group" aria-label="Confirmation de suppression"><p>Supprimer « {{icon.name}} » de la bibliothèque ?</p><div class="actions"><button type="button" class="secondary-button" [disabled]="busy()" (click)="confirmingDelete.set(false)">Conserver</button><button type="button" class="secondary-button danger" [disabled]="busy() || dirty() || usage.total>0" (click)="remove()">Confirmer la suppression</button></div></div>
+            } @else {<button class="secondary-button danger" type="button" [disabled]="busy() || dirty() || usage.total>0" (click)="confirmingDelete.set(true)">Supprimer l’icône</button>}
+            @if(usage.total>0){<p class="hint">Une icône utilisée ne peut pas être supprimée.</p>}
+          }
+        }
+      </aside>
+    }
+  </div>
+</section>

@@ -30,6 +30,8 @@ export class ReferenceFeatureEditorApiService {
   configureFeatureSpellGrant(featureId: number, grantId: number, payload: Partial<FeatureSpellGrantPayload> & { enabled?: boolean }) {
     return this.http.patch<{ grants: FeatureSpellGrant[] }>(`/api/reference/${this.scope}/features/${featureId}/spell-grants/${grantId}`, payload);
   }
+  getTemporaryEffect(id: number) { return this.http.get<FeatureTemporaryEffectResponse>(`${this.url('features')}/${id}/temporary-effect`); }
+  saveTemporaryEffect(id: number, payload: { expectedVersion: number; enabled: boolean; definition: Record<string, unknown> }) { return this.http.put<FeatureTemporaryEffectResponse>(`${this.url('features')}/${id}/temporary-effect`, payload); }
   getFeatures() { return this.http.get<FeatureListResponse>(this.url('features')); }
   deletePersonalFeature(id: number) { return this.http.delete<void>(`/api/reference/custom/features/${id}`); }
   deletePersonalResource(id: number) { return this.http.delete<void>(`/api/reference/custom/resources/${id}`); }
@@ -101,3 +103,5 @@ export interface GrantCastingConfiguration {
 export type FeatureSpellGrantPayload = (
   | { mode: 'fixed'; spellId: number; unlockLevel: number; castingAbility: string | null }
   | { mode: 'choice'; spellLevel: number; classId: number | null; schools: string[]; spellIds?: number[]; unlockLevel: number; castingAbility: string | null }) & { casting?: GrantCastingConfiguration };
+
+export interface FeatureTemporaryEffectResponse { definition: Record<string, unknown> | null; enabled: boolean; version: number; editable: boolean; }

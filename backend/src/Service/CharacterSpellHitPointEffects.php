@@ -55,8 +55,16 @@ final readonly class CharacterSpellHitPointEffects
         $baseLevel = $policy['baseLevel'] ?? ($aid ? 2 : 6);
         $maximum = $policy === null ? ($aid ? 3 : 12)
             : $policy['maximumTargets'] + ($validation['castingLevel'] - $baseLevel) * $policy['additionalTargetsPerLevel'];
-        $ids = $command['targetCharacterIds'] ?? [];
-        if ($ids === [] || count($ids) > $maximum || count(array_unique($ids)) !== count($ids)) {
+        if ($definition?->target === 'self') {
+            $self = [$caster->getCharacter()->getId()];
+            if (isset($command['targetCharacterIds']) && $command['targetCharacterIds'] !== $self) {
+                throw new UnprocessableEntityHttpException('invalid_spell_targets');
+            }
+            $ids = $self;
+        } else {
+            $ids = $command['targetCharacterIds'] ?? [];
+        }
+        if (($ids === [] && ($definition === null || !isset($command['targetCharacterIds']))) || count($ids) > $maximum || count(array_unique($ids)) !== count($ids)) {
             throw new UnprocessableEntityHttpException('invalid_spell_targets');
         }
         if ($validation['castingLevel'] < $baseLevel) {

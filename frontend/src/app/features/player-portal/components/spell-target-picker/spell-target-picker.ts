@@ -9,7 +9,9 @@ import { CharacterActionTarget, CharacterSessionStateApiService } from '@core/se
 export class SpellTargetPicker {
   readonly accessToken = input.required<string>();
   readonly maximum = input.required<number>();
+  readonly minimum = input(1);
   readonly locked = input(false);
+  readonly excludedCharacterId = input<number | null>(null);
   readonly changed = output<number[]>();
   readonly targets = signal<CharacterActionTarget[]>([]);
   readonly selected = signal<number[]>([]);
@@ -21,6 +23,7 @@ export class SpellTargetPicker {
   constructor() {
     effect(onCleanup => {
       const token = this.accessToken(); this.attempt();
+      const excluded = this.excludedCharacterId();
       // Output listeners must not become dependencies that reload the participant list.
       untracked(() => {
         this.selected.set([]); this.changed.emit([]); this.targets.set([]); this.failed.set(false);
@@ -29,7 +32,7 @@ export class SpellTargetPicker {
         // Reuse the same session-scoped participant endpoint as the historical actions.
         const subscription = this.api.getActionTargets(token).subscribe({
           next: targets => {
-            this.targets.set([...new Map(targets.filter(t => Number.isInteger(t.id) && t.id > 0).map(t => [t.id, t])).values()]);
+            this.targets.set([...new Map(targets.filter(t => Number.isInteger(t.id) && t.id > 0 && t.id !== excluded).map(t => [t.id, t])).values()]);
             this.loading.set(false);
           },
           error: () => { this.loading.set(false); this.failed.set(true); },

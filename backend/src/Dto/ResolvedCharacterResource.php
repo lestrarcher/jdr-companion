@@ -12,6 +12,7 @@ final readonly class ResolvedCharacterResource
     public function __construct(
         private TrackableResourceDefinition $definition,
         private ?int $maximum,
+        private ?ResourceRechargeType $rechargeType = null,
     ) {
         if ($maximum !== null && $maximum < 0) {
             throw new \InvalidArgumentException(
@@ -42,6 +43,6 @@ final readonly class ResolvedCharacterResource
 
     public function getRechargeType(): ResourceRechargeType
     {
-        return $this->definition->getRechargeType();
+        return $this->rechargeType ?? $this->definition->getRechargeType();
     }
 }
