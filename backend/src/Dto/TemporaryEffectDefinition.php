@@ -79,9 +79,10 @@ final readonly class TemporaryEffectDefinition
         if (array_key_exists('spellApplication', $data)) {
             if (!is_array($application) || count($application) !== 4 || $data['sourceType'] !== 'spell' || !in_array($data['target'], ['self', 'character'], true)
                 || !is_string($application['importKey'] ?? null) || trim($application['importKey']) === '' || strlen($application['importKey']) > 200
-                || !is_int($application['baseLevel'] ?? null) || $application['baseLevel'] < 1 || $application['baseLevel'] > 9
+                || !is_int($application['baseLevel'] ?? null) || $application['baseLevel'] < 0 || $application['baseLevel'] > 9
                 || !is_int($application['maximumTargets'] ?? null) || $application['maximumTargets'] < 1
                 || !is_int($application['additionalTargetsPerLevel'] ?? null) || $application['additionalTargetsPerLevel'] < 0
+                || ($application['baseLevel'] === 0 && $application['additionalTargetsPerLevel'] !== 0)
                 || ($data['target'] === 'self' && ($application['maximumTargets'] !== 1 || $application['additionalTargetsPerLevel'] !== 0))
                 || $application['maximumTargets'] + (9 - $application['baseLevel']) * $application['additionalTargetsPerLevel'] > 12) {
                 throw new \InvalidArgumentException('Politique de ciblage invalide.');

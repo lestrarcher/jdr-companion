@@ -1,0 +1,1325 @@
+{
+  "schemaVersion": 1,
+  "edition": "2014",
+  "effects": [
+    {
+      "spellImportKey": "aidedd-2014:amis",
+      "name": "Amis",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Avantage aux tests de Charisme contre la créature choisie ; elle devient hostile à la fin."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:assistance",
+      "name": "Assistance",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Ajouter 1d4 à un test de caractéristique au choix ; terminer après utilisation."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:resistance",
+      "name": "Résistance",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Ajouter 1d4 à un jet de sauvegarde au choix ; terminer après utilisation."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:gourdin-magique",
+      "name": "Gourdin magique",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Gourdin ou bâton tenu : caractéristique d’incantation pour attaque et dégâts, dé d8, arme magique. Fin si lâché ou relancé."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:flammes",
+      "name": "Flammes",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Flamme en main, lumière vive 3 m et faible 3 m supplémentaires ; peut être lancée, ce qui termine le sort."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:armure-d-agathys",
+      "name": "Armure d'Agathys",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "5 PV temporaires par niveau d’emplacement ; autant de dégâts de froid à un attaquant de mêlée tant que ces PV subsistent."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:chatiment-calcinant",
+      "name": "Châtiment calcinant",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Prochaine touche de mêlée : dégâts de feu supplémentaires et embrasement ; suivre ensuite les sauvegardes de la cible manuellement."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:chatiment-courrouce",
+      "name": "Châtiment courroucé",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Prochaine touche de mêlée : 1d6 psychique supplémentaire et peur sur échec de sauvegarde ; suivre la cible manuellement."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:chatiment-tonitruant",
+      "name": "Châtiment tonitruant",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Prochaine touche de mêlée : 2d6 tonnerre supplémentaires ; sauvegarde de Force contre recul et chute. Terminer après déclenchement."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:communication-avec-les-animaux",
+      "name": "Communication avec les animaux",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Comprendre les bêtes et communiquer verbalement avec elles."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:comprehension-des-langues",
+      "name": "Compréhension des langues",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Comprendre le sens littéral des langues entendues et des textes touchés."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:deguisement",
+      "name": "Déguisement",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Apparence illusoire du lanceur et de son équipement ; ne résiste pas au contact physique."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:detection-de-la-magie",
+      "name": "Détection de la magie",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Détecter la magie à 9 m ; action pour observer les auras et leur école."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:detection-du-mal-et-du-bien",
+      "name": "Détection du mal et du bien",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Détecter les types de créatures et lieux consacrés ou profanés indiqués par le sort à 9 m."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:detection-du-poison-et-des-maladies",
+      "name": "Détection du poison et des maladies",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Détecter et identifier poisons, créatures venimeuses et maladies à 9 m."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:faveur-divine",
+      "name": "Faveur divine",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Attaques avec une arme : 1d4 radiant supplémentaire en cas de touche."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:frappe-du-zephyr",
+      "name": "Frappe du zéphyr",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Déplacement sans attaque d’opportunité ; une attaque avec avantage et 1d8 force supplémentaire, puis vitesse +9 m pour ce tour."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:frappe-piegeuse",
+      "name": "Frappe piégeuse",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Prochaine touche avec une arme : déclenchement des lianes ; suivre entrave, dégâts et libération de la cible manuellement."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:grele-d-epines",
+      "name": "Grêle d'épines",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Prochaine touche avec une arme à distance : déclenchement de la pluie d’épines. Terminer après déclenchement."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:repli-expeditif",
+      "name": "Repli expéditif",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Possibilité de Foncer par action bonus."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:simulacre-de-vie",
+      "name": "Simulacre de vie",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "PV temporaires : 1d4+4, plus 5 par niveau d’emplacement au-delà du premier. Attribution manuelle."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:grande-foulee",
+      "name": "Grande foulée",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 1,
+      "informationalBenefits": [
+        "Vitesse de déplacement augmentée de 3 m."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:heroisme",
+      "name": "Héroïsme",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 1,
+      "informationalBenefits": [
+        "Immunité à la peur ; PV temporaires égaux au modificateur d’incantation au début de chaque tour. Fin : perdre les PV temporaires restants du sort."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:protection-contre-le-mal-et-le-bien",
+      "name": "Protection contre le mal et le bien",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Protection contre les types de créatures indiqués : désavantage à leurs attaques, protection contre charme, peur et possession."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:saut",
+      "name": "Saut",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Distance de saut triplée, dans la limite du déplacement disponible."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:amelioration-de-caracteristique",
+      "name": "Amélioration de caractéristique",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 1,
+      "informationalBenefits": [
+        "Choisir une caractéristique : avantage aux tests correspondants et éventuel bénéfice supplémentaire selon le choix."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:chatiment-revelateur",
+      "name": "Châtiment révélateur",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Prochaine touche avec une arme : dégâts radiants supplémentaires ; cible révélée et ne peut devenir invisible pendant la durée restante."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:detection-des-pensees",
+      "name": "Détection des pensées",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Lire les pensées superficielles ; approfondissement et détection selon les conditions du sort."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:flou",
+      "name": "Flou",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Désavantage aux attaques contre vous pour les adversaires dépendant de la vue."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:image-miroir",
+      "name": "Image miroir",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Trois doubles illusoires ; résoudre les redirections et destructions manuellement."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:invisibilite",
+      "name": "Invisibilité",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 1,
+      "informationalBenefits": [
+        "Invisible avec équipement porté ; fin pour la cible si elle attaque ou lance un sort."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:lame-d-ombres",
+      "name": "Lame d'ombres",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Épée magique psychique, finesse, légère, lancer ; avantage en lumière faible ou ténèbres. Dégâts selon emplacement."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:lame-de-feu",
+      "name": "Lame de feu",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Lame de feu : action pour attaque de sort de mêlée, dégâts selon emplacement ; lumière."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:localisation-d-objet",
+      "name": "Localisation d'objet",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Percevoir la direction de l’objet recherché dans les limites du sort."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:modification-d-apparence",
+      "name": "Modification d'apparence",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Choisir adaptation aquatique, changement d’apparence ou armes naturelles ; changement possible par action."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:pattes-d-araignee",
+      "name": "Pattes d'araignée",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Escalade sur surfaces et plafonds mains libres ; vitesse d’escalade égale à la vitesse de marche."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:peau-d-ecorce",
+      "name": "Peau d'écorce",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "CA minimale de 16."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:protection-contre-le-poison",
+      "name": "Protection contre le poison",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Avantage aux sauvegardes contre le poison et résistance aux dégâts de poison."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:souffle-du-dragon",
+      "name": "Souffle du dragon",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Action pour souffler un cône de 4,50 m ; type choisi, dégâts selon emplacement."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:vent-protecteur",
+      "name": "Vent protecteur",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Vent autour du lanceur : assourdissement, terrain difficile pour autrui, protection contre projectiles et dispersion selon le sort."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:vision-dans-le-noir",
+      "name": "Vision dans le noir",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Vision dans le noir à 18 m."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:voir-l-invisible",
+      "name": "Voir l'invisible",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Voir les créatures et objets invisibles ainsi que le plan Éthéré."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:aura-de-vitalite",
+      "name": "Aura de vitalité",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Action bonus : soigner une créature dans l’aura de 2d6 PV."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:aura-du-croise",
+      "name": "Aura du croisé",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Créatures non hostiles dans l’aura : 1d4 radiant supplémentaire sur touche avec une arme."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:chatiment-aveuglant",
+      "name": "Châtiment aveuglant",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Prochaine touche de mêlée : 3d8 radiant supplémentaires et aveuglement sur échec de sauvegarde ; suivre la cible manuellement."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:clignotement",
+      "name": "Clignotement",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "À la fin de chaque tour, jet de d20 pour passage éventuel au plan Éthéré ; retour au début du tour suivant."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:don-des-langues",
+      "name": "Don des langues",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Comprendre les langues parlées ; être compris par les créatures connaissant au moins une langue."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:esprits-gardiens",
+      "name": "Esprits gardiens",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Aura de 4,50 m : vitesse des créatures affectées divisée par deux et dégâts sur sauvegarde de Sagesse selon le sort."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:fleche-de-foudre",
+      "name": "Flèche de foudre",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Prochaine attaque avec une arme à distance : transformation en éclair et dégâts de zone selon emplacement ; terminer après déclenchement."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:forme-gazeuse",
+      "name": "Forme gazeuse",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Forme gazeuse : vol 3 m, résistance aux dégâts non magiques, avantages et restrictions du sort."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:forteresse-d-intellect",
+      "name": "Forteresse d'intellect",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 1,
+      "informationalBenefits": [
+        "Résistance psychique et avantage aux sauvegardes d’Intelligence, Sagesse et Charisme."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:foulee-d-ashardalon",
+      "name": "Foulée d'Ashardalon",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Vitesse +6 m (plus 1,50 m par niveau supérieur), aucun déplacement ne provoque d’attaque d’opportunité ; dégâts de feu au passage selon emplacement."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:hate",
+      "name": "Hâte",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Vitesse doublée, CA +2, avantage aux sauvegardes de Dextérité, action supplémentaire limitée ; léthargie à la fin."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:marche-sur-l-eau",
+      "name": "Marche sur l'eau",
+      "application": "on-cast",
+      "maximumTargets": 10,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Se déplacer sur les surfaces liquides comme sur un sol solide."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:minuscules-meteores-de-melf",
+      "name": "Minuscules météores de Melf",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Six météores (plus deux par niveau supérieur) ; lancer un ou deux par action bonus aux tours suivants."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:mort-simulee",
+      "name": "Mort simulée",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "État cataleptique, aveuglé, neutralisé, vitesse nulle ; résistance sauf psychique et suspension des effets de poison et maladie."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:protection-contre-une-energie",
+      "name": "Protection contre une énergie",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Résistance au type choisi : acide, froid, feu, foudre ou tonnerre."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:respiration-aquatique",
+      "name": "Respiration aquatique",
+      "application": "on-cast",
+      "maximumTargets": 10,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Respirer sous l’eau sans perdre la respiration normale."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:toucher-du-vampire",
+      "name": "Toucher du vampire",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Action pour attaque de sort de mêlée ; dégâts nécrotiques selon emplacement, récupération de la moitié des dégâts infligés."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:voile-spirituel",
+      "name": "Voile spirituel",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Dégâts supplémentaires sur attaques à 3 m, type choisi ; empêche les soins et ralentit certaines créatures proches."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:vol",
+      "name": "Vol",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 1,
+      "informationalBenefits": [
+        "Vitesse de vol de 18 m ; risque de chute à la fin."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:aura-de-purete",
+      "name": "Aura de pureté",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Aura : protection contre maladies, résistance poison et avantages aux sauvegardes contre les états indiqués."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:aura-de-vie",
+      "name": "Aura de vie",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Aura : résistance nécrotique, protection du maximum de PV, récupération de 1 PV pour certaines créatures à 0 PV."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:bouclier-de-feu",
+      "name": "Bouclier de feu",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Choisir bouclier chaud ou froid : résistance opposée et 2d8 dégâts de riposte en mêlée selon le choix."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:chatiment-debilitant",
+      "name": "Châtiment débilitant",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Prochaine touche de mêlée : 4d6 psychique supplémentaires et effets sur sauvegarde de Sagesse ; suivre la cible manuellement."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:gardien-de-la-nature",
+      "name": "Gardien de la nature",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Choisir forme de bête primordiale ou grand arbre ; appliquer les bénéfices de la forme choisie manuellement."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:invisibilite-superieure",
+      "name": "Invisibilité supérieure",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Invisible avec équipement porté ; les attaques et sorts ne mettent pas fin à cet effet."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:liberte-de-mouvement",
+      "name": "Liberté de mouvement",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Protection contre terrain difficile, réduction magique de vitesse, paralysie et entrave ; libération et déplacement aquatique selon le sort."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:localisation-de-creature",
+      "name": "Localisation de créature",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Percevoir la direction de la créature recherchée dans les limites du sort."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:ombre-d-egarement",
+      "name": "Ombre d'égarement",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Fortement obscurci pour autrui, résistance radiant, 2d8 nécrotique de riposte aux attaques proches qui touchent."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:peau-de-pierre",
+      "name": "Peau de pierre",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Résistance aux dégâts contondants, perforants et tranchants non magiques."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:protection-contre-la-mort",
+      "name": "Protection contre la mort",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Premier passage à 0 PV par dégâts : rester à 1 PV ; ou annuler un effet de mort instantanée sans dégâts. Terminer après déclenchement."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:amelioration-de-competences",
+      "name": "Amélioration de compétences",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Expertise dans une compétence maîtrisée choisie, sans cumul avec expertise existante."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:cercle-de-pouvoir",
+      "name": "Cercle de pouvoir",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Aura : avantage aux sauvegardes contre sorts et effets magiques ; aucun dégât sur réussite si normalement moitié."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:chatiment-du-ban",
+      "name": "Châtiment du ban",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Prochaine touche avec une arme : 5d10 force supplémentaires ; bannissement si seuil de PV atteint, à suivre manuellement."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:coquille-antivie",
+      "name": "Coquille antivie",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Barrière mobile empêchant certaines créatures vivantes de passer ; fin si déplacement force leur passage."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:dissipation-du-mal-et-du-bien",
+      "name": "Dissipation du mal et du bien",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Protection contre les créatures indiquées ; options de rupture d’enchantement ou renvoi mettant fin au sort."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:double-illusoire",
+      "name": "Double illusoire",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Invisibilité et double illusoire ; suivre perception et fin de l’invisibilité manuellement."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:foulee-dimensionnelle",
+      "name": "Foulée dimensionnelle",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Action bonus pour se téléporter jusqu’à 18 m vers un espace visible libre."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:passage-par-les-arbres",
+      "name": "Passage par les arbres",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Déplacement entre arbres compatibles selon les conditions du sort."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:costume-d-outremonde-de-tasha",
+      "name": "Costume d'Outremonde de Tasha",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Choisir plan supérieur ou inférieur : immunités correspondantes, vol, CA +2 et bénéfices d’attaque selon le sort."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:mauvais-oeil",
+      "name": "Mauvais oeil",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Action pour affecter une créature par sommeil, panique ou maladie ; suivre les cibles manuellement."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:protection-primordiale",
+      "name": "Protection primordiale",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Résistance acide, froid, feu, foudre et tonnerre ; réaction pour immunité temporaire à un type, puis fin du sort."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:rayon-de-soleil",
+      "name": "Rayon de soleil",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Action pour créer un nouveau rayon de soleil ; dégâts radiants et aveuglement selon sauvegarde."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:sacre-de-la-glace",
+      "name": "Sacre de la glace",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Immunité froid, résistance feu, déplacement sur glace et neige ; aura et attaque de froid selon le sort."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:sacre-de-la-pierre",
+      "name": "Sacre de la pierre",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Résistance aux dégâts physiques non magiques, déplacement dans pierre et terre, action de secousse."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:sacre-des-flammes",
+      "name": "Sacre des flammes",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Immunité feu, résistance froid ; aura et action de feu selon le sort."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:sacre-du-vent",
+      "name": "Sacre du vent",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Vol 18 m, désavantage aux attaques d’armes à distance contre vous, action de rafale."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:sens-de-l-orientation",
+      "name": "Sens de l'orientation",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Connaître le chemin physique le plus court vers le lieu choisi selon les conditions du sort."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:transformation-de-tenser",
+      "name": "Transformation de Tenser",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "50 PV temporaires, avantages et dégâts d’attaque, maîtrises et attaques supplémentaires selon le sort ; incantation impossible, risque d’épuisement à la fin."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:vision-supreme",
+      "name": "Vision suprême",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Vision véritable à 36 m et perception du plan Éthéré."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:couronne-d-etoiles",
+      "name": "Couronne d'étoiles",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Sept étoiles (plus deux par niveau supérieur) ; action bonus pour en lancer une ; lumière selon le nombre restant."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:regeneration",
+      "name": "Régénération",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Récupération de 1 PV au début de chaque tour ; régénération des membres selon le sort."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:transformation-draconique",
+      "name": "Transformation draconique",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Vision aveugle 9 m, vol 18 m et souffle de force par action bonus."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:bagou",
+      "name": "Bagou",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Remplacer un résultat de d20 inférieur à 15 sur test de Charisme par 15 ; protection contre détection magique du mensonge."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:champ-antimagie",
+      "name": "Champ antimagie",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Sphère d’antimagie mobile de 3 m ; suppression des effets magiques selon les exceptions du sort."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:esprit-impenetrable",
+      "name": "Esprit impénétrable",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Immunité psychique et charme ; protection contre divination et lecture des pensées."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:telepathie",
+      "name": "Télépathie",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Lien télépathique avec la créature choisie sur le même plan."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:invulnerabilite",
+      "name": "Invulnérabilité",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Immunité à tous les dégâts."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:premonition",
+      "name": "Prémonition",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "Impossible d’être surpris ; avantage aux attaques, tests et sauvegardes ; désavantage aux attaques contre la cible."
+      ],
+      "modifiers": [],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    },
+    {
+      "spellImportKey": "aidedd-2014:bouclier-de-la-foi",
+      "name": "Bouclier de la foi",
+      "application": "on-cast",
+      "maximumTargets": 1,
+      "additionalTargetsPerLevel": 0,
+      "informationalBenefits": [
+        "CA +2."
+      ],
+      "modifiers": [
+        {
+          "key": "armor-bonus",
+          "type": "armor-class-bonus",
+          "value": 2
+        }
+      ],
+      "endOnShortRest": false,
+      "endOnLongRest": false
+    }
+  ]
+}

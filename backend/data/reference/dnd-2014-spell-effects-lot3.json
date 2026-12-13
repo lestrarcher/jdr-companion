@@ -1,0 +1,475 @@
+{
+    "schemaVersion": 1,
+    "edition": "2014",
+    "effects": [
+        {
+            "spellImportKey": "aidedd-2014:amitie-avec-les-animaux",
+            "name": "Amitié avec les animaux",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 1,
+            "informationalBenefits": [
+                "Bête d’Intelligence inférieure à 4, qui voit et entend le lanceur : charmée après échec de sa sauvegarde de Sagesse. Vérification du type et sauvegarde manuelles.",
+                "Surincantation : Lorsque vous lancez ce sort en utilisant un emplacement de sort de niveau 2 ou supérieur, vous pouvez charmer une bête supplémentaire pour chaque niveau d'emplacement au-delà du niveau 1."
+            ],
+            "modifiers": [],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "manualEndConditions": [
+                "Terminer si le lanceur ou un compagnon blesse la cible."
+            ]
+        },
+        {
+            "spellImportKey": "aidedd-2014:antidetection",
+            "name": "Antidétection",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 0,
+            "informationalBenefits": [
+                "Créature consentante protégée des divinations et capteurs magiques. Suivi pendant 8 heures ; lieux et objets ne sont pas gérés ici."
+            ],
+            "modifiers": [],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "manualEndConditions": []
+        },
+        {
+            "spellImportKey": "aidedd-2014:aura-magique-de-nystul",
+            "name": "Aura magique de Nystul",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 0,
+            "informationalBenefits": [
+                "Version sur une créature consentante : fausse aura et/ou masque choisis, sans modification réelle du type de créature. Objets non gérés par ce suivi. Permanence après 30 incantations quotidiennes identiques à suivre manuellement."
+            ],
+            "modifiers": [],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "manualEndConditions": []
+        },
+        {
+            "spellImportKey": "aidedd-2014:aura-sacree",
+            "name": "Aura sacrée",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 0,
+            "informationalBenefits": [
+                "Rappel sur le lanceur, pas une application automatique aux alliés. Choisir les créatures dans les 9 m au lancement : avantage aux sauvegardes, désavantage aux attaques contre elles ; fiélons et morts-vivants attaquant au corps à corps peuvent être aveuglés après échec de sauvegarde de Constitution. Suivre les bénéficiaires et les sauvegardes manuellement."
+            ],
+            "modifiers": [],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "manualEndConditions": []
+        },
+        {
+            "spellImportKey": "aidedd-2014:bouclier-de-platine-de-fizban",
+            "name": "Bouclier de platine de Fizban",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 0,
+            "informationalBenefits": [
+                "Halo : résistances à l’acide, au froid, au feu, à la foudre et au poison automatisées. Abri partiel (+2 CA et sauvegardes de Dextérité, sans cumul avec un autre abri) et Évasion restent manuels. Transférer le halo par action bonus exige de retirer le suivi de l’ancienne cible et gérer la nouvelle cible manuellement ; ne pas relancer pour simuler ce transfert."
+            ],
+            "modifiers": [
+                {
+                    "key": "damage-resistance-acid",
+                    "type": "damage-resistance",
+                    "scope": "acid"
+                },
+                {
+                    "key": "damage-resistance-cold",
+                    "type": "damage-resistance",
+                    "scope": "cold"
+                },
+                {
+                    "key": "damage-resistance-fire",
+                    "type": "damage-resistance",
+                    "scope": "fire"
+                },
+                {
+                    "key": "damage-resistance-lightning",
+                    "type": "damage-resistance",
+                    "scope": "lightning"
+                },
+                {
+                    "key": "damage-resistance-poison",
+                    "type": "damage-resistance",
+                    "scope": "poison"
+                }
+            ],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "manualEndConditions": []
+        },
+        {
+            "spellImportKey": "aidedd-2014:communion",
+            "name": "Communion",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 0,
+            "informationalBenefits": [
+                "Jusqu’à trois questions à réponse oui/non pendant une minute. Au-delà de la première incantation avant le prochain repos long : risque cumulatif de 25 % de ne pas recevoir de réponse, à suivre par le MJ."
+            ],
+            "modifiers": [],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "manualEndConditions": []
+        },
+        {
+            "spellImportKey": "aidedd-2014:contact-avec-un-autre-plan",
+            "name": "Contact avec un autre plan",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 0,
+            "informationalBenefits": [
+                "Résoudre manuellement la sauvegarde d’Intelligence DD 15. Réussite : jusqu’à cinq questions en une minute. Échec : 6d6 psychiques et folie jusqu’au repos long ou restauration supérieure ; ce rappel d’une minute ne représente pas cette folie."
+            ],
+            "modifiers": [],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "manualEndConditions": []
+        },
+        {
+            "spellImportKey": "aidedd-2014:dissimulation",
+            "name": "Dissimulation",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 0,
+            "informationalBenefits": [
+                "Créature consentante : invisible, protégée des divinations, animation suspendue et vieillissement arrêté. Choisir et noter la condition de réveil ; objets non gérés par ce suivi."
+            ],
+            "modifiers": [],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "manualEndConditions": [
+                "Terminer si la cible subit des dégâts ou si la condition choisie survient dans les limites du sort."
+            ]
+        },
+        {
+            "spellImportKey": "aidedd-2014:domination-de-bete",
+            "name": "Domination de bête",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 0,
+            "informationalBenefits": [
+                "Bête charmée seulement après échec de sa sauvegarde de Sagesse ; avantage si elle combat le lanceur ou ses alliés. Lien télépathique sur le même plan, contrôle et actions manuels.",
+                "Surincantation : Lorsque vous lancez ce sort en utilisant un emplacement de sort de niveau 5, vous pouvez maintenir votre concentration sur ce sort pendant 10 minutes. Lorsque vous utilisez un emplacement de sort de niveau 6, vous pouvez maintenir votre concentration sur ce sort pendant 1 heure. Et en utilisant un emplacement de sort de niveau 7, vous pouvez maintenir votre concentration pendant 8 heures."
+            ],
+            "modifiers": [],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "manualEndConditions": [
+                "Nouvelle sauvegarde de Sagesse après chaque dégât ; terminer en cas de réussite."
+            ]
+        },
+        {
+            "spellImportKey": "aidedd-2014:feuille-morte",
+            "name": "Feuille morte",
+            "application": "on-cast",
+            "maximumTargets": 5,
+            "additionalTargetsPerLevel": 0,
+            "informationalBenefits": [
+                "Choisir jusqu’à cinq créatures en chute à portée. Descente limitée à 18 m par round ; atterrissage sans dégâts et sur ses pieds."
+            ],
+            "modifiers": [],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "manualEndConditions": [
+                "Terminer pour chaque cible dès son atterrissage, ou après une minute."
+            ]
+        },
+        {
+            "spellImportKey": "aidedd-2014:fusion-dans-la-pierre",
+            "name": "Fusion dans la pierre",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 0,
+            "informationalBenefits": [
+                "Fusion du lanceur et de son équipement dans une pierre assez grande. Impossible de voir dehors ; désavantage aux tests de Perception pour entendre dehors, déplacement et dégâts d’expulsion gérés manuellement."
+            ],
+            "modifiers": [],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "manualEndConditions": [
+                "Terminer en sortant de la pierre ou lors de l’expulsion."
+            ]
+        },
+        {
+            "spellImportKey": "aidedd-2014:globe-d-invulnerabilite",
+            "name": "Globe d'invulnérabilité",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 0,
+            "informationalBenefits": [
+                "Barrière fixe de rayon 3 m centrée initialement sur le lanceur. Blocage des sorts lancés de l’extérieur selon leur niveau de base ; déplacements, entrées/sorties et sorts concernés gérés manuellement. Pas d’immunité générale aux dégâts.",
+                "Surincantation : Lorsque vous lancez ce sort en utilisant un emplacement de sort de niveau 7 ou supérieur, la barrière bloque les sorts d'un niveau supérieur pour chaque niveau d'emplacement au-delà du niveau 6."
+            ],
+            "modifiers": [],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "manualEndConditions": []
+        },
+        {
+            "spellImportKey": "aidedd-2014:levitation",
+            "name": "Lévitation",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 0,
+            "informationalBenefits": [
+                "Cible de 250 kg maximum ; créature non consentante affectée seulement après échec de sa sauvegarde de Constitution. Hauteur, déplacement vertical et retour au sol manuels. Les objets ne sont pas gérés par ce suivi."
+            ],
+            "modifiers": [],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "manualEndConditions": []
+        },
+        {
+            "spellImportKey": "aidedd-2014:lien-avec-une-bete",
+            "name": "Lien avec une bête",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 0,
+            "informationalBenefits": [
+                "Bête amicale ou charmée, Intelligence inférieure à 4. Lien télépathique tant que la bête et le lanceur se voient ; avantage aux attaques de la bête contre une créature à 1,50 m du lanceur qu’il voit. Conditions et attaques manuelles."
+            ],
+            "modifiers": [],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "manualEndConditions": []
+        },
+        {
+            "spellImportKey": "aidedd-2014:lien-de-protection",
+            "name": "Lien de protection",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 0,
+            "informationalBenefits": [
+                "Cible consentante, anneaux requis. +1 CA, +1 à toutes les sauvegardes et résistance à tous les dégâts automatisés tant que l’effet est conservé. Chaque dégât subi par la cible inflige autant au lanceur : appliquer cette répercussion manuellement."
+            ],
+            "modifiers": [
+                {
+                    "key": "armor-class-bonus",
+                    "type": "armor-class-bonus",
+                    "value": 1
+                },
+                {
+                    "key": "save-strength",
+                    "type": "saving-throw-bonus",
+                    "scope": "strength",
+                    "value": 1
+                },
+                {
+                    "key": "save-dexterity",
+                    "type": "saving-throw-bonus",
+                    "scope": "dexterity",
+                    "value": 1
+                },
+                {
+                    "key": "save-constitution",
+                    "type": "saving-throw-bonus",
+                    "scope": "constitution",
+                    "value": 1
+                },
+                {
+                    "key": "save-intelligence",
+                    "type": "saving-throw-bonus",
+                    "scope": "intelligence",
+                    "value": 1
+                },
+                {
+                    "key": "save-wisdom",
+                    "type": "saving-throw-bonus",
+                    "scope": "wisdom",
+                    "value": 1
+                },
+                {
+                    "key": "save-charisma",
+                    "type": "saving-throw-bonus",
+                    "scope": "charisma",
+                    "value": 1
+                },
+                {
+                    "key": "damage-resistance-acid",
+                    "type": "damage-resistance",
+                    "scope": "acid"
+                },
+                {
+                    "key": "damage-resistance-bludgeoning",
+                    "type": "damage-resistance",
+                    "scope": "bludgeoning"
+                },
+                {
+                    "key": "damage-resistance-cold",
+                    "type": "damage-resistance",
+                    "scope": "cold"
+                },
+                {
+                    "key": "damage-resistance-fire",
+                    "type": "damage-resistance",
+                    "scope": "fire"
+                },
+                {
+                    "key": "damage-resistance-force",
+                    "type": "damage-resistance",
+                    "scope": "force"
+                },
+                {
+                    "key": "damage-resistance-lightning",
+                    "type": "damage-resistance",
+                    "scope": "lightning"
+                },
+                {
+                    "key": "damage-resistance-necrotic",
+                    "type": "damage-resistance",
+                    "scope": "necrotic"
+                },
+                {
+                    "key": "damage-resistance-piercing",
+                    "type": "damage-resistance",
+                    "scope": "piercing"
+                },
+                {
+                    "key": "damage-resistance-poison",
+                    "type": "damage-resistance",
+                    "scope": "poison"
+                },
+                {
+                    "key": "damage-resistance-psychic",
+                    "type": "damage-resistance",
+                    "scope": "psychic"
+                },
+                {
+                    "key": "damage-resistance-radiant",
+                    "type": "damage-resistance",
+                    "scope": "radiant"
+                },
+                {
+                    "key": "damage-resistance-slashing",
+                    "type": "damage-resistance",
+                    "scope": "slashing"
+                },
+                {
+                    "key": "damage-resistance-thunder",
+                    "type": "damage-resistance",
+                    "scope": "thunder"
+                }
+            ],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "manualEndConditions": [
+                "Terminer dès que le lanceur atteint 0 PV ou que la distance dépasse 18 m.",
+                "Terminer si le sort est relancé sur l’une des deux créatures ou si le lanceur y met fin par une action."
+            ]
+        },
+        {
+            "spellImportKey": "aidedd-2014:malefice",
+            "name": "Maléfice",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 0,
+            "informationalBenefits": [
+                "Marquer une créature visible. Le lanceur lui inflige +1d6 nécrotique lorsqu’il la touche avec une attaque ; choisir une caractéristique pour les tests désavantagés de la cible, pas ses sauvegardes. Ces choix et dégâts restent manuels. Si elle tombe à 0 PV, transfert par action bonus lors d’un tour suivant : retirer ce rappel de l’ancienne cible et noter la nouvelle cible manuellement, sans consommer un nouvel emplacement.",
+                "Surincantation : Lorsque vous lancez ce sort en utilisant un emplacement de sort de niveau 3 ou 4, vous pouvez maintenir votre concentration sur ce sort pendant 8 heures. Si vous utilisez un emplacement de sort de niveau 5 ou supérieur, vous pouvez maintenir votre concentration sur ce sort pendant 24 heures."
+            ],
+            "modifiers": [],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "manualEndConditions": [
+                "Terminer si délivrance des malédictions est lancée sur la cible."
+            ]
+        },
+        {
+            "spellImportKey": "aidedd-2014:marche-sur-le-vent",
+            "name": "Marche sur le vent",
+            "application": "on-cast",
+            "maximumTargets": 11,
+            "additionalTargetsPerLevel": 0,
+            "informationalBenefits": [
+                "Sélectionner le lanceur et jusqu’à dix autres créatures consentantes. Forme de nuage : vol 90 m, résistance aux armes non magiques, actions limitées à Foncer ou retrouver sa forme. Transformations d’une minute et fin en vol à gérer manuellement ; aucune résistance générale automatique."
+            ],
+            "modifiers": [],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "manualEndConditions": []
+        },
+        {
+            "spellImportKey": "aidedd-2014:marque-du-chasseur",
+            "name": "Marque du chasseur",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 0,
+            "informationalBenefits": [
+                "Marquer une créature visible. Le lanceur inflige +1d6 dégâts avec ses attaques d’arme contre elle et a avantage aux tests de Perception/Survie pour la trouver seulement. Résolution manuelle. Si elle tombe à 0 PV, transfert par action bonus lors d’un tour suivant : retirer ce rappel de l’ancienne cible et noter la nouvelle cible manuellement, sans nouvel emplacement.",
+                "Surincantation : Lorsque vous lancez ce sort en utilisant un emplacement de sort de niveau 3 ou 4, vous pouvez maintenir votre concentration sur ce sort pendant 8 heures maximum. Lorsque vous lancez ce sort en utilisant un emplacement de sort de niveau 5 ou supérieur, vous pouvez maintenir votre concentration sur ce sort pendant 24 heures maximum."
+            ],
+            "modifiers": [],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "manualEndConditions": []
+        },
+        {
+            "spellImportKey": "aidedd-2014:quete",
+            "name": "Quête",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 0,
+            "informationalBenefits": [
+                "Cible comprenant le lanceur, charmée après échec de sauvegarde de Sagesse. Ordre non suicidaire ; 5d10 psychiques en cas de désobéissance, au plus une fois par jour, à appliquer manuellement.",
+                "Surincantation : Lorsque vous lancez ce sort en utilisant un emplacement de sort de niveau 7 ou 8, la durée du sort passe à 1 an. Lorsque vous lancez ce sort en utilisant un emplacement de sort de niveau 9, le sort persiste jusqu'à ce qu'il soit dissipé par l'un des sorts mentionnés ci-dessus."
+            ],
+            "modifiers": [],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "manualEndConditions": [
+                "Terminer par une action du lanceur, délivrance des malédictions, restauration supérieure ou souhait."
+            ]
+        },
+        {
+            "spellImportKey": "aidedd-2014:scrutation",
+            "name": "Scrutation",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 0,
+            "informationalBenefits": [
+                "Rappel sur le lanceur : observation par capteur d’une créature ou d’un lieu connu. Résoudre la sauvegarde et ses modificateurs manuellement ; le capteur n’est créé que si la cible échoue. En cas de réussite, retirer ce rappel ; cette créature ne peut plus être scrutée par ce lanceur pendant 24 heures."
+            ],
+            "modifiers": [],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "manualEndConditions": []
+        },
+        {
+            "spellImportKey": "aidedd-2014:sens-de-la-distorsion",
+            "name": "Sens de la distorsion",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 0,
+            "informationalBenefits": [
+                "Détection des portails dans les 9 m sous réserve des obstacles. Action pour étudier un portail : test DD 15 avec la caractéristique d’incantation."
+            ],
+            "modifiers": [],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "manualEndConditions": [
+                "Terminer après une étude réussie ou après une minute."
+            ]
+        },
+        {
+            "spellImportKey": "aidedd-2014:suggestion-de-groupe",
+            "name": "Suggestion de groupe",
+            "application": "on-cast",
+            "maximumTargets": 12,
+            "additionalTargetsPerLevel": 0,
+            "informationalBenefits": [
+                "Jusqu’à douze cibles qui entendent et comprennent le lanceur, non immunisées au charme. Suggestion raisonnable après échec de sauvegarde de Sagesse. Nombre de cibles inchangé en surincantation.",
+                "Surincantation : Lorsque vous lancez ce sort en utilisant un emplacement de sort de niveau 7, la durée du sort augmente à 10 jours. Avec un emplacement de sort de niveau 8, la durée du sort augmente à 30 jours. Avec un emplacement de sort de niveau 9, la durée du sort augmente à une année plus un jour."
+            ],
+            "modifiers": [],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "manualEndConditions": [
+                "Terminer pour une cible à l’accomplissement de la tâche ou si le lanceur ou ses compagnons la blessent."
+            ]
+        }
+    ]
+}

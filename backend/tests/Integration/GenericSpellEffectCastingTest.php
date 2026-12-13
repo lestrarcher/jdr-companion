@@ -126,6 +126,79 @@ final class GenericSpellEffectCastingTest extends TestCase
         self::assertSame('self', $this->service(\App\Service\TemporaryEffectCatalogue::class)->forSpell('fixture:generic-ward')->target);
     }
 
+    public function testImporterVersionsWithoutChangingOccurrencesAndRejectsDriftAtomically(): void
+    {
+        $catalogue = $this->service(\App\Service\TemporaryEffectCatalogue::class);
+        $importer = new \App\Service\SpellEffect2014Importer($this->db, $catalogue);
+        $entry = ['spellImportKey'=>'fixture:generic-ward','name'=>'Fixture','application'=>'on-cast','maximumTargets'=>1,'additionalTargetsPerLevel'=>0,'informationalBenefits'=>['Protection.'],'modifiers'=>[['key'=>'armor','type'=>'armor-class-bonus','value'=>2]],'endOnShortRest'=>false,'endOnLongRest'=>false];
+        $document = ['schemaVersion'=>1,'edition'=>'2014','effects'=>[$entry]];
+        self::assertSame(1, $importer->run($document, true)['applied']);
+        $this->cast($this->command());
+        $old = $this->db->fetchAssociative('SELECT effect_key, version, payload FROM temporary_effect_definition WHERE spell_id=?', [$this->spell->getId()]);
+        $occurrences = $this->db->fetchAllAssociative('SELECT * FROM character_active_effect');
+        $entry['expectedDefinition'] = json_decode($old['payload'], true, 512, JSON_THROW_ON_ERROR);
+        $entry['modifiers'][0]['value'] = 3;
+        $document['effects'] = [$entry];
+        self::assertSame(['fixture:generic-ward'], $importer->run($document)['planned']);
+        self::assertSame(1, $catalogue->forSpell('fixture:generic-ward')->version);
+        self::assertSame(1, $importer->run($document, true)['applied']);
+        self::assertSame(2, $catalogue->forSpell('fixture:generic-ward')->version);
+        self::assertSame(15, $this->armor($this->target)); // The active occurrence still uses v1 (+2).
+        self::assertSame($old, $this->db->fetchAssociative('SELECT effect_key, version, payload FROM temporary_effect_definition WHERE spell_id=? AND version=1', [$this->spell->getId()]));
+        self::assertSame($occurrences, $this->db->fetchAllAssociative('SELECT * FROM character_active_effect'));
+        self::assertSame(0, $importer->run($document, true)['applied']);
+        $document['effects'][0]['modifiers'][0]['value'] = 4;
+        self::assertNotEmpty($importer->run($document, true)['errors']);
+        self::assertSame(2, $catalogue->forSpell('fixture:generic-ward')->version);
+        $document['effects'][0]['expectedDefinition'] = json_decode($this->db->fetchOne('SELECT payload FROM temporary_effect_definition WHERE version=2'), true, 512, JSON_THROW_ON_ERROR);
+        $document['effects'][] = array_replace($entry, ['spellImportKey'=>'missing']);
+        self::assertNotEmpty($importer->run($document, true)['errors']);
+        self::assertSame(2, $catalogue->forSpell('fixture:generic-ward')->version);
+        $document['effects'] = [$document['effects'][0]];
+        $this->db->executeStatement('UPDATE temporary_effect_definition SET enabled=false WHERE version=2');
+        self::assertNotEmpty($importer->run($document, true)['errors']);
+        self::assertSame(2, (int)$this->db->fetchOne('SELECT count(*) FROM temporary_effect_definition'));
+    }
+
+    public static function officialCantrips(): iterable
+    {
+        foreach (['amis','assistance','resistance','gourdin-magique','flammes'] as $slug) yield $slug => [$slug];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('officialCantrips')]
+    public function testOfficialCantripEffectsConsumeNoSlots(string $slug): void
+    {
+        $old = $this->em->getRepository(CharacterSpellAcquisition::class)->findOneBy(['spell'=>$this->spell]);
+        $policy = $old->getPolicyDefinition();
+        $level = $old->getClassLevel();
+        $this->em->remove($old);
+        $this->em->flush();
+        $self = in_array($slug, ['amis','gourdin-magique','flammes'], true);
+        $this->spell = (new SpellDefinition($slug, $slug, 0, SpellSchool::Transmutation, '1 action', $self ? 'personnelle' : 'contact', '1 minute', 'Cantrip fixture'))
+            ->setImportKey('aidedd-2014:'.$slug)->setTargeting($self ? 'self' : 'creature', false, null, null)->setConcentration(in_array($slug, ['amis','assistance','resistance'], true));
+        $this->em->persist($this->spell);
+        $acquisition = new CharacterSpellAcquisition($this->caster->getCharacter(), $this->spell, $policy, $level, $this->caster->getCharacter()->getCampaign()->getOwner(), 'manual-reconciliation', 'cantrips', 'Cantrip fixture');
+        $this->em->persist($acquisition);
+        $state = $this->caster->getState();
+        $state['resources'][0]['currentValue'] = 0;
+        $this->caster->setState($state);
+        $this->em->flush();
+        $this->source = 'acquisition:'.$acquisition->getId();
+        $document = json_decode(file_get_contents(__DIR__.'/../../data/reference/dnd-2014-spell-effects.json'), true, 512, JSON_THROW_ON_ERROR);
+        $document['effects'] = array_values(array_filter($document['effects'], static fn ($e) => $e['spellImportKey'] === 'aidedd-2014:'.$slug));
+        $importer = new \App\Service\SpellEffect2014Importer($this->db, $this->service(\App\Service\TemporaryEffectCatalogue::class));
+        self::assertSame(1, $importer->run($document, true)['applied']);
+        $command = $this->command($self ? $this->caster : $this->target, ['method'=>'cantrip','castingLevel'=>0]);
+        $result = $this->cast($command);
+        self::assertSame(0, $result['cast']['cost']);
+        self::assertNull($result['cast']['poolSlug']);
+        self::assertSame($state['resources'], $this->caster->getState()['resources']);
+        self::assertSame(1, $this->effects());
+        self::assertTrue($this->cast($command)['replayed']);
+        self::assertSame(1, $this->effects());
+        self::assertSame($state['resources'], $this->caster->getState()['resources']);
+    }
+
     private function command(?CharacterSessionState $target = null, array $overrides = []): array
     {
         return array_replace(['revision'=>$this->caster->getRevision(), 'requestId'=>sprintf('22222222-2222-4222-8222-%012d', ++$this->request),
