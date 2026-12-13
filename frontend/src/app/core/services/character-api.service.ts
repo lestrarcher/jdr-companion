@@ -150,6 +150,7 @@ export interface TemporaryEffectActivation {
 }
 
 export interface ConditionalModifier {
+  proficiencyContribution?: boolean;
   identity?: string;
   effectId?: number;
   key: string;

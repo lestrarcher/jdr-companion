@@ -149,7 +149,7 @@ final readonly class CharacterProfileSerializer
                 $features,
             ), $temporaryContributions),
             'armorClass' => $this->armorClassCalculator->calculate($character, $armorEffects),
-            'conditionalModifiers' => CharacterRollModifierCollector::collect(CharacterRollModifierCollector::fromFeatures($features, $rollAbilities), CharacterRollModifierCollector::fromEquipment($character), $temporaryContributions),
+            'conditionalModifiers' => CharacterRollModifierCollector::collect(CharacterRollModifierCollector::fromFeatures($features, $rollAbilities, $character->getProficiencyBonus()), CharacterRollModifierCollector::fromEquipment($character), $temporaryContributions),
             'training' => $training,
             'weapons' => $this->weaponCalculator->calculate($character, $training, $this->infusionArmorEffects->itemProperties($character, true), $features, $temporaryContributions),
             'damageAffinities' => CharacterDamageAffinityCollector::collect($character->getRace(), $features, $temporaryContributions, $character->getMagicItems()),

@@ -21,11 +21,27 @@ final class CharacterRollModifierCollector
     }
 
     /** @param iterable<\App\Entity\CharacterFeatureRule> $rules Already resolved with explicit progression context. */
-    public static function fromFeatures(iterable $rules, array $abilityModifiers): array
+    public static function fromFeatures(iterable $rules, array $abilityModifiers, int $proficiencyBonus = 0): array
     {
         $contributions = [];
         foreach ($rules as $rule) {
             $feature = $rule->getFeatureDefinition();
+            // Eligibility belongs to CharacterFeatureResolver; the bonus uses global proficiency.
+            $scopes = match ($feature->getSlug()) {
+                'jack-of-all-trades' => array_column(\App\Enum\Ability::cases(), 'value'),
+                'remarkable-athlete' => ['strength', 'dexterity', 'constitution'],
+                default => [],
+            };
+            if ($scopes !== [] && $feature->getActivationType() === \App\Enum\FeatureActivationType::Passive) {
+                $value = $feature->getSlug() === 'remarkable-athlete' ? (int) ceil($proficiencyBonus / 2) : intdiv($proficiencyBonus, 2);
+                foreach ([...$scopes, 'initiative'] as $scope) {
+                    $contributions[] = [
+                        'key' => 'partial-proficiency', 'type' => 'ability-check-bonus', 'scope' => $scope,
+                        'value' => $value, 'proficiencyContribution' => true,
+                        'identity' => 'feature:'.($feature->getId() ?? $feature->getSlug()), 'source' => $feature->getName(),
+                    ];
+                }
+            }
             foreach ($feature->getRollModifiers() as $modifier) {
                 $contributions[] = RollModifierSchema::resolve($modifier, $abilityModifiers) + [
                     'identity' => 'feature:'.($feature->getId() ?? $feature->getSlug()),

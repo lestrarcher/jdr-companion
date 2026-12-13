@@ -69,9 +69,9 @@ export class CharacterStatistics {
   readonly concentrationBonus = computed(() => this.constitutionSave().bonus + this.concentrationBonuses().reduce((sum, m) => sum + (m.value ?? 0), 0));
   readonly concentrationSources = computed(() => ['JdS de Constitution : ' + this.format(this.constitutionSave().bonus),
     resolveRollModifiers(this.conditionalModifiers(), {category: 'saving-throw', scopes: ['constitution', 'constitution:concentration']}).details].filter(Boolean).join(' ; '));
-  rollDetails(stat: Skill) {
+  rollDetails(stat: Skill & {proficient?: boolean}) {
     return resolveRollModifiers(this.conditionalModifiers(), {category: stat.slug.startsWith('saving-throw-') ? 'saving-throw' : 'skill',
-      scopes: [stat.slug.startsWith('saving-throw-') ? stat.ability : stat.slug], ability: stat.ability});
+      proficiencyApplied: stat.proficient, scopes: [stat.slug.startsWith('saving-throw-') ? stat.ability : stat.slug], ability: stat.ability});
   }
   abilityCheck(ability: string) {
     const roll = resolveRollModifiers(this.conditionalModifiers(), {category: 'ability-check', scopes: [ability]});
@@ -102,11 +102,13 @@ export class CharacterStatistics {
   readonly mode = input<'summary' | 'detail'>('detail');
   readonly ordering = signal<Ordering>(initialOrdering());
 
+  readonly initiativeDetails = computed(() => resolveRollModifiers(this.conditionalModifiers(), {category: 'ability-check', scopes: ['initiative']}).details);
   readonly initiative = computed(() => calculateInitiative(
     Object.fromEntries(this.abilities().map(ability => [ability.ability, ability.modifier])),
     this.proficiencyBonus(),
     this.feats().map(feat => feat.slug),
     this.features().map(feature => feature.slug),
+    this.conditionalModifiers(),
   ));
   readonly basePassivePerception = computed(() => {
     if (!this.abilities().some(a => a.ability === 'wisdom')) return null;
