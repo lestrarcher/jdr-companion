@@ -1,0 +1,3441 @@
+{
+    "schemaVersion": 1,
+    "edition": "2014",
+    "effects": [
+        {
+            "spellImportKey": "aidedd-2014:agrandissement-rapetissement",
+            "name": "Agrandissement/Rapetissement",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 0,
+            "informationalBenefits": [
+                "Choisir agrandissement ou rapetissement ; taille, tests et sauvegardes de Force, dégâts des armes modifiés selon le choix.",
+                "Rappel de suivi : le lancement ne résout ni attaque, ni sauvegarde, ni immunité. Ne conserver cet effet que sur les cibles effectivement affectées ; retirer après une sauvegarde libératrice ou une autre condition de fin."
+            ],
+            "modifiers": [],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "expectedDefinition": {
+                "key": "import-spell-563593de829cb3d80c69132febdf032c",
+                "name": "Agrandissement/Rapetissement",
+                "target": "character",
+                "version": 1,
+                "modifiers": [],
+                "sourceKey": "aidedd-2014:agrandissement-rapetissement",
+                "sourceType": "spell",
+                "concentration": true,
+                "durationLabel": "concentration, jusqu'à 1 minute",
+                "endOnLongRest": false,
+                "manualRemoval": true,
+                "stackingGroup": "import-spell-563593de829cb3d80c69132febdf032c",
+                "endOnShortRest": false,
+                "stackingPolicy": "coexist",
+                "spellApplication": {
+                    "baseLevel": 2,
+                    "importKey": "aidedd-2014:agrandissement-rapetissement",
+                    "maximumTargets": 1,
+                    "additionalTargetsPerLevel": 0
+                },
+                "equipmentConditions": [],
+                "manualEndConditions": [],
+                "informationalBenefits": [
+                    "Choisir agrandissement ou rapetissement ; taille, tests et sauvegardes de Force, dégâts des armes modifiés selon le choix."
+                ]
+            },
+            "manualEndConditions": [],
+            "equipmentConditions": []
+        },
+        {
+            "spellImportKey": "aidedd-2014:amelioration-de-caracteristique",
+            "name": "Amélioration de caractéristique",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 1,
+            "informationalBenefits": [
+                "Choisir une caractéristique : avantage aux tests correspondants et éventuel bénéfice supplémentaire selon le choix.",
+                "Surincantation : Lorsque vous lancez ce sort en utilisant un emplacement de sort de niveau 3 ou supérieur, vous pouvez cibler une créature supplémentaire pour chaque niveau d'emplacement au-delà du niveau 2."
+            ],
+            "modifiers": [],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "expectedDefinition": {
+                "key": "import-spell-004df803505202753edd2a25453b14bf",
+                "name": "Amélioration de caractéristique",
+                "target": "character",
+                "version": 1,
+                "modifiers": [],
+                "sourceKey": "aidedd-2014:amelioration-de-caracteristique",
+                "sourceType": "spell",
+                "concentration": true,
+                "durationLabel": "concentration, jusqu'à 1 heure",
+                "endOnLongRest": false,
+                "manualRemoval": true,
+                "stackingGroup": "import-spell-004df803505202753edd2a25453b14bf",
+                "endOnShortRest": false,
+                "stackingPolicy": "coexist",
+                "spellApplication": {
+                    "baseLevel": 2,
+                    "importKey": "aidedd-2014:amelioration-de-caracteristique",
+                    "maximumTargets": 1,
+                    "additionalTargetsPerLevel": 1
+                },
+                "equipmentConditions": [],
+                "manualEndConditions": [],
+                "informationalBenefits": [
+                    "Choisir une caractéristique : avantage aux tests correspondants et éventuel bénéfice supplémentaire selon le choix."
+                ]
+            },
+            "manualEndConditions": [],
+            "equipmentConditions": []
+        },
+        {
+            "spellImportKey": "aidedd-2014:armure-d-agathys",
+            "name": "Armure d'Agathys",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 0,
+            "informationalBenefits": [
+                "5 PV temporaires par niveau d’emplacement ; autant de dégâts de froid à un attaquant de mêlée tant que ces PV subsistent.",
+                "Surincantation : Lorsque vous lancez ce sort en utilisant un emplacement de sort de niveau 2 ou supérieur, les points de vie temporaires et les dégâts de froid augmentent de 5 pour chaque niveau d'emplacement au-delà du niveau 1."
+            ],
+            "modifiers": [],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "expectedDefinition": {
+                "key": "import-spell-63de307d0ff22d9d1e9e9412db48af83",
+                "name": "Armure d'Agathys",
+                "target": "self",
+                "version": 1,
+                "modifiers": [],
+                "sourceKey": "aidedd-2014:armure-d-agathys",
+                "sourceType": "spell",
+                "concentration": false,
+                "durationLabel": "1 heure",
+                "endOnLongRest": false,
+                "manualRemoval": true,
+                "stackingGroup": "import-spell-63de307d0ff22d9d1e9e9412db48af83",
+                "endOnShortRest": false,
+                "stackingPolicy": "coexist",
+                "spellApplication": {
+                    "baseLevel": 1,
+                    "importKey": "aidedd-2014:armure-d-agathys",
+                    "maximumTargets": 1,
+                    "additionalTargetsPerLevel": 0
+                },
+                "equipmentConditions": [],
+                "manualEndConditions": [],
+                "informationalBenefits": [
+                    "5 PV temporaires par niveau d’emplacement ; autant de dégâts de froid à un attaquant de mêlée tant que ces PV subsistent."
+                ]
+            },
+            "manualEndConditions": [],
+            "equipmentConditions": []
+        },
+        {
+            "spellImportKey": "aidedd-2014:assassin-imaginaire",
+            "name": "Assassin imaginaire",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 0,
+            "informationalBenefits": [
+                "Effrayé ; sauvegarde de Sagesse en fin de tour, dégâts psychiques en cas d’échec.",
+                "Rappel de suivi : le lancement ne résout ni attaque, ni sauvegarde, ni immunité. Ne conserver cet effet que sur les cibles effectivement affectées ; retirer après une sauvegarde libératrice ou une autre condition de fin.",
+                "Surincantation (résolution manuelle hors nombre de cibles) : Lorsque vous lancez ce sort en utilisant un emplacement de sort de niveau 5 ou supérieur, les dégâts sont augmentés de 1d10 pour chaque niveau d'emplacement au-delà du niveau 4."
+            ],
+            "modifiers": [],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "expectedDefinition": {
+                "key": "import-spell-55b2f6a57372392a55d6e291d1e376d3",
+                "name": "Assassin imaginaire",
+                "target": "character",
+                "version": 1,
+                "modifiers": [],
+                "sourceKey": "aidedd-2014:assassin-imaginaire",
+                "sourceType": "spell",
+                "concentration": true,
+                "durationLabel": "concentration, jusqu'à 1 minute",
+                "endOnLongRest": false,
+                "manualRemoval": true,
+                "stackingGroup": "import-spell-55b2f6a57372392a55d6e291d1e376d3",
+                "endOnShortRest": false,
+                "stackingPolicy": "coexist",
+                "spellApplication": {
+                    "baseLevel": 4,
+                    "importKey": "aidedd-2014:assassin-imaginaire",
+                    "maximumTargets": 1,
+                    "additionalTargetsPerLevel": 0
+                },
+                "equipmentConditions": [],
+                "manualEndConditions": [],
+                "informationalBenefits": [
+                    "Effrayé ; sauvegarde de Sagesse en fin de tour, dégâts psychiques en cas d’échec."
+                ]
+            },
+            "manualEndConditions": [],
+            "equipmentConditions": []
+        },
+        {
+            "spellImportKey": "aidedd-2014:attraction-terrestre",
+            "name": "Attraction terrestre",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 0,
+            "informationalBenefits": [
+                "Vitesse de vol réduite à zéro ; descente de 18 m par round.",
+                "Rappel de suivi : le lancement ne résout ni attaque, ni sauvegarde, ni immunité. Ne conserver cet effet que sur les cibles effectivement affectées ; retirer après une sauvegarde libératrice ou une autre condition de fin."
+            ],
+            "modifiers": [],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "expectedDefinition": {
+                "key": "import-spell-c0eed830442de88708eb3d11dcbc0746",
+                "name": "Attraction terrestre",
+                "target": "character",
+                "version": 1,
+                "modifiers": [],
+                "sourceKey": "aidedd-2014:attraction-terrestre",
+                "sourceType": "spell",
+                "concentration": true,
+                "durationLabel": "concentration, jusqu'à 1 minute",
+                "endOnLongRest": false,
+                "manualRemoval": true,
+                "stackingGroup": "import-spell-c0eed830442de88708eb3d11dcbc0746",
+                "endOnShortRest": false,
+                "stackingPolicy": "coexist",
+                "spellApplication": {
+                    "baseLevel": 2,
+                    "importKey": "aidedd-2014:attraction-terrestre",
+                    "maximumTargets": 1,
+                    "additionalTargetsPerLevel": 0
+                },
+                "equipmentConditions": [],
+                "manualEndConditions": [],
+                "informationalBenefits": [
+                    "Vitesse de vol réduite à zéro ; descente de 18 m par round."
+                ]
+            },
+            "manualEndConditions": [],
+            "equipmentConditions": []
+        },
+        {
+            "spellImportKey": "aidedd-2014:aura-de-purete",
+            "name": "Aura de pureté",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 0,
+            "informationalBenefits": [
+                "Aura : protection contre maladies, résistance poison et avantages aux sauvegardes contre les états indiqués.",
+                "Résistance au poison automatique pour le lanceur uniquement. Les autres créatures non hostiles dans les 9 m, l’immunité aux maladies et les avantages contre les états indiqués restent à suivre manuellement."
+            ],
+            "modifiers": [
+                {
+                    "key": "damage-resistance-poison",
+                    "type": "damage-resistance",
+                    "scope": "poison"
+                }
+            ],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "expectedDefinition": {
+                "key": "import-spell-55ab81d0f933a42ad194d53b8baecd60",
+                "name": "Aura de pureté",
+                "target": "self",
+                "version": 1,
+                "modifiers": [],
+                "sourceKey": "aidedd-2014:aura-de-purete",
+                "sourceType": "spell",
+                "concentration": true,
+                "durationLabel": "concentration, jusqu'à 10 minutes",
+                "endOnLongRest": false,
+                "manualRemoval": true,
+                "stackingGroup": "import-spell-55ab81d0f933a42ad194d53b8baecd60",
+                "endOnShortRest": false,
+                "stackingPolicy": "coexist",
+                "spellApplication": {
+                    "baseLevel": 4,
+                    "importKey": "aidedd-2014:aura-de-purete",
+                    "maximumTargets": 1,
+                    "additionalTargetsPerLevel": 0
+                },
+                "equipmentConditions": [],
+                "manualEndConditions": [],
+                "informationalBenefits": [
+                    "Aura : protection contre maladies, résistance poison et avantages aux sauvegardes contre les états indiqués."
+                ]
+            },
+            "manualEndConditions": [],
+            "equipmentConditions": []
+        },
+        {
+            "spellImportKey": "aidedd-2014:aura-de-vie",
+            "name": "Aura de vie",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 0,
+            "informationalBenefits": [
+                "Aura : résistance nécrotique, protection du maximum de PV, récupération de 1 PV pour certaines créatures à 0 PV.",
+                "Résistance nécrotique automatique pour le lanceur uniquement. Les autres créatures non hostiles dans les 9 m, la protection du maximum de PV et le regain de 1 PV restent à suivre manuellement."
+            ],
+            "modifiers": [
+                {
+                    "key": "damage-resistance-necrotic",
+                    "type": "damage-resistance",
+                    "scope": "necrotic"
+                }
+            ],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "expectedDefinition": {
+                "key": "import-spell-61699bf4a27e6a998cd908be0f47959c",
+                "name": "Aura de vie",
+                "target": "self",
+                "version": 1,
+                "modifiers": [],
+                "sourceKey": "aidedd-2014:aura-de-vie",
+                "sourceType": "spell",
+                "concentration": true,
+                "durationLabel": "concentration, jusqu'à 10 minutes",
+                "endOnLongRest": false,
+                "manualRemoval": true,
+                "stackingGroup": "import-spell-61699bf4a27e6a998cd908be0f47959c",
+                "endOnShortRest": false,
+                "stackingPolicy": "coexist",
+                "spellApplication": {
+                    "baseLevel": 4,
+                    "importKey": "aidedd-2014:aura-de-vie",
+                    "maximumTargets": 1,
+                    "additionalTargetsPerLevel": 0
+                },
+                "equipmentConditions": [],
+                "manualEndConditions": [],
+                "informationalBenefits": [
+                    "Aura : résistance nécrotique, protection du maximum de PV, récupération de 1 PV pour certaines créatures à 0 PV."
+                ]
+            },
+            "manualEndConditions": [],
+            "equipmentConditions": []
+        },
+        {
+            "spellImportKey": "aidedd-2014:bannissement",
+            "name": "Bannissement",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 1,
+            "informationalBenefits": [
+                "Banni sur un autre plan ou demi-plan selon son origine ; retour selon la durée et les conditions du sort.",
+                "Rappel de suivi : le lancement ne résout ni attaque, ni sauvegarde, ni immunité. Ne conserver cet effet que sur les cibles effectivement affectées ; retirer après une sauvegarde libératrice ou une autre condition de fin.",
+                "Surincantation (résolution manuelle hors nombre de cibles) : Lorsque vous lancez ce sort en utilisant un emplacement de sort de niveau 5 ou supérieur, vous pouvez cibler une créature supplémentaire pour chaque niveau d'emplacement au-delà du niveau 4."
+            ],
+            "modifiers": [],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "expectedDefinition": {
+                "key": "import-spell-25c714b37d8ffd96508b83323fcd5515",
+                "name": "Bannissement",
+                "target": "character",
+                "version": 1,
+                "modifiers": [],
+                "sourceKey": "aidedd-2014:bannissement",
+                "sourceType": "spell",
+                "concentration": true,
+                "durationLabel": "concentration, jusqu'à 1 minute",
+                "endOnLongRest": false,
+                "manualRemoval": true,
+                "stackingGroup": "import-spell-25c714b37d8ffd96508b83323fcd5515",
+                "endOnShortRest": false,
+                "stackingPolicy": "coexist",
+                "spellApplication": {
+                    "baseLevel": 4,
+                    "importKey": "aidedd-2014:bannissement",
+                    "maximumTargets": 1,
+                    "additionalTargetsPerLevel": 1
+                },
+                "equipmentConditions": [],
+                "manualEndConditions": [],
+                "informationalBenefits": [
+                    "Banni sur un autre plan ou demi-plan selon son origine ; retour selon la durée et les conditions du sort."
+                ]
+            },
+            "manualEndConditions": [],
+            "equipmentConditions": []
+        },
+        {
+            "spellImportKey": "aidedd-2014:cecite-surdite",
+            "name": "Cécité/Surdité",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 1,
+            "informationalBenefits": [
+                "Aveuglé ou assourdi selon le choix ; sauvegarde de Constitution en fin de tour.",
+                "Rappel de suivi : le lancement ne résout ni attaque, ni sauvegarde, ni immunité. Ne conserver cet effet que sur les cibles effectivement affectées ; retirer après une sauvegarde libératrice ou une autre condition de fin.",
+                "Surincantation (résolution manuelle hors nombre de cibles) : Lorsque vous lancez ce sort en utilisant un emplacement de sort de niveau 3 ou supérieur, vous pouvez cibler une créature supplémentaire pour chaque niveau d'emplacement au-delà du niveau 2."
+            ],
+            "modifiers": [],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "expectedDefinition": {
+                "key": "import-spell-ac80243146070300e45913ec7fc7747c",
+                "name": "Cécité/Surdité",
+                "target": "character",
+                "version": 1,
+                "modifiers": [],
+                "sourceKey": "aidedd-2014:cecite-surdite",
+                "sourceType": "spell",
+                "concentration": false,
+                "durationLabel": "1 minute",
+                "endOnLongRest": false,
+                "manualRemoval": true,
+                "stackingGroup": "import-spell-ac80243146070300e45913ec7fc7747c",
+                "endOnShortRest": false,
+                "stackingPolicy": "coexist",
+                "spellApplication": {
+                    "baseLevel": 2,
+                    "importKey": "aidedd-2014:cecite-surdite",
+                    "maximumTargets": 1,
+                    "additionalTargetsPerLevel": 1
+                },
+                "equipmentConditions": [],
+                "manualEndConditions": [],
+                "informationalBenefits": [
+                    "Aveuglé ou assourdi selon le choix ; sauvegarde de Constitution en fin de tour."
+                ]
+            },
+            "manualEndConditions": [],
+            "equipmentConditions": []
+        },
+        {
+            "spellImportKey": "aidedd-2014:charme-monstre",
+            "name": "Charme-monstre",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 1,
+            "informationalBenefits": [
+                "Charmé par le lanceur ; fin si le lanceur ou ses alliés lui font du mal.",
+                "Rappel de suivi : le lancement ne résout ni attaque, ni sauvegarde, ni immunité. Ne conserver cet effet que sur les cibles effectivement affectées ; retirer après une sauvegarde libératrice ou une autre condition de fin.",
+                "Surincantation (résolution manuelle hors nombre de cibles) : Lorsque vous lancez ce sort en utilisant un emplacement de sort de niveau 5 ou supérieur, vous pouvez cibler une créature supplémentaire pour chaque niveau d'emplacement au-delà du niveau 4. Les créatures doivent être à 9 mètres ou moins les unes des autres lorsque vous les ciblez."
+            ],
+            "modifiers": [],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "expectedDefinition": {
+                "key": "import-spell-179f52a5b1cee0d4d4c89ab0fa29787c",
+                "name": "Charme-monstre",
+                "target": "character",
+                "version": 1,
+                "modifiers": [],
+                "sourceKey": "aidedd-2014:charme-monstre",
+                "sourceType": "spell",
+                "concentration": false,
+                "durationLabel": "1 heure",
+                "endOnLongRest": false,
+                "manualRemoval": true,
+                "stackingGroup": "import-spell-179f52a5b1cee0d4d4c89ab0fa29787c",
+                "endOnShortRest": false,
+                "stackingPolicy": "coexist",
+                "spellApplication": {
+                    "baseLevel": 4,
+                    "importKey": "aidedd-2014:charme-monstre",
+                    "maximumTargets": 1,
+                    "additionalTargetsPerLevel": 1
+                },
+                "equipmentConditions": [],
+                "manualEndConditions": [],
+                "informationalBenefits": [
+                    "Charmé par le lanceur ; fin si le lanceur ou ses alliés lui font du mal."
+                ]
+            },
+            "manualEndConditions": [],
+            "equipmentConditions": []
+        },
+        {
+            "spellImportKey": "aidedd-2014:charme-personne",
+            "name": "Charme-personne",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 1,
+            "informationalBenefits": [
+                "Charmé par le lanceur ; fin si le lanceur ou ses alliés lui font du mal.",
+                "Rappel de suivi : le lancement ne résout ni attaque, ni sauvegarde, ni immunité. Ne conserver cet effet que sur les cibles effectivement affectées ; retirer après une sauvegarde libératrice ou une autre condition de fin.",
+                "Surincantation (résolution manuelle hors nombre de cibles) : Lorsque vous lancez ce sort en utilisant un emplacement de sort de niveau 2 ou supérieur, vous pouvez cibler une créature supplémentaire pour chaque niveau d'emplacement au-delà du niveau 1. Les créatures doivent se trouver à 9 mètres maximum les unes des autres lorsque vous les ciblez."
+            ],
+            "modifiers": [],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "expectedDefinition": {
+                "key": "import-spell-753cbe9ea1ef3acc4eb3d63417adf05f",
+                "name": "Charme-personne",
+                "target": "character",
+                "version": 1,
+                "modifiers": [],
+                "sourceKey": "aidedd-2014:charme-personne",
+                "sourceType": "spell",
+                "concentration": false,
+                "durationLabel": "1 heure",
+                "endOnLongRest": false,
+                "manualRemoval": true,
+                "stackingGroup": "import-spell-753cbe9ea1ef3acc4eb3d63417adf05f",
+                "endOnShortRest": false,
+                "stackingPolicy": "coexist",
+                "spellApplication": {
+                    "baseLevel": 1,
+                    "importKey": "aidedd-2014:charme-personne",
+                    "maximumTargets": 1,
+                    "additionalTargetsPerLevel": 1
+                },
+                "equipmentConditions": [],
+                "manualEndConditions": [],
+                "informationalBenefits": [
+                    "Charmé par le lanceur ; fin si le lanceur ou ses alliés lui font du mal."
+                ]
+            },
+            "manualEndConditions": [],
+            "equipmentConditions": []
+        },
+        {
+            "spellImportKey": "aidedd-2014:chatiment-calcinant",
+            "name": "Châtiment calcinant",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 0,
+            "informationalBenefits": [
+                "Prochaine touche de mêlée : dégâts de feu supplémentaires et embrasement ; suivre ensuite les sauvegardes de la cible manuellement.",
+                "Surincantation : Si vous lancez ce sort en utilisant un emplacement de sort de niveau 2 ou supérieur, les dégâts supplémentaires initiaux infligés par l'attaque augmentent de 1d6 pour chaque niveau d'emplacement au-delà du niveau 1."
+            ],
+            "modifiers": [],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "expectedDefinition": {
+                "key": "import-spell-3725e921320b4f0c73619566903ace4d",
+                "name": "Châtiment calcinant",
+                "target": "self",
+                "version": 1,
+                "modifiers": [],
+                "sourceKey": "aidedd-2014:chatiment-calcinant",
+                "sourceType": "spell",
+                "concentration": true,
+                "durationLabel": "concentration, jusqu'à 1 minute",
+                "endOnLongRest": false,
+                "manualRemoval": true,
+                "stackingGroup": "import-spell-3725e921320b4f0c73619566903ace4d",
+                "endOnShortRest": false,
+                "stackingPolicy": "coexist",
+                "spellApplication": {
+                    "baseLevel": 1,
+                    "importKey": "aidedd-2014:chatiment-calcinant",
+                    "maximumTargets": 1,
+                    "additionalTargetsPerLevel": 0
+                },
+                "equipmentConditions": [],
+                "manualEndConditions": [],
+                "informationalBenefits": [
+                    "Prochaine touche de mêlée : dégâts de feu supplémentaires et embrasement ; suivre ensuite les sauvegardes de la cible manuellement."
+                ]
+            },
+            "manualEndConditions": [],
+            "equipmentConditions": []
+        },
+        {
+            "spellImportKey": "aidedd-2014:chatiment-revelateur",
+            "name": "Châtiment révélateur",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 0,
+            "informationalBenefits": [
+                "Prochaine touche avec une arme : dégâts radiants supplémentaires ; cible révélée et ne peut devenir invisible pendant la durée restante.",
+                "Surincantation : Lorsque vous lancez ce sort en utilisant un emplacement de sort de niveau 3 ou supérieur, les dégâts supplémentaires augmentent de 1d6 pour chaque niveau d'emplacement au-delà du niveau 2."
+            ],
+            "modifiers": [],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "expectedDefinition": {
+                "key": "import-spell-32114d14481d72f757f1652df37812ca",
+                "name": "Châtiment révélateur",
+                "target": "self",
+                "version": 1,
+                "modifiers": [],
+                "sourceKey": "aidedd-2014:chatiment-revelateur",
+                "sourceType": "spell",
+                "concentration": true,
+                "durationLabel": "concentration, jusqu'à 1 minute",
+                "endOnLongRest": false,
+                "manualRemoval": true,
+                "stackingGroup": "import-spell-32114d14481d72f757f1652df37812ca",
+                "endOnShortRest": false,
+                "stackingPolicy": "coexist",
+                "spellApplication": {
+                    "baseLevel": 2,
+                    "importKey": "aidedd-2014:chatiment-revelateur",
+                    "maximumTargets": 1,
+                    "additionalTargetsPerLevel": 0
+                },
+                "equipmentConditions": [],
+                "manualEndConditions": [],
+                "informationalBenefits": [
+                    "Prochaine touche avec une arme : dégâts radiants supplémentaires ; cible révélée et ne peut devenir invisible pendant la durée restante."
+                ]
+            },
+            "manualEndConditions": [],
+            "equipmentConditions": []
+        },
+        {
+            "spellImportKey": "aidedd-2014:costume-d-outremonde-de-tasha",
+            "name": "Costume d'Outremonde de Tasha",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 0,
+            "informationalBenefits": [
+                "Choisir plan supérieur ou inférieur : immunités correspondantes, vol, CA +2 et bénéfices d’attaque selon le sort.",
+                "Seul le bonus de +2 CA est automatique. Choisir les plans et gérer manuellement les immunités correspondantes, le vol et les attaques."
+            ],
+            "modifiers": [
+                {
+                    "key": "armor-class-bonus",
+                    "type": "armor-class-bonus",
+                    "value": 2
+                }
+            ],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "expectedDefinition": {
+                "key": "import-spell-a395873b4e14fc5977a5b0e3477863ad",
+                "name": "Costume d'Outremonde de Tasha",
+                "target": "self",
+                "version": 1,
+                "modifiers": [],
+                "sourceKey": "aidedd-2014:costume-d-outremonde-de-tasha",
+                "sourceType": "spell",
+                "concentration": true,
+                "durationLabel": "concentration, jusqu'à 1 minute",
+                "endOnLongRest": false,
+                "manualRemoval": true,
+                "stackingGroup": "import-spell-a395873b4e14fc5977a5b0e3477863ad",
+                "endOnShortRest": false,
+                "stackingPolicy": "coexist",
+                "spellApplication": {
+                    "baseLevel": 6,
+                    "importKey": "aidedd-2014:costume-d-outremonde-de-tasha",
+                    "maximumTargets": 1,
+                    "additionalTargetsPerLevel": 0
+                },
+                "equipmentConditions": [],
+                "manualEndConditions": [],
+                "informationalBenefits": [
+                    "Choisir plan supérieur ou inférieur : immunités correspondantes, vol, CA +2 et bénéfices d’attaque selon le sort."
+                ]
+            },
+            "manualEndConditions": [],
+            "equipmentConditions": []
+        },
+        {
+            "spellImportKey": "aidedd-2014:couronne-d-etoiles",
+            "name": "Couronne d'étoiles",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 0,
+            "informationalBenefits": [
+                "Sept étoiles (plus deux par niveau supérieur) ; action bonus pour en lancer une ; lumière selon le nombre restant.",
+                "Surincantation : Lorsque vous lancez ce sort en utilisant un emplacement de sort de niveau 8 ou supérieur, le nombre de particules créées augmente de 2 pour chaque niveau d'emplacement au-delà du niveau 7."
+            ],
+            "modifiers": [],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "expectedDefinition": {
+                "key": "import-spell-8f057a52b33ff70e2856b754999f4349",
+                "name": "Couronne d'étoiles",
+                "target": "self",
+                "version": 1,
+                "modifiers": [],
+                "sourceKey": "aidedd-2014:couronne-d-etoiles",
+                "sourceType": "spell",
+                "concentration": false,
+                "durationLabel": "1 heure",
+                "endOnLongRest": false,
+                "manualRemoval": true,
+                "stackingGroup": "import-spell-8f057a52b33ff70e2856b754999f4349",
+                "endOnShortRest": false,
+                "stackingPolicy": "coexist",
+                "spellApplication": {
+                    "baseLevel": 7,
+                    "importKey": "aidedd-2014:couronne-d-etoiles",
+                    "maximumTargets": 1,
+                    "additionalTargetsPerLevel": 0
+                },
+                "equipmentConditions": [],
+                "manualEndConditions": [],
+                "informationalBenefits": [
+                    "Sept étoiles (plus deux par niveau supérieur) ; action bonus pour en lancer une ; lumière selon le nombre restant."
+                ]
+            },
+            "manualEndConditions": [],
+            "equipmentConditions": []
+        },
+        {
+            "spellImportKey": "aidedd-2014:couronne-du-dement",
+            "name": "Couronne du dément",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 0,
+            "informationalBenefits": [
+                "Charmé ; attaque de mêlée imposée selon le sort ; action du lanceur pour maintenir, sauvegarde en fin de tour.",
+                "Rappel de suivi : le lancement ne résout ni attaque, ni sauvegarde, ni immunité. Ne conserver cet effet que sur les cibles effectivement affectées ; retirer après une sauvegarde libératrice ou une autre condition de fin."
+            ],
+            "modifiers": [],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "expectedDefinition": {
+                "key": "import-spell-739173b4aa32ddee8ecca999da8bb38a",
+                "name": "Couronne du dément",
+                "target": "character",
+                "version": 1,
+                "modifiers": [],
+                "sourceKey": "aidedd-2014:couronne-du-dement",
+                "sourceType": "spell",
+                "concentration": true,
+                "durationLabel": "concentration, jusqu'à 1 minute",
+                "endOnLongRest": false,
+                "manualRemoval": true,
+                "stackingGroup": "import-spell-739173b4aa32ddee8ecca999da8bb38a",
+                "endOnShortRest": false,
+                "stackingPolicy": "coexist",
+                "spellApplication": {
+                    "baseLevel": 2,
+                    "importKey": "aidedd-2014:couronne-du-dement",
+                    "maximumTargets": 1,
+                    "additionalTargetsPerLevel": 0
+                },
+                "equipmentConditions": [],
+                "manualEndConditions": [],
+                "informationalBenefits": [
+                    "Charmé ; attaque de mêlée imposée selon le sort ; action du lanceur pour maintenir, sauvegarde en fin de tour."
+                ]
+            },
+            "manualEndConditions": [],
+            "equipmentConditions": []
+        },
+        {
+            "spellImportKey": "aidedd-2014:danse-irresistible-d-otto",
+            "name": "Danse irrésistible d'Otto",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 0,
+            "informationalBenefits": [
+                "Danse sur place ; désavantages aux attaques et sauvegardes de Dextérité, avantage aux attaques contre la cible ; action pour tenter une sauvegarde.",
+                "Rappel de suivi : le lancement ne résout ni attaque, ni sauvegarde, ni immunité. Ne conserver cet effet que sur les cibles effectivement affectées ; retirer après une sauvegarde libératrice ou une autre condition de fin."
+            ],
+            "modifiers": [
+                {
+                    "key": "saving-throw-disadvantage-dexterity",
+                    "type": "saving-throw-disadvantage",
+                    "scope": "dexterity"
+                }
+            ],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "expectedDefinition": {
+                "key": "import-spell-633a000d37dad0ee785dd5c3754ae2bf",
+                "name": "Danse irrésistible d'Otto",
+                "target": "character",
+                "version": 1,
+                "modifiers": [],
+                "sourceKey": "aidedd-2014:danse-irresistible-d-otto",
+                "sourceType": "spell",
+                "concentration": true,
+                "durationLabel": "concentration, jusqu'à 1 minute",
+                "endOnLongRest": false,
+                "manualRemoval": true,
+                "stackingGroup": "import-spell-633a000d37dad0ee785dd5c3754ae2bf",
+                "endOnShortRest": false,
+                "stackingPolicy": "coexist",
+                "spellApplication": {
+                    "baseLevel": 6,
+                    "importKey": "aidedd-2014:danse-irresistible-d-otto",
+                    "maximumTargets": 1,
+                    "additionalTargetsPerLevel": 0
+                },
+                "equipmentConditions": [],
+                "manualEndConditions": [],
+                "informationalBenefits": [
+                    "Danse sur place ; désavantages aux attaques et sauvegardes de Dextérité, avantage aux attaques contre la cible ; action pour tenter une sauvegarde."
+                ]
+            },
+            "manualEndConditions": [],
+            "equipmentConditions": []
+        },
+        {
+            "spellImportKey": "aidedd-2014:dedale",
+            "name": "Dédale",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 0,
+            "informationalBenefits": [
+                "Banni dans un labyrinthe ; action pour tenter un test d’Intelligence DD 20.",
+                "Rappel de suivi : le lancement ne résout ni attaque, ni sauvegarde, ni immunité. Ne conserver cet effet que sur les cibles effectivement affectées ; retirer après une sauvegarde libératrice ou une autre condition de fin."
+            ],
+            "modifiers": [],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "expectedDefinition": {
+                "key": "import-spell-ae0fbc60f5844d1ca5aeb1bf9c4ae37d",
+                "name": "Dédale",
+                "target": "character",
+                "version": 1,
+                "modifiers": [],
+                "sourceKey": "aidedd-2014:dedale",
+                "sourceType": "spell",
+                "concentration": true,
+                "durationLabel": "concentration, jusqu'à 10 minutes",
+                "endOnLongRest": false,
+                "manualRemoval": true,
+                "stackingGroup": "import-spell-ae0fbc60f5844d1ca5aeb1bf9c4ae37d",
+                "endOnShortRest": false,
+                "stackingPolicy": "coexist",
+                "spellApplication": {
+                    "baseLevel": 8,
+                    "importKey": "aidedd-2014:dedale",
+                    "maximumTargets": 1,
+                    "additionalTargetsPerLevel": 0
+                },
+                "equipmentConditions": [],
+                "manualEndConditions": [],
+                "informationalBenefits": [
+                    "Banni dans un labyrinthe ; action pour tenter un test d’Intelligence DD 20."
+                ]
+            },
+            "manualEndConditions": [],
+            "equipmentConditions": []
+        },
+        {
+            "spellImportKey": "aidedd-2014:domination-de-monstre",
+            "name": "Domination de monstre",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 0,
+            "informationalBenefits": [
+                "Charmé ; ordres télépathiques et contrôle selon le sort ; nouvelle sauvegarde après dégâts.",
+                "Rappel de suivi : le lancement ne résout ni attaque, ni sauvegarde, ni immunité. Ne conserver cet effet que sur les cibles effectivement affectées ; retirer après une sauvegarde libératrice ou une autre condition de fin.",
+                "Surincantation (résolution manuelle hors nombre de cibles) : Lorsque vous lancez ce sort en utilisant un emplacement de sort de niveau 9, la durée du sort sous concentration augmente jusqu'à 8 heures."
+            ],
+            "modifiers": [],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "expectedDefinition": {
+                "key": "import-spell-254ac1c7409dd49d7d272669d27f7f18",
+                "name": "Domination de monstre",
+                "target": "character",
+                "version": 1,
+                "modifiers": [],
+                "sourceKey": "aidedd-2014:domination-de-monstre",
+                "sourceType": "spell",
+                "concentration": true,
+                "durationLabel": "concentration, jusqu'à 1 heure",
+                "endOnLongRest": false,
+                "manualRemoval": true,
+                "stackingGroup": "import-spell-254ac1c7409dd49d7d272669d27f7f18",
+                "endOnShortRest": false,
+                "stackingPolicy": "coexist",
+                "spellApplication": {
+                    "baseLevel": 8,
+                    "importKey": "aidedd-2014:domination-de-monstre",
+                    "maximumTargets": 1,
+                    "additionalTargetsPerLevel": 0
+                },
+                "equipmentConditions": [],
+                "manualEndConditions": [],
+                "informationalBenefits": [
+                    "Charmé ; ordres télépathiques et contrôle selon le sort ; nouvelle sauvegarde après dégâts."
+                ]
+            },
+            "manualEndConditions": [],
+            "equipmentConditions": []
+        },
+        {
+            "spellImportKey": "aidedd-2014:domination-de-personne",
+            "name": "Domination de personne",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 0,
+            "informationalBenefits": [
+                "Charmé ; ordres télépathiques et contrôle selon le sort ; nouvelle sauvegarde après dégâts.",
+                "Rappel de suivi : le lancement ne résout ni attaque, ni sauvegarde, ni immunité. Ne conserver cet effet que sur les cibles effectivement affectées ; retirer après une sauvegarde libératrice ou une autre condition de fin.",
+                "Surincantation (résolution manuelle hors nombre de cibles) : Lorsque vous lancez ce sort en utilisant un emplacement de sort de niveau 6, la durée du sort sous concentration augmente jusqu'à 10 minutes. Avec un emplacement de sort de niveau 7, la durée du sort sous concentration augmente jusqu'à 1 heure. Avec un emplacement de sort de niveau 8 ou supérieur, la durée du sort sous concentration augmente jusqu'à 8 heures."
+            ],
+            "modifiers": [],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "expectedDefinition": {
+                "key": "import-spell-3260e15cd5ce4d3f44a13c80008b4fc7",
+                "name": "Domination de personne",
+                "target": "character",
+                "version": 1,
+                "modifiers": [],
+                "sourceKey": "aidedd-2014:domination-de-personne",
+                "sourceType": "spell",
+                "concentration": true,
+                "durationLabel": "concentration, jusqu'à 1 minute",
+                "endOnLongRest": false,
+                "manualRemoval": true,
+                "stackingGroup": "import-spell-3260e15cd5ce4d3f44a13c80008b4fc7",
+                "endOnShortRest": false,
+                "stackingPolicy": "coexist",
+                "spellApplication": {
+                    "baseLevel": 5,
+                    "importKey": "aidedd-2014:domination-de-personne",
+                    "maximumTargets": 1,
+                    "additionalTargetsPerLevel": 0
+                },
+                "equipmentConditions": [],
+                "manualEndConditions": [],
+                "informationalBenefits": [
+                    "Charmé ; ordres télépathiques et contrôle selon le sort ; nouvelle sauvegarde après dégâts."
+                ]
+            },
+            "manualEndConditions": [],
+            "equipmentConditions": []
+        },
+        {
+            "spellImportKey": "aidedd-2014:duel-force",
+            "name": "Duel forcé",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 0,
+            "informationalBenefits": [
+                "Désavantage aux attaques contre les autres créatures ; sauvegarde de Sagesse pour s’éloigner à plus de 9 m. Fin selon les conditions du sort.",
+                "Rappel de suivi : le lancement ne résout ni attaque, ni sauvegarde, ni immunité. Ne conserver cet effet que sur les cibles effectivement affectées ; retirer après une sauvegarde libératrice ou une autre condition de fin."
+            ],
+            "modifiers": [],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "expectedDefinition": {
+                "key": "import-spell-558a6b7217981d42880d34e3eb878ddb",
+                "name": "Duel forcé",
+                "target": "character",
+                "version": 1,
+                "modifiers": [],
+                "sourceKey": "aidedd-2014:duel-force",
+                "sourceType": "spell",
+                "concentration": true,
+                "durationLabel": "concentration, jusqu'à 1 minute",
+                "endOnLongRest": false,
+                "manualRemoval": true,
+                "stackingGroup": "import-spell-558a6b7217981d42880d34e3eb878ddb",
+                "endOnShortRest": false,
+                "stackingPolicy": "coexist",
+                "spellApplication": {
+                    "baseLevel": 1,
+                    "importKey": "aidedd-2014:duel-force",
+                    "maximumTargets": 1,
+                    "additionalTargetsPerLevel": 0
+                },
+                "equipmentConditions": [],
+                "manualEndConditions": [],
+                "informationalBenefits": [
+                    "Désavantage aux attaques contre les autres créatures ; sauvegarde de Sagesse pour s’éloigner à plus de 9 m. Fin selon les conditions du sort."
+                ]
+            },
+            "manualEndConditions": [],
+            "equipmentConditions": []
+        },
+        {
+            "spellImportKey": "aidedd-2014:emprisonnement",
+            "name": "Emprisonnement",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 0,
+            "informationalBenefits": [
+                "Emprisonné selon la variante choisie ; fin selon les conditions du sort.",
+                "Rappel de suivi : le lancement ne résout ni attaque, ni sauvegarde, ni immunité. Ne conserver cet effet que sur les cibles effectivement affectées ; retirer après une sauvegarde libératrice ou une autre condition de fin."
+            ],
+            "modifiers": [],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "expectedDefinition": {
+                "key": "import-spell-64ebe3cb1a7c7b7da9e3d8b72c0eb7ad",
+                "name": "Emprisonnement",
+                "target": "character",
+                "version": 1,
+                "modifiers": [],
+                "sourceKey": "aidedd-2014:emprisonnement",
+                "sourceType": "spell",
+                "concentration": false,
+                "durationLabel": "jusqu'à dissipation",
+                "endOnLongRest": false,
+                "manualRemoval": true,
+                "stackingGroup": "import-spell-64ebe3cb1a7c7b7da9e3d8b72c0eb7ad",
+                "endOnShortRest": false,
+                "stackingPolicy": "coexist",
+                "spellApplication": {
+                    "baseLevel": 9,
+                    "importKey": "aidedd-2014:emprisonnement",
+                    "maximumTargets": 1,
+                    "additionalTargetsPerLevel": 0
+                },
+                "equipmentConditions": [],
+                "manualEndConditions": [],
+                "informationalBenefits": [
+                    "Emprisonné selon la variante choisie ; fin selon les conditions du sort."
+                ]
+            },
+            "manualEndConditions": [],
+            "equipmentConditions": []
+        },
+        {
+            "spellImportKey": "aidedd-2014:enervation",
+            "name": "Énervation",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 0,
+            "informationalBenefits": [
+                "Lien d’énergie ; dégâts et soins du lanceur lors du maintien ; vérifier portée et conditions de fin.",
+                "Rappel de suivi : le lancement ne résout ni attaque, ni sauvegarde, ni immunité. Ne conserver cet effet que sur les cibles effectivement affectées ; retirer après une sauvegarde libératrice ou une autre condition de fin.",
+                "Surincantation (résolution manuelle hors nombre de cibles) : Lorsque vous lancez ce sort en utilisant un emplacement de sort de niveau 6 ou supérieur, les dégâts infligés augmentent de 1d8 pour chaque niveau d'emplacement au-delà du niveau 5."
+            ],
+            "modifiers": [],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "expectedDefinition": {
+                "key": "import-spell-4d51a751c5883edb4d8c240519630fe8",
+                "name": "Énervation",
+                "target": "character",
+                "version": 1,
+                "modifiers": [],
+                "sourceKey": "aidedd-2014:enervation",
+                "sourceType": "spell",
+                "concentration": true,
+                "durationLabel": "concentration, jusqu'à 1 minute",
+                "endOnLongRest": false,
+                "manualRemoval": true,
+                "stackingGroup": "import-spell-4d51a751c5883edb4d8c240519630fe8",
+                "endOnShortRest": false,
+                "stackingPolicy": "coexist",
+                "spellApplication": {
+                    "baseLevel": 5,
+                    "importKey": "aidedd-2014:enervation",
+                    "maximumTargets": 1,
+                    "additionalTargetsPerLevel": 0
+                },
+                "equipmentConditions": [],
+                "manualEndConditions": [],
+                "informationalBenefits": [
+                    "Lien d’énergie ; dégâts et soins du lanceur lors du maintien ; vérifier portée et conditions de fin."
+                ]
+            },
+            "manualEndConditions": [],
+            "equipmentConditions": []
+        },
+        {
+            "spellImportKey": "aidedd-2014:ennemis-a-foison",
+            "name": "Ennemis à foison",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 0,
+            "informationalBenefits": [
+                "Ne distingue plus alliés et ennemis ; sélection aléatoire des cibles ; sauvegarde après dégâts.",
+                "Rappel de suivi : le lancement ne résout ni attaque, ni sauvegarde, ni immunité. Ne conserver cet effet que sur les cibles effectivement affectées ; retirer après une sauvegarde libératrice ou une autre condition de fin."
+            ],
+            "modifiers": [],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "expectedDefinition": {
+                "key": "import-spell-cd818d5f227d2f5f7a07ea28bebda4ad",
+                "name": "Ennemis à foison",
+                "target": "character",
+                "version": 1,
+                "modifiers": [],
+                "sourceKey": "aidedd-2014:ennemis-a-foison",
+                "sourceType": "spell",
+                "concentration": true,
+                "durationLabel": "concentration, jusqu'à 1 minute",
+                "endOnLongRest": false,
+                "manualRemoval": true,
+                "stackingGroup": "import-spell-cd818d5f227d2f5f7a07ea28bebda4ad",
+                "endOnShortRest": false,
+                "stackingPolicy": "coexist",
+                "spellApplication": {
+                    "baseLevel": 3,
+                    "importKey": "aidedd-2014:ennemis-a-foison",
+                    "maximumTargets": 1,
+                    "additionalTargetsPerLevel": 0
+                },
+                "equipmentConditions": [],
+                "manualEndConditions": [],
+                "informationalBenefits": [
+                    "Ne distingue plus alliés et ennemis ; sélection aléatoire des cibles ; sauvegarde après dégâts."
+                ]
+            },
+            "manualEndConditions": [],
+            "equipmentConditions": []
+        },
+        {
+            "spellImportKey": "aidedd-2014:epine-mentale",
+            "name": "Épine mentale",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 0,
+            "informationalBenefits": [
+                "Le lanceur connaît la position de la cible sur le même plan ; elle ne peut se cacher de lui ni bénéficier de l’invisibilité contre lui.",
+                "Rappel de suivi : le lancement ne résout ni attaque, ni sauvegarde, ni immunité. Ne conserver cet effet que sur les cibles effectivement affectées ; retirer après une sauvegarde libératrice ou une autre condition de fin.",
+                "Surincantation (résolution manuelle hors nombre de cibles) : Lorsque vous lancez ce sort en utilisant un emplacement de sort de niveau 3 ou supérieur, les dégâts augmentent de 1d8 [E] pour chaque niveau d'emplacement au-delà du niveau 2."
+            ],
+            "modifiers": [],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "expectedDefinition": {
+                "key": "import-spell-574cc3f3f3433495a578f661dd951b43",
+                "name": "Épine mentale",
+                "target": "character",
+                "version": 1,
+                "modifiers": [],
+                "sourceKey": "aidedd-2014:epine-mentale",
+                "sourceType": "spell",
+                "concentration": true,
+                "durationLabel": "concentration, jusqu'à 1 heure",
+                "endOnLongRest": false,
+                "manualRemoval": true,
+                "stackingGroup": "import-spell-574cc3f3f3433495a578f661dd951b43",
+                "endOnShortRest": false,
+                "stackingPolicy": "coexist",
+                "spellApplication": {
+                    "baseLevel": 2,
+                    "importKey": "aidedd-2014:epine-mentale",
+                    "maximumTargets": 1,
+                    "additionalTargetsPerLevel": 0
+                },
+                "equipmentConditions": [],
+                "manualEndConditions": [],
+                "informationalBenefits": [
+                    "Le lanceur connaît la position de la cible sur le même plan ; elle ne peut se cacher de lui ni bénéficier de l’invisibilité contre lui."
+                ]
+            },
+            "manualEndConditions": [],
+            "equipmentConditions": []
+        },
+        {
+            "spellImportKey": "aidedd-2014:esprit-impenetrable",
+            "name": "Esprit impénétrable",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 0,
+            "informationalBenefits": [
+                "Immunité psychique et charme ; protection contre divination et lecture des pensées."
+            ],
+            "modifiers": [
+                {
+                    "key": "damage-immunity-psychic",
+                    "type": "damage-immunity",
+                    "scope": "psychic"
+                }
+            ],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "expectedDefinition": {
+                "key": "import-spell-b7e795c01fb617244e9e7cc422248763",
+                "name": "Esprit impénétrable",
+                "target": "character",
+                "version": 1,
+                "modifiers": [],
+                "sourceKey": "aidedd-2014:esprit-impenetrable",
+                "sourceType": "spell",
+                "concentration": false,
+                "durationLabel": "24 heures",
+                "endOnLongRest": false,
+                "manualRemoval": true,
+                "stackingGroup": "import-spell-b7e795c01fb617244e9e7cc422248763",
+                "endOnShortRest": false,
+                "stackingPolicy": "coexist",
+                "spellApplication": {
+                    "baseLevel": 8,
+                    "importKey": "aidedd-2014:esprit-impenetrable",
+                    "maximumTargets": 1,
+                    "additionalTargetsPerLevel": 0
+                },
+                "equipmentConditions": [],
+                "manualEndConditions": [],
+                "informationalBenefits": [
+                    "Immunité psychique et charme ; protection contre divination et lecture des pensées."
+                ]
+            },
+            "manualEndConditions": [],
+            "equipmentConditions": []
+        },
+        {
+            "spellImportKey": "aidedd-2014:esprits-gardiens",
+            "name": "Esprits gardiens",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 0,
+            "informationalBenefits": [
+                "Aura de 4,50 m : vitesse des créatures affectées divisée par deux et dégâts sur sauvegarde de Sagesse selon le sort.",
+                "Surincantation : Lorsque vous lancez ce sort en utilisant un emplacement de sort de niveau 4 ou supérieur, les dégâts augmentent de 1d8 pour chaque niveau d'emplacement au-delà du niveau 3."
+            ],
+            "modifiers": [],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "expectedDefinition": {
+                "key": "import-spell-bafc7a2acfd79faa68184a892e6d0285",
+                "name": "Esprits gardiens",
+                "target": "self",
+                "version": 1,
+                "modifiers": [],
+                "sourceKey": "aidedd-2014:esprits-gardiens",
+                "sourceType": "spell",
+                "concentration": true,
+                "durationLabel": "concentration, jusqu'à 10 minutes",
+                "endOnLongRest": false,
+                "manualRemoval": true,
+                "stackingGroup": "import-spell-bafc7a2acfd79faa68184a892e6d0285",
+                "endOnShortRest": false,
+                "stackingPolicy": "coexist",
+                "spellApplication": {
+                    "baseLevel": 3,
+                    "importKey": "aidedd-2014:esprits-gardiens",
+                    "maximumTargets": 1,
+                    "additionalTargetsPerLevel": 0
+                },
+                "equipmentConditions": [],
+                "manualEndConditions": [],
+                "informationalBenefits": [
+                    "Aura de 4,50 m : vitesse des créatures affectées divisée par deux et dégâts sur sauvegarde de Sagesse selon le sort."
+                ]
+            },
+            "manualEndConditions": [],
+            "equipmentConditions": []
+        },
+        {
+            "spellImportKey": "aidedd-2014:fleau",
+            "name": "Fléau",
+            "application": "on-cast",
+            "maximumTargets": 3,
+            "additionalTargetsPerLevel": 1,
+            "informationalBenefits": [
+                "Soustraire 1d4 aux attaques et sauvegardes.",
+                "Rappel de suivi : le lancement ne résout ni attaque, ni sauvegarde, ni immunité. Ne conserver cet effet que sur les cibles effectivement affectées ; retirer après une sauvegarde libératrice ou une autre condition de fin.",
+                "Surincantation (résolution manuelle hors nombre de cibles) : Lorsque vous lancez ce sort en utilisant un emplacement de sort de niveau 2 ou supérieur, vous pouvez cibler une créature supplémentaire pour chaque niveau d'emplacement au-delà du niveau 1."
+            ],
+            "modifiers": [],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "expectedDefinition": {
+                "key": "import-spell-359e053ce29fb3698ed93cad00cf1897",
+                "name": "Fléau",
+                "target": "character",
+                "version": 1,
+                "modifiers": [],
+                "sourceKey": "aidedd-2014:fleau",
+                "sourceType": "spell",
+                "concentration": true,
+                "durationLabel": "concentration, jusqu'à 1 minute",
+                "endOnLongRest": false,
+                "manualRemoval": true,
+                "stackingGroup": "import-spell-359e053ce29fb3698ed93cad00cf1897",
+                "endOnShortRest": false,
+                "stackingPolicy": "coexist",
+                "spellApplication": {
+                    "baseLevel": 1,
+                    "importKey": "aidedd-2014:fleau",
+                    "maximumTargets": 3,
+                    "additionalTargetsPerLevel": 1
+                },
+                "equipmentConditions": [],
+                "manualEndConditions": [],
+                "informationalBenefits": [
+                    "Soustraire 1d4 aux attaques et sauvegardes."
+                ]
+            },
+            "manualEndConditions": [],
+            "equipmentConditions": []
+        },
+        {
+            "spellImportKey": "aidedd-2014:fleau-elementaire",
+            "name": "Fléau élémentaire",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 1,
+            "informationalBenefits": [
+                "Perd la résistance au type choisi ; dégâts supplémentaires 2d6 la première fois par tour qu’il subit ce type.",
+                "Rappel de suivi : le lancement ne résout ni attaque, ni sauvegarde, ni immunité. Ne conserver cet effet que sur les cibles effectivement affectées ; retirer après une sauvegarde libératrice ou une autre condition de fin.",
+                "Surincantation (résolution manuelle hors nombre de cibles) : Lorsque vous lancez ce sort en utilisant un emplacement de sort de niveau 5 ou supérieur, vous pouvez cibler une créature supplémentaire pour chaque niveau d'emplacement au-delà du niveau 4. Les créatures doivent être à 9 mètres les unes des autres lorsque vous les ciblez."
+            ],
+            "modifiers": [],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "expectedDefinition": {
+                "key": "import-spell-dc6add6e2e045f6863fc104ed856130e",
+                "name": "Fléau élémentaire",
+                "target": "character",
+                "version": 1,
+                "modifiers": [],
+                "sourceKey": "aidedd-2014:fleau-elementaire",
+                "sourceType": "spell",
+                "concentration": true,
+                "durationLabel": "concentration, jusqu'à 1 minute",
+                "endOnLongRest": false,
+                "manualRemoval": true,
+                "stackingGroup": "import-spell-dc6add6e2e045f6863fc104ed856130e",
+                "endOnShortRest": false,
+                "stackingPolicy": "coexist",
+                "spellApplication": {
+                    "baseLevel": 4,
+                    "importKey": "aidedd-2014:fleau-elementaire",
+                    "maximumTargets": 1,
+                    "additionalTargetsPerLevel": 1
+                },
+                "equipmentConditions": [],
+                "manualEndConditions": [],
+                "informationalBenefits": [
+                    "Perd la résistance au type choisi ; dégâts supplémentaires 2d6 la première fois par tour qu’il subit ce type."
+                ]
+            },
+            "manualEndConditions": [],
+            "equipmentConditions": []
+        },
+        {
+            "spellImportKey": "aidedd-2014:fleche-de-foudre",
+            "name": "Flèche de foudre",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 0,
+            "informationalBenefits": [
+                "Prochaine attaque avec une arme à distance : transformation en éclair et dégâts de zone selon emplacement ; terminer après déclenchement.",
+                "Surincantation : Si vous lancez ce sort en utilisant un emplacement de sort de niveau 4 ou supérieur, les dégâts de chaque effet du sort augmentent de 1d8 pour chaque niveau d'emplacement au-delà du niveau 3."
+            ],
+            "modifiers": [],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "expectedDefinition": {
+                "key": "import-spell-55e0ebbbb0575b3b87d98183a64919b7",
+                "name": "Flèche de foudre",
+                "target": "self",
+                "version": 1,
+                "modifiers": [],
+                "sourceKey": "aidedd-2014:fleche-de-foudre",
+                "sourceType": "spell",
+                "concentration": true,
+                "durationLabel": "concentration, jusqu'à 1 minute",
+                "endOnLongRest": false,
+                "manualRemoval": true,
+                "stackingGroup": "import-spell-55e0ebbbb0575b3b87d98183a64919b7",
+                "endOnShortRest": false,
+                "stackingPolicy": "coexist",
+                "spellApplication": {
+                    "baseLevel": 3,
+                    "importKey": "aidedd-2014:fleche-de-foudre",
+                    "maximumTargets": 1,
+                    "additionalTargetsPerLevel": 0
+                },
+                "equipmentConditions": [],
+                "manualEndConditions": [],
+                "informationalBenefits": [
+                    "Prochaine attaque avec une arme à distance : transformation en éclair et dégâts de zone selon emplacement ; terminer après déclenchement."
+                ]
+            },
+            "manualEndConditions": [],
+            "equipmentConditions": []
+        },
+        {
+            "spellImportKey": "aidedd-2014:force-fantasmagorique",
+            "name": "Force fantasmagorique",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 0,
+            "informationalBenefits": [
+                "Illusion perçue comme réelle ; investigation pour la dissiper ; dégâts psychiques possibles.",
+                "Rappel de suivi : le lancement ne résout ni attaque, ni sauvegarde, ni immunité. Ne conserver cet effet que sur les cibles effectivement affectées ; retirer après une sauvegarde libératrice ou une autre condition de fin."
+            ],
+            "modifiers": [],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "expectedDefinition": {
+                "key": "import-spell-83b6734eb194c767fd8d9c7b0fcc99d1",
+                "name": "Force fantasmagorique",
+                "target": "character",
+                "version": 1,
+                "modifiers": [],
+                "sourceKey": "aidedd-2014:force-fantasmagorique",
+                "sourceType": "spell",
+                "concentration": true,
+                "durationLabel": "concentration, jusqu'à 1 minute",
+                "endOnLongRest": false,
+                "manualRemoval": true,
+                "stackingGroup": "import-spell-83b6734eb194c767fd8d9c7b0fcc99d1",
+                "endOnShortRest": false,
+                "stackingPolicy": "coexist",
+                "spellApplication": {
+                    "baseLevel": 2,
+                    "importKey": "aidedd-2014:force-fantasmagorique",
+                    "maximumTargets": 1,
+                    "additionalTargetsPerLevel": 0
+                },
+                "equipmentConditions": [],
+                "manualEndConditions": [],
+                "informationalBenefits": [
+                    "Illusion perçue comme réelle ; investigation pour la dissiper ; dégâts psychiques possibles."
+                ]
+            },
+            "manualEndConditions": [],
+            "equipmentConditions": []
+        },
+        {
+            "spellImportKey": "aidedd-2014:forme-gazeuse",
+            "name": "Forme gazeuse",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 0,
+            "informationalBenefits": [
+                "Forme gazeuse : vol 3 m, résistance aux dégâts non magiques, avantages et restrictions du sort.",
+                "Résistance aux dégâts non magiques uniquement : rappel manuel, sans résistance générale automatique."
+            ],
+            "modifiers": [
+                {
+                    "key": "saving-throw-advantage-strength",
+                    "type": "saving-throw-advantage",
+                    "scope": "strength"
+                },
+                {
+                    "key": "saving-throw-advantage-dexterity",
+                    "type": "saving-throw-advantage",
+                    "scope": "dexterity"
+                },
+                {
+                    "key": "saving-throw-advantage-constitution",
+                    "type": "saving-throw-advantage",
+                    "scope": "constitution"
+                },
+                {
+                    "key": "restriction-spellcasting",
+                    "type": "restriction",
+                    "scope": "spellcasting"
+                }
+            ],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "expectedDefinition": {
+                "key": "import-spell-a14b414e3263e915c4444e35679040b0",
+                "name": "Forme gazeuse",
+                "target": "character",
+                "version": 1,
+                "modifiers": [],
+                "sourceKey": "aidedd-2014:forme-gazeuse",
+                "sourceType": "spell",
+                "concentration": true,
+                "durationLabel": "concentration, jusqu'à 1 heure",
+                "endOnLongRest": false,
+                "manualRemoval": true,
+                "stackingGroup": "import-spell-a14b414e3263e915c4444e35679040b0",
+                "endOnShortRest": false,
+                "stackingPolicy": "coexist",
+                "spellApplication": {
+                    "baseLevel": 3,
+                    "importKey": "aidedd-2014:forme-gazeuse",
+                    "maximumTargets": 1,
+                    "additionalTargetsPerLevel": 0
+                },
+                "equipmentConditions": [],
+                "manualEndConditions": [],
+                "informationalBenefits": [
+                    "Forme gazeuse : vol 3 m, résistance aux dégâts non magiques, avantages et restrictions du sort."
+                ]
+            },
+            "manualEndConditions": [
+                "Terminer si la cible atteint 0 PV."
+            ],
+            "equipmentConditions": []
+        },
+        {
+            "spellImportKey": "aidedd-2014:forteresse-d-intellect",
+            "name": "Forteresse d'intellect",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 1,
+            "informationalBenefits": [
+                "Résistance psychique et avantage aux sauvegardes d’Intelligence, Sagesse et Charisme.",
+                "Surincantation : Lorsque vous lancez ce sort en utilisant un emplacement de niveau 4 ou supérieur, vous pouvez cibler une créature supplémentaire pour chaque niveau d'emplacement supérieur au niveau 3. Les créatures doivent être à 9 mètres ou moins les unes des autres lorsque vous les ciblez."
+            ],
+            "modifiers": [
+                {
+                    "key": "damage-resistance-psychic",
+                    "type": "damage-resistance",
+                    "scope": "psychic"
+                },
+                {
+                    "key": "saving-throw-advantage-intelligence",
+                    "type": "saving-throw-advantage",
+                    "scope": "intelligence"
+                },
+                {
+                    "key": "saving-throw-advantage-wisdom",
+                    "type": "saving-throw-advantage",
+                    "scope": "wisdom"
+                },
+                {
+                    "key": "saving-throw-advantage-charisma",
+                    "type": "saving-throw-advantage",
+                    "scope": "charisma"
+                }
+            ],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "expectedDefinition": {
+                "key": "import-spell-7217f188a4411d927c0f7e9dfdf516af",
+                "name": "Forteresse d'intellect",
+                "target": "character",
+                "version": 1,
+                "modifiers": [],
+                "sourceKey": "aidedd-2014:forteresse-d-intellect",
+                "sourceType": "spell",
+                "concentration": true,
+                "durationLabel": "concentration, jusqu'à 1 heure",
+                "endOnLongRest": false,
+                "manualRemoval": true,
+                "stackingGroup": "import-spell-7217f188a4411d927c0f7e9dfdf516af",
+                "endOnShortRest": false,
+                "stackingPolicy": "coexist",
+                "spellApplication": {
+                    "baseLevel": 3,
+                    "importKey": "aidedd-2014:forteresse-d-intellect",
+                    "maximumTargets": 1,
+                    "additionalTargetsPerLevel": 1
+                },
+                "equipmentConditions": [],
+                "manualEndConditions": [],
+                "informationalBenefits": [
+                    "Résistance psychique et avantage aux sauvegardes d’Intelligence, Sagesse et Charisme."
+                ]
+            },
+            "manualEndConditions": [],
+            "equipmentConditions": []
+        },
+        {
+            "spellImportKey": "aidedd-2014:fou-rire-de-tasha",
+            "name": "Fou rire de Tasha",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 0,
+            "informationalBenefits": [
+                "À terre et incapable d’agir ; sauvegarde en fin de tour et après dégâts.",
+                "Rappel de suivi : le lancement ne résout ni attaque, ni sauvegarde, ni immunité. Ne conserver cet effet que sur les cibles effectivement affectées ; retirer après une sauvegarde libératrice ou une autre condition de fin."
+            ],
+            "modifiers": [],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "expectedDefinition": {
+                "key": "import-spell-4aaf586f3258b33c2fdd92d17641a3b9",
+                "name": "Fou rire de Tasha",
+                "target": "character",
+                "version": 1,
+                "modifiers": [],
+                "sourceKey": "aidedd-2014:fou-rire-de-tasha",
+                "sourceType": "spell",
+                "concentration": true,
+                "durationLabel": "concentration, jusqu'à 1 minute",
+                "endOnLongRest": false,
+                "manualRemoval": true,
+                "stackingGroup": "import-spell-4aaf586f3258b33c2fdd92d17641a3b9",
+                "endOnShortRest": false,
+                "stackingPolicy": "coexist",
+                "spellApplication": {
+                    "baseLevel": 1,
+                    "importKey": "aidedd-2014:fou-rire-de-tasha",
+                    "maximumTargets": 1,
+                    "additionalTargetsPerLevel": 0
+                },
+                "equipmentConditions": [],
+                "manualEndConditions": [],
+                "informationalBenefits": [
+                    "À terre et incapable d’agir ; sauvegarde en fin de tour et après dégâts."
+                ]
+            },
+            "manualEndConditions": [],
+            "equipmentConditions": []
+        },
+        {
+            "spellImportKey": "aidedd-2014:foulee-d-ashardalon",
+            "name": "Foulée d'Ashardalon",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 0,
+            "informationalBenefits": [
+                "Vitesse +6 m (plus 1,50 m par niveau supérieur), aucun déplacement ne provoque d’attaque d’opportunité ; dégâts de feu au passage selon emplacement.",
+                "Surincantation : Lorsque vous lancez ce sort en utilisant un emplacement de sort de niveau 4 ou supérieur, votre vitesse augmente de 1,50 mètre et les dégâts infligés augmentent de 1d6 pour chaque niveau d'emplacement au-delà du niveau 3."
+            ],
+            "modifiers": [],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "expectedDefinition": {
+                "key": "import-spell-de7aef88b13f1aa1f6f0bbd32a185183",
+                "name": "Foulée d'Ashardalon",
+                "target": "self",
+                "version": 1,
+                "modifiers": [],
+                "sourceKey": "aidedd-2014:foulee-d-ashardalon",
+                "sourceType": "spell",
+                "concentration": true,
+                "durationLabel": "concentration, jusqu'à 1 minute",
+                "endOnLongRest": false,
+                "manualRemoval": true,
+                "stackingGroup": "import-spell-de7aef88b13f1aa1f6f0bbd32a185183",
+                "endOnShortRest": false,
+                "stackingPolicy": "coexist",
+                "spellApplication": {
+                    "baseLevel": 3,
+                    "importKey": "aidedd-2014:foulee-d-ashardalon",
+                    "maximumTargets": 1,
+                    "additionalTargetsPerLevel": 0
+                },
+                "equipmentConditions": [],
+                "manualEndConditions": [],
+                "informationalBenefits": [
+                    "Vitesse +6 m (plus 1,50 m par niveau supérieur), aucun déplacement ne provoque d’attaque d’opportunité ; dégâts de feu au passage selon emplacement."
+                ]
+            },
+            "manualEndConditions": [],
+            "equipmentConditions": []
+        },
+        {
+            "spellImportKey": "aidedd-2014:frappe-piegeuse",
+            "name": "Frappe piégeuse",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 0,
+            "informationalBenefits": [
+                "Prochaine touche avec une arme : déclenchement des lianes ; suivre entrave, dégâts et libération de la cible manuellement.",
+                "Surincantation : Si vous lancez ce sort en utilisant un emplacement de sort de niveau 2 ou supérieur, les dégâts augmentent de 1d6 pour chaque niveau d'emplacement au-delà du niveau 1."
+            ],
+            "modifiers": [],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "expectedDefinition": {
+                "key": "import-spell-b0e80c94942ee512c4c9619d0e9bade6",
+                "name": "Frappe piégeuse",
+                "target": "self",
+                "version": 1,
+                "modifiers": [],
+                "sourceKey": "aidedd-2014:frappe-piegeuse",
+                "sourceType": "spell",
+                "concentration": true,
+                "durationLabel": "concentration, jusqu'à 1 minute",
+                "endOnLongRest": false,
+                "manualRemoval": true,
+                "stackingGroup": "import-spell-b0e80c94942ee512c4c9619d0e9bade6",
+                "endOnShortRest": false,
+                "stackingPolicy": "coexist",
+                "spellApplication": {
+                    "baseLevel": 1,
+                    "importKey": "aidedd-2014:frappe-piegeuse",
+                    "maximumTargets": 1,
+                    "additionalTargetsPerLevel": 0
+                },
+                "equipmentConditions": [],
+                "manualEndConditions": [],
+                "informationalBenefits": [
+                    "Prochaine touche avec une arme : déclenchement des lianes ; suivre entrave, dégâts et libération de la cible manuellement."
+                ]
+            },
+            "manualEndConditions": [],
+            "equipmentConditions": []
+        },
+        {
+            "spellImportKey": "aidedd-2014:frayeur",
+            "name": "Frayeur",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 1,
+            "informationalBenefits": [
+                "Effrayé par le lanceur ; sauvegarde de Sagesse en fin de tour.",
+                "Rappel de suivi : le lancement ne résout ni attaque, ni sauvegarde, ni immunité. Ne conserver cet effet que sur les cibles effectivement affectées ; retirer après une sauvegarde libératrice ou une autre condition de fin.",
+                "Surincantation (résolution manuelle hors nombre de cibles) : Lorsque vous lancez ce sort en utilisant un emplacement de sort de niveau 2 ou supérieur, vous pouvez cibler une créature supplémentaire pour chaque niveau d'emplacement au-delà du niveau 1. Les créatures doivent être à 9 mètres ou moins les unes des autres lorsque vous les ciblez."
+            ],
+            "modifiers": [],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "expectedDefinition": {
+                "key": "import-spell-fcc3fef153130a8b8a41cfbd6636a805",
+                "name": "Frayeur",
+                "target": "character",
+                "version": 1,
+                "modifiers": [],
+                "sourceKey": "aidedd-2014:frayeur",
+                "sourceType": "spell",
+                "concentration": true,
+                "durationLabel": "concentration, jusqu'à 1 minute",
+                "endOnLongRest": false,
+                "manualRemoval": true,
+                "stackingGroup": "import-spell-fcc3fef153130a8b8a41cfbd6636a805",
+                "endOnShortRest": false,
+                "stackingPolicy": "coexist",
+                "spellApplication": {
+                    "baseLevel": 1,
+                    "importKey": "aidedd-2014:frayeur",
+                    "maximumTargets": 1,
+                    "additionalTargetsPerLevel": 1
+                },
+                "equipmentConditions": [],
+                "manualEndConditions": [],
+                "informationalBenefits": [
+                    "Effrayé par le lanceur ; sauvegarde de Sagesse en fin de tour."
+                ]
+            },
+            "manualEndConditions": [],
+            "equipmentConditions": []
+        },
+        {
+            "spellImportKey": "aidedd-2014:grande-foulee",
+            "name": "Grande foulée",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 1,
+            "informationalBenefits": [
+                "Vitesse de déplacement augmentée de 3 m.",
+                "Surincantation : Lorsque vous lancez ce sort en utilisant un emplacement de sort de niveau 2 ou supérieur, vous pouvez cibler une créature supplémentaire pour chaque niveau d'emplacement au-delà du niveau 1."
+            ],
+            "modifiers": [
+                {
+                    "key": "walking-speed-bonus",
+                    "type": "walking-speed-bonus",
+                    "value": 3
+                }
+            ],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "expectedDefinition": {
+                "key": "import-spell-faa4beeff0741c6b8d8ea3502cc27ea0",
+                "name": "Grande foulée",
+                "target": "character",
+                "version": 1,
+                "modifiers": [],
+                "sourceKey": "aidedd-2014:grande-foulee",
+                "sourceType": "spell",
+                "concentration": false,
+                "durationLabel": "1 heure",
+                "endOnLongRest": false,
+                "manualRemoval": true,
+                "stackingGroup": "import-spell-faa4beeff0741c6b8d8ea3502cc27ea0",
+                "endOnShortRest": false,
+                "stackingPolicy": "coexist",
+                "spellApplication": {
+                    "baseLevel": 1,
+                    "importKey": "aidedd-2014:grande-foulee",
+                    "maximumTargets": 1,
+                    "additionalTargetsPerLevel": 1
+                },
+                "equipmentConditions": [],
+                "manualEndConditions": [],
+                "informationalBenefits": [
+                    "Vitesse de déplacement augmentée de 3 m."
+                ]
+            },
+            "manualEndConditions": [],
+            "equipmentConditions": []
+        },
+        {
+            "spellImportKey": "aidedd-2014:grele-d-epines",
+            "name": "Grêle d'épines",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 0,
+            "informationalBenefits": [
+                "Prochaine touche avec une arme à distance : déclenchement de la pluie d’épines. Terminer après déclenchement.",
+                "Surincantation : Si vous lancez ce sort en utilisant un emplacement de sort de niveau 2 ou supérieur, les dégâts augmentent de 1d10 pour chaque niveau d'emplacement au-delà du niveau 1 (jusqu'à un maximum de 6d10)."
+            ],
+            "modifiers": [],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "expectedDefinition": {
+                "key": "import-spell-0121f287f0913a1676266c13be9c8751",
+                "name": "Grêle d'épines",
+                "target": "self",
+                "version": 1,
+                "modifiers": [],
+                "sourceKey": "aidedd-2014:grele-d-epines",
+                "sourceType": "spell",
+                "concentration": true,
+                "durationLabel": "concentration, jusqu'à 1 minute",
+                "endOnLongRest": false,
+                "manualRemoval": true,
+                "stackingGroup": "import-spell-0121f287f0913a1676266c13be9c8751",
+                "endOnShortRest": false,
+                "stackingPolicy": "coexist",
+                "spellApplication": {
+                    "baseLevel": 1,
+                    "importKey": "aidedd-2014:grele-d-epines",
+                    "maximumTargets": 1,
+                    "additionalTargetsPerLevel": 0
+                },
+                "equipmentConditions": [],
+                "manualEndConditions": [],
+                "informationalBenefits": [
+                    "Prochaine touche avec une arme à distance : déclenchement de la pluie d’épines. Terminer après déclenchement."
+                ]
+            },
+            "manualEndConditions": [],
+            "equipmentConditions": []
+        },
+        {
+            "spellImportKey": "aidedd-2014:hate",
+            "name": "Hâte",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 0,
+            "informationalBenefits": [
+                "Vitesse doublée, CA +2, avantage aux sauvegardes de Dextérité, action supplémentaire limitée ; léthargie à la fin.",
+                "Automatisé : +2 CA et avantage aux sauvegardes de Dextérité. Vitesse doublée et action supplémentaire à gérer manuellement ; léthargie pendant un tour à la fin."
+            ],
+            "modifiers": [
+                {
+                    "key": "armor-class-bonus",
+                    "type": "armor-class-bonus",
+                    "value": 2
+                },
+                {
+                    "key": "saving-throw-advantage-dexterity",
+                    "type": "saving-throw-advantage",
+                    "scope": "dexterity"
+                }
+            ],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "expectedDefinition": {
+                "key": "import-spell-aab7b1ea4d567938cb9f9301de65c913",
+                "name": "Hâte",
+                "target": "character",
+                "version": 1,
+                "modifiers": [],
+                "sourceKey": "aidedd-2014:hate",
+                "sourceType": "spell",
+                "concentration": true,
+                "durationLabel": "concentration, jusqu'à 1 minute",
+                "endOnLongRest": false,
+                "manualRemoval": true,
+                "stackingGroup": "import-spell-aab7b1ea4d567938cb9f9301de65c913",
+                "endOnShortRest": false,
+                "stackingPolicy": "coexist",
+                "spellApplication": {
+                    "baseLevel": 3,
+                    "importKey": "aidedd-2014:hate",
+                    "maximumTargets": 1,
+                    "additionalTargetsPerLevel": 0
+                },
+                "equipmentConditions": [],
+                "manualEndConditions": [],
+                "informationalBenefits": [
+                    "Vitesse doublée, CA +2, avantage aux sauvegardes de Dextérité, action supplémentaire limitée ; léthargie à la fin."
+                ]
+            },
+            "manualEndConditions": [],
+            "equipmentConditions": []
+        },
+        {
+            "spellImportKey": "aidedd-2014:heroisme",
+            "name": "Héroïsme",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 1,
+            "informationalBenefits": [
+                "Immunité à la peur ; PV temporaires égaux au modificateur d’incantation au début de chaque tour. Fin : perdre les PV temporaires restants du sort.",
+                "Surincantation : Lorsque vous lancez ce sort en utilisant un emplacement de sort de niveau 2 ou supérieur, vous pouvez cibler une créature supplémentaire pour chaque niveau d'emplacement au-delà du niveau 1."
+            ],
+            "modifiers": [],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "expectedDefinition": {
+                "key": "import-spell-1f7730cc067b3ece6718ad5c19ab98d0",
+                "name": "Héroïsme",
+                "target": "character",
+                "version": 1,
+                "modifiers": [],
+                "sourceKey": "aidedd-2014:heroisme",
+                "sourceType": "spell",
+                "concentration": true,
+                "durationLabel": "concentration, jusqu'à 1 minute",
+                "endOnLongRest": false,
+                "manualRemoval": true,
+                "stackingGroup": "import-spell-1f7730cc067b3ece6718ad5c19ab98d0",
+                "endOnShortRest": false,
+                "stackingPolicy": "coexist",
+                "spellApplication": {
+                    "baseLevel": 1,
+                    "importKey": "aidedd-2014:heroisme",
+                    "maximumTargets": 1,
+                    "additionalTargetsPerLevel": 1
+                },
+                "equipmentConditions": [],
+                "manualEndConditions": [],
+                "informationalBenefits": [
+                    "Immunité à la peur ; PV temporaires égaux au modificateur d’incantation au début de chaque tour. Fin : perdre les PV temporaires restants du sort."
+                ]
+            },
+            "manualEndConditions": [],
+            "equipmentConditions": []
+        },
+        {
+            "spellImportKey": "aidedd-2014:immobilisation-de-monstre",
+            "name": "Immobilisation de monstre",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 1,
+            "informationalBenefits": [
+                "Paralysé ; sauvegarde de Sagesse en fin de tour.",
+                "Rappel de suivi : le lancement ne résout ni attaque, ni sauvegarde, ni immunité. Ne conserver cet effet que sur les cibles effectivement affectées ; retirer après une sauvegarde libératrice ou une autre condition de fin.",
+                "Surincantation (résolution manuelle hors nombre de cibles) : Lorsque vous lancez ce sort en utilisant un emplacement de sort de niveau 6 ou supérieur, vous pouvez cibler une créature supplémentaire pour chaque niveau d'emplacement au-delà du niveau 5. Les créatures doivent toutes être à 9 mètres les unes des autres quand vous les ciblez."
+            ],
+            "modifiers": [],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "expectedDefinition": {
+                "key": "import-spell-a76f8cd82f8e299559188a481729d01a",
+                "name": "Immobilisation de monstre",
+                "target": "character",
+                "version": 1,
+                "modifiers": [],
+                "sourceKey": "aidedd-2014:immobilisation-de-monstre",
+                "sourceType": "spell",
+                "concentration": true,
+                "durationLabel": "concentration, jusqu'à 1 minute",
+                "endOnLongRest": false,
+                "manualRemoval": true,
+                "stackingGroup": "import-spell-a76f8cd82f8e299559188a481729d01a",
+                "endOnShortRest": false,
+                "stackingPolicy": "coexist",
+                "spellApplication": {
+                    "baseLevel": 5,
+                    "importKey": "aidedd-2014:immobilisation-de-monstre",
+                    "maximumTargets": 1,
+                    "additionalTargetsPerLevel": 1
+                },
+                "equipmentConditions": [],
+                "manualEndConditions": [],
+                "informationalBenefits": [
+                    "Paralysé ; sauvegarde de Sagesse en fin de tour."
+                ]
+            },
+            "manualEndConditions": [],
+            "equipmentConditions": []
+        },
+        {
+            "spellImportKey": "aidedd-2014:immolation",
+            "name": "Immolation",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 0,
+            "informationalBenefits": [
+                "En flammes ; dégâts de feu et sauvegarde de Dextérité en fin de tour.",
+                "Rappel de suivi : le lancement ne résout ni attaque, ni sauvegarde, ni immunité. Ne conserver cet effet que sur les cibles effectivement affectées ; retirer après une sauvegarde libératrice ou une autre condition de fin."
+            ],
+            "modifiers": [],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "expectedDefinition": {
+                "key": "import-spell-eccc7dd3ff4a63c9b107d608d6fbd3af",
+                "name": "Immolation",
+                "target": "character",
+                "version": 1,
+                "modifiers": [],
+                "sourceKey": "aidedd-2014:immolation",
+                "sourceType": "spell",
+                "concentration": true,
+                "durationLabel": "concentration, jusqu'à 1 minute",
+                "endOnLongRest": false,
+                "manualRemoval": true,
+                "stackingGroup": "import-spell-eccc7dd3ff4a63c9b107d608d6fbd3af",
+                "endOnShortRest": false,
+                "stackingPolicy": "coexist",
+                "spellApplication": {
+                    "baseLevel": 5,
+                    "importKey": "aidedd-2014:immolation",
+                    "maximumTargets": 1,
+                    "additionalTargetsPerLevel": 0
+                },
+                "equipmentConditions": [],
+                "manualEndConditions": [],
+                "informationalBenefits": [
+                    "En flammes ; dégâts de feu et sauvegarde de Dextérité en fin de tour."
+                ]
+            },
+            "manualEndConditions": [],
+            "equipmentConditions": []
+        },
+        {
+            "spellImportKey": "aidedd-2014:invisibilite",
+            "name": "Invisibilité",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 1,
+            "informationalBenefits": [
+                "Invisible avec équipement porté ; fin pour la cible si elle attaque ou lance un sort.",
+                "Surincantation : Lorsque vous lancez ce sort en utilisant un emplacement de sort de niveau 3 ou supérieur, vous pouvez cibler une créature supplémentaire pour chaque niveau d'emplacement au-delà du niveau 2."
+            ],
+            "modifiers": [],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "expectedDefinition": {
+                "key": "import-spell-4811ab6536312a4bda5d3536bada54e0",
+                "name": "Invisibilité",
+                "target": "character",
+                "version": 1,
+                "modifiers": [],
+                "sourceKey": "aidedd-2014:invisibilite",
+                "sourceType": "spell",
+                "concentration": true,
+                "durationLabel": "concentration, jusqu'à 1 heure",
+                "endOnLongRest": false,
+                "manualRemoval": true,
+                "stackingGroup": "import-spell-4811ab6536312a4bda5d3536bada54e0",
+                "endOnShortRest": false,
+                "stackingPolicy": "coexist",
+                "spellApplication": {
+                    "baseLevel": 2,
+                    "importKey": "aidedd-2014:invisibilite",
+                    "maximumTargets": 1,
+                    "additionalTargetsPerLevel": 1
+                },
+                "equipmentConditions": [],
+                "manualEndConditions": [],
+                "informationalBenefits": [
+                    "Invisible avec équipement porté ; fin pour la cible si elle attaque ou lance un sort."
+                ]
+            },
+            "manualEndConditions": [],
+            "equipmentConditions": []
+        },
+        {
+            "spellImportKey": "aidedd-2014:invulnerabilite",
+            "name": "Invulnérabilité",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 0,
+            "informationalBenefits": [
+                "Immunité à tous les dégâts."
+            ],
+            "modifiers": [
+                {
+                    "key": "damage-immunity-acid",
+                    "type": "damage-immunity",
+                    "scope": "acid"
+                },
+                {
+                    "key": "damage-immunity-bludgeoning",
+                    "type": "damage-immunity",
+                    "scope": "bludgeoning"
+                },
+                {
+                    "key": "damage-immunity-cold",
+                    "type": "damage-immunity",
+                    "scope": "cold"
+                },
+                {
+                    "key": "damage-immunity-fire",
+                    "type": "damage-immunity",
+                    "scope": "fire"
+                },
+                {
+                    "key": "damage-immunity-force",
+                    "type": "damage-immunity",
+                    "scope": "force"
+                },
+                {
+                    "key": "damage-immunity-lightning",
+                    "type": "damage-immunity",
+                    "scope": "lightning"
+                },
+                {
+                    "key": "damage-immunity-necrotic",
+                    "type": "damage-immunity",
+                    "scope": "necrotic"
+                },
+                {
+                    "key": "damage-immunity-piercing",
+                    "type": "damage-immunity",
+                    "scope": "piercing"
+                },
+                {
+                    "key": "damage-immunity-poison",
+                    "type": "damage-immunity",
+                    "scope": "poison"
+                },
+                {
+                    "key": "damage-immunity-psychic",
+                    "type": "damage-immunity",
+                    "scope": "psychic"
+                },
+                {
+                    "key": "damage-immunity-radiant",
+                    "type": "damage-immunity",
+                    "scope": "radiant"
+                },
+                {
+                    "key": "damage-immunity-slashing",
+                    "type": "damage-immunity",
+                    "scope": "slashing"
+                },
+                {
+                    "key": "damage-immunity-thunder",
+                    "type": "damage-immunity",
+                    "scope": "thunder"
+                }
+            ],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "expectedDefinition": {
+                "key": "import-spell-0a2c9d3da7da2c08ffcc53c273ec1bf5",
+                "name": "Invulnérabilité",
+                "target": "self",
+                "version": 1,
+                "modifiers": [],
+                "sourceKey": "aidedd-2014:invulnerabilite",
+                "sourceType": "spell",
+                "concentration": true,
+                "durationLabel": "concentration, jusqu'à 10 minutes",
+                "endOnLongRest": false,
+                "manualRemoval": true,
+                "stackingGroup": "import-spell-0a2c9d3da7da2c08ffcc53c273ec1bf5",
+                "endOnShortRest": false,
+                "stackingPolicy": "coexist",
+                "spellApplication": {
+                    "baseLevel": 9,
+                    "importKey": "aidedd-2014:invulnerabilite",
+                    "maximumTargets": 1,
+                    "additionalTargetsPerLevel": 0
+                },
+                "equipmentConditions": [],
+                "manualEndConditions": [],
+                "informationalBenefits": [
+                    "Immunité à tous les dégâts."
+                ]
+            },
+            "manualEndConditions": [],
+            "equipmentConditions": []
+        },
+        {
+            "spellImportKey": "aidedd-2014:lame-d-ombres",
+            "name": "Lame d'ombres",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 0,
+            "informationalBenefits": [
+                "Épée magique psychique, finesse, légère, lancer ; avantage en lumière faible ou ténèbres. Dégâts selon emplacement.",
+                "Surincantation : Lorsque vous lancez ce sort en utilisant un emplacement de sort de niveau 3 ou 4, les dégâts passent à 3d8. Lorsque vous le lancez en utilisant un emplacement de sort de niveau 5 ou 6, les dégâts passent à 4d8. Lorsque vous le lancez en utilisant un emplacement de sort de niveau 7 ou plus, les dégâts passent à 5d8."
+            ],
+            "modifiers": [],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "expectedDefinition": {
+                "key": "import-spell-8bad8a18a36ebf27efae74b591c0ef06",
+                "name": "Lame d'ombres",
+                "target": "self",
+                "version": 1,
+                "modifiers": [],
+                "sourceKey": "aidedd-2014:lame-d-ombres",
+                "sourceType": "spell",
+                "concentration": true,
+                "durationLabel": "concentration, jusqu'à 1 minute",
+                "endOnLongRest": false,
+                "manualRemoval": true,
+                "stackingGroup": "import-spell-8bad8a18a36ebf27efae74b591c0ef06",
+                "endOnShortRest": false,
+                "stackingPolicy": "coexist",
+                "spellApplication": {
+                    "baseLevel": 2,
+                    "importKey": "aidedd-2014:lame-d-ombres",
+                    "maximumTargets": 1,
+                    "additionalTargetsPerLevel": 0
+                },
+                "equipmentConditions": [],
+                "manualEndConditions": [],
+                "informationalBenefits": [
+                    "Épée magique psychique, finesse, légère, lancer ; avantage en lumière faible ou ténèbres. Dégâts selon emplacement."
+                ]
+            },
+            "manualEndConditions": [],
+            "equipmentConditions": []
+        },
+        {
+            "spellImportKey": "aidedd-2014:lame-de-feu",
+            "name": "Lame de feu",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 0,
+            "informationalBenefits": [
+                "Lame de feu : action pour attaque de sort de mêlée, dégâts selon emplacement ; lumière.",
+                "Surincantation : Lorsque vous lancez ce sort en utilisant un emplacement de sort de niveau 4 ou supérieur, les dégâts augmentent de 1d6 tous les 2 niveaux d'emplacement au-dessus du niveau 2."
+            ],
+            "modifiers": [],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "expectedDefinition": {
+                "key": "import-spell-21845e0337abd1ae169de471acd63288",
+                "name": "Lame de feu",
+                "target": "self",
+                "version": 1,
+                "modifiers": [],
+                "sourceKey": "aidedd-2014:lame-de-feu",
+                "sourceType": "spell",
+                "concentration": true,
+                "durationLabel": "concentration, jusqu'à 10 minutes",
+                "endOnLongRest": false,
+                "manualRemoval": true,
+                "stackingGroup": "import-spell-21845e0337abd1ae169de471acd63288",
+                "endOnShortRest": false,
+                "stackingPolicy": "coexist",
+                "spellApplication": {
+                    "baseLevel": 2,
+                    "importKey": "aidedd-2014:lame-de-feu",
+                    "maximumTargets": 1,
+                    "additionalTargetsPerLevel": 0
+                },
+                "equipmentConditions": [],
+                "manualEndConditions": [],
+                "informationalBenefits": [
+                    "Lame de feu : action pour attaque de sort de mêlée, dégâts selon emplacement ; lumière."
+                ]
+            },
+            "manualEndConditions": [],
+            "equipmentConditions": []
+        },
+        {
+            "spellImportKey": "aidedd-2014:lenteur",
+            "name": "Lenteur",
+            "application": "on-cast",
+            "maximumTargets": 6,
+            "additionalTargetsPerLevel": 0,
+            "informationalBenefits": [
+                "Vitesse divisée par deux, −2 CA et sauvegardes de Dextérité, pas de réaction ; restrictions d’actions et d’incantation. Sauvegarde en fin de tour.",
+                "Rappel de suivi : le lancement ne résout ni attaque, ni sauvegarde, ni immunité. Ne conserver cet effet que sur les cibles effectivement affectées ; retirer après une sauvegarde libératrice ou une autre condition de fin.",
+                "Seul le malus de sauvegarde de Dextérité est automatique ; −2 CA et vitesse divisée par deux restent manuels."
+            ],
+            "modifiers": [
+                {
+                    "key": "dexterity-save",
+                    "type": "saving-throw-bonus",
+                    "scope": "dexterity",
+                    "value": -2
+                }
+            ],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "expectedDefinition": {
+                "key": "import-spell-e64fcaae19311b62b807becf1ff5e3f6",
+                "name": "Lenteur",
+                "target": "character",
+                "version": 1,
+                "modifiers": [],
+                "sourceKey": "aidedd-2014:lenteur",
+                "sourceType": "spell",
+                "concentration": true,
+                "durationLabel": "concentration, jusqu'à 1 minute",
+                "endOnLongRest": false,
+                "manualRemoval": true,
+                "stackingGroup": "import-spell-e64fcaae19311b62b807becf1ff5e3f6",
+                "endOnShortRest": false,
+                "stackingPolicy": "coexist",
+                "spellApplication": {
+                    "baseLevel": 3,
+                    "importKey": "aidedd-2014:lenteur",
+                    "maximumTargets": 6,
+                    "additionalTargetsPerLevel": 0
+                },
+                "equipmentConditions": [],
+                "manualEndConditions": [],
+                "informationalBenefits": [
+                    "Vitesse divisée par deux, −2 CA et sauvegardes de Dextérité, pas de réaction ; restrictions d’actions et d’incantation. Sauvegarde en fin de tour."
+                ]
+            },
+            "manualEndConditions": [],
+            "equipmentConditions": []
+        },
+        {
+            "spellImportKey": "aidedd-2014:lien-telepathique-de-rary",
+            "name": "Lien télépathique de Rary",
+            "application": "on-cast",
+            "maximumTargets": 8,
+            "additionalTargetsPerLevel": 0,
+            "informationalBenefits": [
+                "Communication télépathique entre les bénéficiaires sur le même plan.",
+                "Choisir jusqu’à huit créatures consentantes, dont le lanceur seulement s’il est sélectionné ; Intelligence au moins 3."
+            ],
+            "modifiers": [],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "expectedDefinition": {
+                "key": "import-spell-cd115e4115ef12e1b00da11ceb520ddc",
+                "name": "Lien télépathique de Rary",
+                "target": "character",
+                "version": 1,
+                "modifiers": [],
+                "sourceKey": "aidedd-2014:lien-telepathique-de-rary",
+                "sourceType": "spell",
+                "concentration": false,
+                "durationLabel": "1 heure",
+                "endOnLongRest": false,
+                "manualRemoval": true,
+                "stackingGroup": "import-spell-cd115e4115ef12e1b00da11ceb520ddc",
+                "endOnShortRest": false,
+                "stackingPolicy": "coexist",
+                "spellApplication": {
+                    "baseLevel": 5,
+                    "importKey": "aidedd-2014:lien-telepathique-de-rary",
+                    "maximumTargets": 8,
+                    "additionalTargetsPerLevel": 0
+                },
+                "equipmentConditions": [],
+                "manualEndConditions": [],
+                "informationalBenefits": [
+                    "Communication télépathique entre les bénéficiaires sur le même plan."
+                ]
+            },
+            "manualEndConditions": [],
+            "equipmentConditions": []
+        },
+        {
+            "spellImportKey": "aidedd-2014:minuscules-meteores-de-melf",
+            "name": "Minuscules météores de Melf",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 0,
+            "informationalBenefits": [
+                "Six météores (plus deux par niveau supérieur) ; lancer un ou deux par action bonus aux tours suivants.",
+                "Surincantation : Lorsque vous lancez ce sort en utilisant un emplacement de sort de niveau 4 ou supérieur, le nombre de météores créés augmente de deux pour chaque niveau d'emplacement au-delà du niveau 3."
+            ],
+            "modifiers": [],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "expectedDefinition": {
+                "key": "import-spell-3d04efa06abee69dd8678bab20d85203",
+                "name": "Minuscules météores de Melf",
+                "target": "self",
+                "version": 1,
+                "modifiers": [],
+                "sourceKey": "aidedd-2014:minuscules-meteores-de-melf",
+                "sourceType": "spell",
+                "concentration": true,
+                "durationLabel": "concentration, jusqu'à 10 minutes",
+                "endOnLongRest": false,
+                "manualRemoval": true,
+                "stackingGroup": "import-spell-3d04efa06abee69dd8678bab20d85203",
+                "endOnShortRest": false,
+                "stackingPolicy": "coexist",
+                "spellApplication": {
+                    "baseLevel": 3,
+                    "importKey": "aidedd-2014:minuscules-meteores-de-melf",
+                    "maximumTargets": 1,
+                    "additionalTargetsPerLevel": 0
+                },
+                "equipmentConditions": [],
+                "manualEndConditions": [],
+                "informationalBenefits": [
+                    "Six météores (plus deux par niveau supérieur) ; lancer un ou deux par action bonus aux tours suivants."
+                ]
+            },
+            "manualEndConditions": [],
+            "equipmentConditions": []
+        },
+        {
+            "spellImportKey": "aidedd-2014:mort-simulee",
+            "name": "Mort simulée",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 0,
+            "informationalBenefits": [
+                "État cataleptique, aveuglé, neutralisé, vitesse nulle ; résistance sauf psychique et suspension des effets de poison et maladie.",
+                "Résistances automatisées. Aveuglement, incapacité à agir, vitesse nulle et suspension des maladies/poisons restent à gérer manuellement."
+            ],
+            "modifiers": [
+                {
+                    "key": "damage-resistance-acid",
+                    "type": "damage-resistance",
+                    "scope": "acid"
+                },
+                {
+                    "key": "damage-resistance-bludgeoning",
+                    "type": "damage-resistance",
+                    "scope": "bludgeoning"
+                },
+                {
+                    "key": "damage-resistance-cold",
+                    "type": "damage-resistance",
+                    "scope": "cold"
+                },
+                {
+                    "key": "damage-resistance-fire",
+                    "type": "damage-resistance",
+                    "scope": "fire"
+                },
+                {
+                    "key": "damage-resistance-force",
+                    "type": "damage-resistance",
+                    "scope": "force"
+                },
+                {
+                    "key": "damage-resistance-lightning",
+                    "type": "damage-resistance",
+                    "scope": "lightning"
+                },
+                {
+                    "key": "damage-resistance-necrotic",
+                    "type": "damage-resistance",
+                    "scope": "necrotic"
+                },
+                {
+                    "key": "damage-resistance-piercing",
+                    "type": "damage-resistance",
+                    "scope": "piercing"
+                },
+                {
+                    "key": "damage-resistance-poison",
+                    "type": "damage-resistance",
+                    "scope": "poison"
+                },
+                {
+                    "key": "damage-resistance-radiant",
+                    "type": "damage-resistance",
+                    "scope": "radiant"
+                },
+                {
+                    "key": "damage-resistance-slashing",
+                    "type": "damage-resistance",
+                    "scope": "slashing"
+                },
+                {
+                    "key": "damage-resistance-thunder",
+                    "type": "damage-resistance",
+                    "scope": "thunder"
+                }
+            ],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "expectedDefinition": {
+                "key": "import-spell-69e2f83f22e4c49d41c97cc546664a7a",
+                "name": "Mort simulée",
+                "target": "character",
+                "version": 1,
+                "modifiers": [],
+                "sourceKey": "aidedd-2014:mort-simulee",
+                "sourceType": "spell",
+                "concentration": false,
+                "durationLabel": "1 heure",
+                "endOnLongRest": false,
+                "manualRemoval": true,
+                "stackingGroup": "import-spell-69e2f83f22e4c49d41c97cc546664a7a",
+                "endOnShortRest": false,
+                "stackingPolicy": "coexist",
+                "spellApplication": {
+                    "baseLevel": 3,
+                    "importKey": "aidedd-2014:mort-simulee",
+                    "maximumTargets": 1,
+                    "additionalTargetsPerLevel": 0
+                },
+                "equipmentConditions": [],
+                "manualEndConditions": [],
+                "informationalBenefits": [
+                    "État cataleptique, aveuglé, neutralisé, vitesse nulle ; résistance sauf psychique et suspension des effets de poison et maladie."
+                ]
+            },
+            "manualEndConditions": [],
+            "equipmentConditions": []
+        },
+        {
+            "spellImportKey": "aidedd-2014:mot-de-pouvoir-douloureux",
+            "name": "Mot de pouvoir douloureux",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 0,
+            "informationalBenefits": [
+                "Si applicable : vitesse limitée à 3 m, désavantages aux attaques, tests et sauvegardes hors Constitution ; sauvegarde de Constitution pour incanter et en fin de tour.",
+                "Rappel de suivi : le lancement ne résout ni attaque, ni sauvegarde, ni immunité. Ne conserver cet effet que sur les cibles effectivement affectées ; retirer après une sauvegarde libératrice ou une autre condition de fin.",
+                "L’exception concerne seulement les sauvegardes de Constitution, pas les tests de Constitution. Vérifier 100 PV maximum et absence d’immunité au charme."
+            ],
+            "modifiers": [
+                {
+                    "key": "ability-check-disadvantage-strength",
+                    "type": "ability-check-disadvantage",
+                    "scope": "strength"
+                },
+                {
+                    "key": "ability-check-disadvantage-dexterity",
+                    "type": "ability-check-disadvantage",
+                    "scope": "dexterity"
+                },
+                {
+                    "key": "ability-check-disadvantage-constitution",
+                    "type": "ability-check-disadvantage",
+                    "scope": "constitution"
+                },
+                {
+                    "key": "ability-check-disadvantage-intelligence",
+                    "type": "ability-check-disadvantage",
+                    "scope": "intelligence"
+                },
+                {
+                    "key": "ability-check-disadvantage-wisdom",
+                    "type": "ability-check-disadvantage",
+                    "scope": "wisdom"
+                },
+                {
+                    "key": "ability-check-disadvantage-charisma",
+                    "type": "ability-check-disadvantage",
+                    "scope": "charisma"
+                },
+                {
+                    "key": "saving-throw-disadvantage-strength",
+                    "type": "saving-throw-disadvantage",
+                    "scope": "strength"
+                },
+                {
+                    "key": "saving-throw-disadvantage-dexterity",
+                    "type": "saving-throw-disadvantage",
+                    "scope": "dexterity"
+                },
+                {
+                    "key": "saving-throw-disadvantage-intelligence",
+                    "type": "saving-throw-disadvantage",
+                    "scope": "intelligence"
+                },
+                {
+                    "key": "saving-throw-disadvantage-wisdom",
+                    "type": "saving-throw-disadvantage",
+                    "scope": "wisdom"
+                },
+                {
+                    "key": "saving-throw-disadvantage-charisma",
+                    "type": "saving-throw-disadvantage",
+                    "scope": "charisma"
+                }
+            ],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "expectedDefinition": {
+                "key": "import-spell-56329c12584c33792a871552b870fc75",
+                "name": "Mot de pouvoir douloureux",
+                "target": "character",
+                "version": 1,
+                "modifiers": [],
+                "sourceKey": "aidedd-2014:mot-de-pouvoir-douloureux",
+                "sourceType": "spell",
+                "concentration": false,
+                "durationLabel": "instantanée",
+                "endOnLongRest": false,
+                "manualRemoval": true,
+                "stackingGroup": "import-spell-56329c12584c33792a871552b870fc75",
+                "endOnShortRest": false,
+                "stackingPolicy": "coexist",
+                "spellApplication": {
+                    "baseLevel": 7,
+                    "importKey": "aidedd-2014:mot-de-pouvoir-douloureux",
+                    "maximumTargets": 1,
+                    "additionalTargetsPerLevel": 0
+                },
+                "equipmentConditions": [],
+                "manualEndConditions": [],
+                "informationalBenefits": [
+                    "Si applicable : vitesse limitée à 3 m, désavantages aux attaques, tests et sauvegardes hors Constitution ; sauvegarde de Constitution pour incanter et en fin de tour."
+                ]
+            },
+            "manualEndConditions": [],
+            "equipmentConditions": []
+        },
+        {
+            "spellImportKey": "aidedd-2014:ombre-d-egarement",
+            "name": "Ombre d'égarement",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 0,
+            "informationalBenefits": [
+                "Fortement obscurci pour autrui, résistance radiant, 2d8 nécrotique de riposte aux attaques proches qui touchent."
+            ],
+            "modifiers": [
+                {
+                    "key": "damage-resistance-radiant",
+                    "type": "damage-resistance",
+                    "scope": "radiant"
+                }
+            ],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "expectedDefinition": {
+                "key": "import-spell-3a44657ef5e776100f73d63c1eaa9a64",
+                "name": "Ombre d'égarement",
+                "target": "self",
+                "version": 1,
+                "modifiers": [],
+                "sourceKey": "aidedd-2014:ombre-d-egarement",
+                "sourceType": "spell",
+                "concentration": true,
+                "durationLabel": "concentration, jusqu'à 1 minute",
+                "endOnLongRest": false,
+                "manualRemoval": true,
+                "stackingGroup": "import-spell-3a44657ef5e776100f73d63c1eaa9a64",
+                "endOnShortRest": false,
+                "stackingPolicy": "coexist",
+                "spellApplication": {
+                    "baseLevel": 4,
+                    "importKey": "aidedd-2014:ombre-d-egarement",
+                    "maximumTargets": 1,
+                    "additionalTargetsPerLevel": 0
+                },
+                "equipmentConditions": [],
+                "manualEndConditions": [],
+                "informationalBenefits": [
+                    "Fortement obscurci pour autrui, résistance radiant, 2d8 nécrotique de riposte aux attaques proches qui touchent."
+                ]
+            },
+            "manualEndConditions": [],
+            "equipmentConditions": []
+        },
+        {
+            "spellImportKey": "aidedd-2014:premonition",
+            "name": "Prémonition",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 0,
+            "informationalBenefits": [
+                "Impossible d’être surpris ; avantage aux attaques, tests et sauvegardes ; désavantage aux attaques contre la cible.",
+                "Avantages aux tests et sauvegardes automatisés. Surprise, attaques et désavantage des attaquants restent manuels."
+            ],
+            "modifiers": [
+                {
+                    "key": "saving-throw-advantage-strength",
+                    "type": "saving-throw-advantage",
+                    "scope": "strength"
+                },
+                {
+                    "key": "saving-throw-advantage-dexterity",
+                    "type": "saving-throw-advantage",
+                    "scope": "dexterity"
+                },
+                {
+                    "key": "saving-throw-advantage-constitution",
+                    "type": "saving-throw-advantage",
+                    "scope": "constitution"
+                },
+                {
+                    "key": "saving-throw-advantage-intelligence",
+                    "type": "saving-throw-advantage",
+                    "scope": "intelligence"
+                },
+                {
+                    "key": "saving-throw-advantage-wisdom",
+                    "type": "saving-throw-advantage",
+                    "scope": "wisdom"
+                },
+                {
+                    "key": "saving-throw-advantage-charisma",
+                    "type": "saving-throw-advantage",
+                    "scope": "charisma"
+                },
+                {
+                    "key": "ability-check-advantage-strength",
+                    "type": "ability-check-advantage",
+                    "scope": "strength"
+                },
+                {
+                    "key": "ability-check-advantage-dexterity",
+                    "type": "ability-check-advantage",
+                    "scope": "dexterity"
+                },
+                {
+                    "key": "ability-check-advantage-constitution",
+                    "type": "ability-check-advantage",
+                    "scope": "constitution"
+                },
+                {
+                    "key": "ability-check-advantage-intelligence",
+                    "type": "ability-check-advantage",
+                    "scope": "intelligence"
+                },
+                {
+                    "key": "ability-check-advantage-wisdom",
+                    "type": "ability-check-advantage",
+                    "scope": "wisdom"
+                },
+                {
+                    "key": "ability-check-advantage-charisma",
+                    "type": "ability-check-advantage",
+                    "scope": "charisma"
+                }
+            ],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "expectedDefinition": {
+                "key": "import-spell-1e935ded002383f253f9229c5f1a4b79",
+                "name": "Prémonition",
+                "target": "character",
+                "version": 1,
+                "modifiers": [],
+                "sourceKey": "aidedd-2014:premonition",
+                "sourceType": "spell",
+                "concentration": false,
+                "durationLabel": "8 heures",
+                "endOnLongRest": false,
+                "manualRemoval": true,
+                "stackingGroup": "import-spell-1e935ded002383f253f9229c5f1a4b79",
+                "endOnShortRest": false,
+                "stackingPolicy": "coexist",
+                "spellApplication": {
+                    "baseLevel": 9,
+                    "importKey": "aidedd-2014:premonition",
+                    "maximumTargets": 1,
+                    "additionalTargetsPerLevel": 0
+                },
+                "equipmentConditions": [],
+                "manualEndConditions": [],
+                "informationalBenefits": [
+                    "Impossible d’être surpris ; avantage aux attaques, tests et sauvegardes ; désavantage aux attaques contre la cible."
+                ]
+            },
+            "manualEndConditions": [
+                "Terminer l’occurrence précédente si le même lanceur lance à nouveau Prémonition, même sur une autre cible."
+            ],
+            "equipmentConditions": []
+        },
+        {
+            "spellImportKey": "aidedd-2014:prison-mentale",
+            "name": "Prison mentale",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 0,
+            "informationalBenefits": [
+                "Entravé par une illusion ; dégâts psychiques supplémentaires si franchissement ou interaction selon le sort.",
+                "Rappel de suivi : le lancement ne résout ni attaque, ni sauvegarde, ni immunité. Ne conserver cet effet que sur les cibles effectivement affectées ; retirer après une sauvegarde libératrice ou une autre condition de fin."
+            ],
+            "modifiers": [],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "expectedDefinition": {
+                "key": "import-spell-1e7eead2b0f468011f23468deab827a4",
+                "name": "Prison mentale",
+                "target": "character",
+                "version": 1,
+                "modifiers": [],
+                "sourceKey": "aidedd-2014:prison-mentale",
+                "sourceType": "spell",
+                "concentration": true,
+                "durationLabel": "concentration, jusqu'à 1 minute",
+                "endOnLongRest": false,
+                "manualRemoval": true,
+                "stackingGroup": "import-spell-1e7eead2b0f468011f23468deab827a4",
+                "endOnShortRest": false,
+                "stackingPolicy": "coexist",
+                "spellApplication": {
+                    "baseLevel": 6,
+                    "importKey": "aidedd-2014:prison-mentale",
+                    "maximumTargets": 1,
+                    "additionalTargetsPerLevel": 0
+                },
+                "equipmentConditions": [],
+                "manualEndConditions": [],
+                "informationalBenefits": [
+                    "Entravé par une illusion ; dégâts psychiques supplémentaires si franchissement ou interaction selon le sort."
+                ]
+            },
+            "manualEndConditions": [],
+            "equipmentConditions": []
+        },
+        {
+            "spellImportKey": "aidedd-2014:protection-contre-le-poison",
+            "name": "Protection contre le poison",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 0,
+            "informationalBenefits": [
+                "Avantage aux sauvegardes contre le poison et résistance aux dégâts de poison.",
+                "Résistance au poison automatisée. Neutralisation du poison et avantage aux seules sauvegardes contre l’empoisonnement restent manuels."
+            ],
+            "modifiers": [
+                {
+                    "key": "damage-resistance-poison",
+                    "type": "damage-resistance",
+                    "scope": "poison"
+                }
+            ],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "expectedDefinition": {
+                "key": "import-spell-c22bf103e32b4f7b7d0237959b37e320",
+                "name": "Protection contre le poison",
+                "target": "character",
+                "version": 1,
+                "modifiers": [],
+                "sourceKey": "aidedd-2014:protection-contre-le-poison",
+                "sourceType": "spell",
+                "concentration": false,
+                "durationLabel": "1 heure",
+                "endOnLongRest": false,
+                "manualRemoval": true,
+                "stackingGroup": "import-spell-c22bf103e32b4f7b7d0237959b37e320",
+                "endOnShortRest": false,
+                "stackingPolicy": "coexist",
+                "spellApplication": {
+                    "baseLevel": 2,
+                    "importKey": "aidedd-2014:protection-contre-le-poison",
+                    "maximumTargets": 1,
+                    "additionalTargetsPerLevel": 0
+                },
+                "equipmentConditions": [],
+                "manualEndConditions": [],
+                "informationalBenefits": [
+                    "Avantage aux sauvegardes contre le poison et résistance aux dégâts de poison."
+                ]
+            },
+            "manualEndConditions": [],
+            "equipmentConditions": []
+        },
+        {
+            "spellImportKey": "aidedd-2014:protection-primordiale",
+            "name": "Protection primordiale",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 0,
+            "informationalBenefits": [
+                "Résistance acide, froid, feu, foudre et tonnerre ; réaction pour immunité temporaire à un type, puis fin du sort.",
+                "La réaction remplace toutes ces résistances par une immunité temporaire : retirer cet effet et gérer cette immunité manuellement jusqu’à la fin du prochain tour."
+            ],
+            "modifiers": [
+                {
+                    "key": "damage-resistance-acid",
+                    "type": "damage-resistance",
+                    "scope": "acid"
+                },
+                {
+                    "key": "damage-resistance-cold",
+                    "type": "damage-resistance",
+                    "scope": "cold"
+                },
+                {
+                    "key": "damage-resistance-fire",
+                    "type": "damage-resistance",
+                    "scope": "fire"
+                },
+                {
+                    "key": "damage-resistance-lightning",
+                    "type": "damage-resistance",
+                    "scope": "lightning"
+                },
+                {
+                    "key": "damage-resistance-thunder",
+                    "type": "damage-resistance",
+                    "scope": "thunder"
+                }
+            ],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "expectedDefinition": {
+                "key": "import-spell-7844ea12e4508e9241252e4afbb6d0f6",
+                "name": "Protection primordiale",
+                "target": "self",
+                "version": 1,
+                "modifiers": [],
+                "sourceKey": "aidedd-2014:protection-primordiale",
+                "sourceType": "spell",
+                "concentration": true,
+                "durationLabel": "concentration, jusqu'à 1 minute",
+                "endOnLongRest": false,
+                "manualRemoval": true,
+                "stackingGroup": "import-spell-7844ea12e4508e9241252e4afbb6d0f6",
+                "endOnShortRest": false,
+                "stackingPolicy": "coexist",
+                "spellApplication": {
+                    "baseLevel": 6,
+                    "importKey": "aidedd-2014:protection-primordiale",
+                    "maximumTargets": 1,
+                    "additionalTargetsPerLevel": 0
+                },
+                "equipmentConditions": [],
+                "manualEndConditions": [],
+                "informationalBenefits": [
+                    "Résistance acide, froid, feu, foudre et tonnerre ; réaction pour immunité temporaire à un type, puis fin du sort."
+                ]
+            },
+            "manualEndConditions": [
+                "Retirer cet effet dès l’utilisation de la réaction d’immunité."
+            ],
+            "equipmentConditions": []
+        },
+        {
+            "spellImportKey": "aidedd-2014:rayon-affaiblissant",
+            "name": "Rayon affaiblissant",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 0,
+            "informationalBenefits": [
+                "Dégâts divisés par deux pour les attaques d’arme utilisant la Force ; sauvegarde de Constitution en fin de tour.",
+                "Rappel de suivi : le lancement ne résout ni attaque, ni sauvegarde, ni immunité. Ne conserver cet effet que sur les cibles effectivement affectées ; retirer après une sauvegarde libératrice ou une autre condition de fin."
+            ],
+            "modifiers": [],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "expectedDefinition": {
+                "key": "import-spell-e9eda752d3a07e834dc25ab1cc7ade0f",
+                "name": "Rayon affaiblissant",
+                "target": "character",
+                "version": 1,
+                "modifiers": [],
+                "sourceKey": "aidedd-2014:rayon-affaiblissant",
+                "sourceType": "spell",
+                "concentration": true,
+                "durationLabel": "concentration, jusqu'à 1 minute",
+                "endOnLongRest": false,
+                "manualRemoval": true,
+                "stackingGroup": "import-spell-e9eda752d3a07e834dc25ab1cc7ade0f",
+                "endOnShortRest": false,
+                "stackingPolicy": "coexist",
+                "spellApplication": {
+                    "baseLevel": 2,
+                    "importKey": "aidedd-2014:rayon-affaiblissant",
+                    "maximumTargets": 1,
+                    "additionalTargetsPerLevel": 0
+                },
+                "equipmentConditions": [],
+                "manualEndConditions": [],
+                "informationalBenefits": [
+                    "Dégâts divisés par deux pour les attaques d’arme utilisant la Force ; sauvegarde de Constitution en fin de tour."
+                ]
+            },
+            "manualEndConditions": [],
+            "equipmentConditions": []
+        },
+        {
+            "spellImportKey": "aidedd-2014:sacre-de-la-glace",
+            "name": "Sacre de la glace",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 0,
+            "informationalBenefits": [
+                "Immunité froid, résistance feu, déplacement sur glace et neige ; aura et attaque de froid selon le sort."
+            ],
+            "modifiers": [
+                {
+                    "key": "damage-immunity-cold",
+                    "type": "damage-immunity",
+                    "scope": "cold"
+                },
+                {
+                    "key": "damage-resistance-fire",
+                    "type": "damage-resistance",
+                    "scope": "fire"
+                }
+            ],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "expectedDefinition": {
+                "key": "import-spell-1a4c1c4e07495ca4ac1a03017f3a087a",
+                "name": "Sacre de la glace",
+                "target": "self",
+                "version": 1,
+                "modifiers": [],
+                "sourceKey": "aidedd-2014:sacre-de-la-glace",
+                "sourceType": "spell",
+                "concentration": true,
+                "durationLabel": "concentration, jusqu'a 10 minutes",
+                "endOnLongRest": false,
+                "manualRemoval": true,
+                "stackingGroup": "import-spell-1a4c1c4e07495ca4ac1a03017f3a087a",
+                "endOnShortRest": false,
+                "stackingPolicy": "coexist",
+                "spellApplication": {
+                    "baseLevel": 6,
+                    "importKey": "aidedd-2014:sacre-de-la-glace",
+                    "maximumTargets": 1,
+                    "additionalTargetsPerLevel": 0
+                },
+                "equipmentConditions": [],
+                "manualEndConditions": [],
+                "informationalBenefits": [
+                    "Immunité froid, résistance feu, déplacement sur glace et neige ; aura et attaque de froid selon le sort."
+                ]
+            },
+            "manualEndConditions": [],
+            "equipmentConditions": []
+        },
+        {
+            "spellImportKey": "aidedd-2014:sacre-des-flammes",
+            "name": "Sacre des flammes",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 0,
+            "informationalBenefits": [
+                "Immunité feu, résistance froid ; aura et action de feu selon le sort."
+            ],
+            "modifiers": [
+                {
+                    "key": "damage-immunity-fire",
+                    "type": "damage-immunity",
+                    "scope": "fire"
+                },
+                {
+                    "key": "damage-resistance-cold",
+                    "type": "damage-resistance",
+                    "scope": "cold"
+                }
+            ],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "expectedDefinition": {
+                "key": "import-spell-f8caadd3005a5db1cdd4b0adcab3b1e2",
+                "name": "Sacre des flammes",
+                "target": "self",
+                "version": 1,
+                "modifiers": [],
+                "sourceKey": "aidedd-2014:sacre-des-flammes",
+                "sourceType": "spell",
+                "concentration": true,
+                "durationLabel": "concentration, jusqu'à 10 minutes",
+                "endOnLongRest": false,
+                "manualRemoval": true,
+                "stackingGroup": "import-spell-f8caadd3005a5db1cdd4b0adcab3b1e2",
+                "endOnShortRest": false,
+                "stackingPolicy": "coexist",
+                "spellApplication": {
+                    "baseLevel": 6,
+                    "importKey": "aidedd-2014:sacre-des-flammes",
+                    "maximumTargets": 1,
+                    "additionalTargetsPerLevel": 0
+                },
+                "equipmentConditions": [],
+                "manualEndConditions": [],
+                "informationalBenefits": [
+                    "Immunité feu, résistance froid ; aura et action de feu selon le sort."
+                ]
+            },
+            "manualEndConditions": [],
+            "equipmentConditions": []
+        },
+        {
+            "spellImportKey": "aidedd-2014:sieste",
+            "name": "Sieste",
+            "application": "on-cast",
+            "maximumTargets": 3,
+            "additionalTargetsPerLevel": 1,
+            "informationalBenefits": [
+                "Inconscient pendant 10 minutes ; repos court si la durée est complète. Fin anticipée si réveillé ou blessé.",
+                "Cibles consentantes uniquement. Le repos court exige 10 minutes complètes ; aucun repos automatique. Une cible ne peut bénéficier de nouveau de ce sort avant un repos long."
+            ],
+            "modifiers": [],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "expectedDefinition": {
+                "key": "import-spell-5e3cde288c674692d908f283e82987fc",
+                "name": "Sieste",
+                "target": "character",
+                "version": 1,
+                "modifiers": [],
+                "sourceKey": "aidedd-2014:sieste",
+                "sourceType": "spell",
+                "concentration": false,
+                "durationLabel": "10 minute",
+                "endOnLongRest": false,
+                "manualRemoval": true,
+                "stackingGroup": "import-spell-5e3cde288c674692d908f283e82987fc",
+                "endOnShortRest": false,
+                "stackingPolicy": "coexist",
+                "spellApplication": {
+                    "baseLevel": 3,
+                    "importKey": "aidedd-2014:sieste",
+                    "maximumTargets": 3,
+                    "additionalTargetsPerLevel": 1
+                },
+                "equipmentConditions": [],
+                "manualEndConditions": [],
+                "informationalBenefits": [
+                    "Inconscient pendant 10 minutes ; repos court si la durée est complète. Fin anticipée si réveillé ou blessé."
+                ]
+            },
+            "manualEndConditions": [],
+            "equipmentConditions": []
+        },
+        {
+            "spellImportKey": "aidedd-2014:simulacre-de-vie",
+            "name": "Simulacre de vie",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 0,
+            "informationalBenefits": [
+                "PV temporaires : 1d4+4, plus 5 par niveau d’emplacement au-delà du premier. Attribution manuelle.",
+                "Surincantation : Lorsque vous lancez ce sort en utilisant un emplacement de sort de niveau 2 ou supérieur, vous gagnez 5 points de vie temporaires supplémentaires pour chaque niveau d'emplacement au-delà du niveau 1."
+            ],
+            "modifiers": [],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "expectedDefinition": {
+                "key": "import-spell-5872a29fe06abd9b99935d932ba9b9fb",
+                "name": "Simulacre de vie",
+                "target": "self",
+                "version": 1,
+                "modifiers": [],
+                "sourceKey": "aidedd-2014:simulacre-de-vie",
+                "sourceType": "spell",
+                "concentration": false,
+                "durationLabel": "1 heure",
+                "endOnLongRest": false,
+                "manualRemoval": true,
+                "stackingGroup": "import-spell-5872a29fe06abd9b99935d932ba9b9fb",
+                "endOnShortRest": false,
+                "stackingPolicy": "coexist",
+                "spellApplication": {
+                    "baseLevel": 1,
+                    "importKey": "aidedd-2014:simulacre-de-vie",
+                    "maximumTargets": 1,
+                    "additionalTargetsPerLevel": 0
+                },
+                "equipmentConditions": [],
+                "manualEndConditions": [],
+                "informationalBenefits": [
+                    "PV temporaires : 1d4+4, plus 5 par niveau d’emplacement au-delà du premier. Attribution manuelle."
+                ]
+            },
+            "manualEndConditions": [],
+            "equipmentConditions": []
+        },
+        {
+            "spellImportKey": "aidedd-2014:souffle-du-dragon",
+            "name": "Souffle du dragon",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 0,
+            "informationalBenefits": [
+                "Action pour souffler un cône de 4,50 m ; type choisi, dégâts selon emplacement.",
+                "Surincantation : Lorsque vous lancez ce sort en utilisant un emplacement de sort de niveau 3 ou supérieur, les dégâts augmentent de 1d6 pour chaque niveau d'emplacement au-delà du niveau 2."
+            ],
+            "modifiers": [],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "expectedDefinition": {
+                "key": "import-spell-791b12c2741fa1e9a03956ac09547c9e",
+                "name": "Souffle du dragon",
+                "target": "character",
+                "version": 1,
+                "modifiers": [],
+                "sourceKey": "aidedd-2014:souffle-du-dragon",
+                "sourceType": "spell",
+                "concentration": true,
+                "durationLabel": "concentration, jusqu'à 1 minute",
+                "endOnLongRest": false,
+                "manualRemoval": true,
+                "stackingGroup": "import-spell-791b12c2741fa1e9a03956ac09547c9e",
+                "endOnShortRest": false,
+                "stackingPolicy": "coexist",
+                "spellApplication": {
+                    "baseLevel": 2,
+                    "importKey": "aidedd-2014:souffle-du-dragon",
+                    "maximumTargets": 1,
+                    "additionalTargetsPerLevel": 0
+                },
+                "equipmentConditions": [],
+                "manualEndConditions": [],
+                "informationalBenefits": [
+                    "Action pour souffler un cône de 4,50 m ; type choisi, dégâts selon emplacement."
+                ]
+            },
+            "manualEndConditions": [],
+            "equipmentConditions": []
+        },
+        {
+            "spellImportKey": "aidedd-2014:sphere-resiliente-d-otiluke",
+            "name": "Sphère résiliente d'Otiluke",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 0,
+            "informationalBenefits": [
+                "Enfermé dans une sphère de force ; échanges de dégâts et effets bloqués selon le sort.",
+                "Rappel de suivi : le lancement ne résout ni attaque, ni sauvegarde, ni immunité. Ne conserver cet effet que sur les cibles effectivement affectées ; retirer après une sauvegarde libératrice ou une autre condition de fin."
+            ],
+            "modifiers": [],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "expectedDefinition": {
+                "key": "import-spell-d47ed278a173b0d123095cf1cc401afd",
+                "name": "Sphère résiliente d'Otiluke",
+                "target": "character",
+                "version": 1,
+                "modifiers": [],
+                "sourceKey": "aidedd-2014:sphere-resiliente-d-otiluke",
+                "sourceType": "spell",
+                "concentration": true,
+                "durationLabel": "concentration, jusqu'à 1 minute",
+                "endOnLongRest": false,
+                "manualRemoval": true,
+                "stackingGroup": "import-spell-d47ed278a173b0d123095cf1cc401afd",
+                "endOnShortRest": false,
+                "stackingPolicy": "coexist",
+                "spellApplication": {
+                    "baseLevel": 4,
+                    "importKey": "aidedd-2014:sphere-resiliente-d-otiluke",
+                    "maximumTargets": 1,
+                    "additionalTargetsPerLevel": 0
+                },
+                "equipmentConditions": [],
+                "manualEndConditions": [],
+                "informationalBenefits": [
+                    "Enfermé dans une sphère de force ; échanges de dégâts et effets bloqués selon le sort."
+                ]
+            },
+            "manualEndConditions": [],
+            "equipmentConditions": []
+        },
+        {
+            "spellImportKey": "aidedd-2014:suggestion",
+            "name": "Suggestion",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 0,
+            "informationalBenefits": [
+                "Suit la suggestion raisonnable ; fin à son accomplissement ou si le lanceur ou ses alliés lui infligent des dégâts.",
+                "Rappel de suivi : le lancement ne résout ni attaque, ni sauvegarde, ni immunité. Ne conserver cet effet que sur les cibles effectivement affectées ; retirer après une sauvegarde libératrice ou une autre condition de fin."
+            ],
+            "modifiers": [],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "expectedDefinition": {
+                "key": "import-spell-57384eea4302927de19d7894325805d0",
+                "name": "Suggestion",
+                "target": "character",
+                "version": 1,
+                "modifiers": [],
+                "sourceKey": "aidedd-2014:suggestion",
+                "sourceType": "spell",
+                "concentration": true,
+                "durationLabel": "concentration, jusqu'à 8 heures",
+                "endOnLongRest": false,
+                "manualRemoval": true,
+                "stackingGroup": "import-spell-57384eea4302927de19d7894325805d0",
+                "endOnShortRest": false,
+                "stackingPolicy": "coexist",
+                "spellApplication": {
+                    "baseLevel": 2,
+                    "importKey": "aidedd-2014:suggestion",
+                    "maximumTargets": 1,
+                    "additionalTargetsPerLevel": 0
+                },
+                "equipmentConditions": [],
+                "manualEndConditions": [],
+                "informationalBenefits": [
+                    "Suit la suggestion raisonnable ; fin à son accomplissement ou si le lanceur ou ses alliés lui infligent des dégâts."
+                ]
+            },
+            "manualEndConditions": [],
+            "equipmentConditions": []
+        },
+        {
+            "spellImportKey": "aidedd-2014:toucher-du-vampire",
+            "name": "Toucher du vampire",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 0,
+            "informationalBenefits": [
+                "Action pour attaque de sort de mêlée ; dégâts nécrotiques selon emplacement, récupération de la moitié des dégâts infligés.",
+                "Surincantation : Lorsque vous lancez ce sort en utilisant un emplacement de sort de niveau 4 ou supérieur, les dégâts augmentent de 1d6 pour chaque niveau d'emplacement au-delà du niveau 3."
+            ],
+            "modifiers": [],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "expectedDefinition": {
+                "key": "import-spell-e96175342d0b38a5c92bf2e36c91352b",
+                "name": "Toucher du vampire",
+                "target": "self",
+                "version": 1,
+                "modifiers": [],
+                "sourceKey": "aidedd-2014:toucher-du-vampire",
+                "sourceType": "spell",
+                "concentration": true,
+                "durationLabel": "concentration, jusqu'à 1 minute",
+                "endOnLongRest": false,
+                "manualRemoval": true,
+                "stackingGroup": "import-spell-e96175342d0b38a5c92bf2e36c91352b",
+                "endOnShortRest": false,
+                "stackingPolicy": "coexist",
+                "spellApplication": {
+                    "baseLevel": 3,
+                    "importKey": "aidedd-2014:toucher-du-vampire",
+                    "maximumTargets": 1,
+                    "additionalTargetsPerLevel": 0
+                },
+                "equipmentConditions": [],
+                "manualEndConditions": [],
+                "informationalBenefits": [
+                    "Action pour attaque de sort de mêlée ; dégâts nécrotiques selon emplacement, récupération de la moitié des dégâts infligés."
+                ]
+            },
+            "manualEndConditions": [],
+            "equipmentConditions": []
+        },
+        {
+            "spellImportKey": "aidedd-2014:trait-ensorcele",
+            "name": "Trait ensorcelé",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 0,
+            "informationalBenefits": [
+                "Lien de foudre ; action du lanceur pour infliger 1d12 supplémentaires. Fin si hors portée ou abri total, ou si le lanceur utilise son action autrement.",
+                "Rappel de suivi : le lancement ne résout ni attaque, ni sauvegarde, ni immunité. Ne conserver cet effet que sur les cibles effectivement affectées ; retirer après une sauvegarde libératrice ou une autre condition de fin.",
+                "Surincantation (résolution manuelle hors nombre de cibles) : Lorsque vous lancez ce sort en utilisant un emplacement de sort de niveau 2 ou supérieur, les dégâts initiaux sont augmentés de 1d12 pour chaque niveau d'emplacement au-delà du niveau 1."
+            ],
+            "modifiers": [],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "expectedDefinition": {
+                "key": "import-spell-244c6fb5fa6475905838ff2d3be1c4cc",
+                "name": "Trait ensorcelé",
+                "target": "character",
+                "version": 1,
+                "modifiers": [],
+                "sourceKey": "aidedd-2014:trait-ensorcele",
+                "sourceType": "spell",
+                "concentration": true,
+                "durationLabel": "concentration, jusqu'à 1 minute",
+                "endOnLongRest": false,
+                "manualRemoval": true,
+                "stackingGroup": "import-spell-244c6fb5fa6475905838ff2d3be1c4cc",
+                "endOnShortRest": false,
+                "stackingPolicy": "coexist",
+                "spellApplication": {
+                    "baseLevel": 1,
+                    "importKey": "aidedd-2014:trait-ensorcele",
+                    "maximumTargets": 1,
+                    "additionalTargetsPerLevel": 0
+                },
+                "equipmentConditions": [],
+                "manualEndConditions": [],
+                "informationalBenefits": [
+                    "Lien de foudre ; action du lanceur pour infliger 1d12 supplémentaires. Fin si hors portée ou abri total, ou si le lanceur utilise son action autrement."
+                ]
+            },
+            "manualEndConditions": [],
+            "equipmentConditions": []
+        },
+        {
+            "spellImportKey": "aidedd-2014:transformation-de-tenser",
+            "name": "Transformation de Tenser",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 0,
+            "informationalBenefits": [
+                "50 PV temporaires, avantages et dégâts d’attaque, maîtrises et attaques supplémentaires selon le sort ; incantation impossible, risque d’épuisement à la fin.",
+                "Interdiction d’incanter automatisée. Les maîtrises de sauvegarde ne sont pas un avantage : elles restent manuelles, comme les PV temporaires, attaques et dégâts."
+            ],
+            "modifiers": [
+                {
+                    "key": "restriction-spellcasting",
+                    "type": "restriction",
+                    "scope": "spellcasting"
+                }
+            ],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "expectedDefinition": {
+                "key": "import-spell-6cfae3b51a8d2c174e471208bc29251a",
+                "name": "Transformation de Tenser",
+                "target": "self",
+                "version": 1,
+                "modifiers": [],
+                "sourceKey": "aidedd-2014:transformation-de-tenser",
+                "sourceType": "spell",
+                "concentration": true,
+                "durationLabel": "concentration, jusqu'à 10 minutes",
+                "endOnLongRest": false,
+                "manualRemoval": true,
+                "stackingGroup": "import-spell-6cfae3b51a8d2c174e471208bc29251a",
+                "endOnShortRest": false,
+                "stackingPolicy": "coexist",
+                "spellApplication": {
+                    "baseLevel": 6,
+                    "importKey": "aidedd-2014:transformation-de-tenser",
+                    "maximumTargets": 1,
+                    "additionalTargetsPerLevel": 0
+                },
+                "equipmentConditions": [],
+                "manualEndConditions": [],
+                "informationalBenefits": [
+                    "50 PV temporaires, avantages et dégâts d’attaque, maîtrises et attaques supplémentaires selon le sort ; incantation impossible, risque d’épuisement à la fin."
+                ]
+            },
+            "manualEndConditions": [
+                "À la fin : retirer les PV temporaires restants et effectuer la sauvegarde de Constitution DD 15 contre l’épuisement."
+            ],
+            "equipmentConditions": []
+        },
+        {
+            "spellImportKey": "aidedd-2014:voile-spirituel",
+            "name": "Voile spirituel",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 0,
+            "informationalBenefits": [
+                "Dégâts supplémentaires sur attaques à 3 m, type choisi ; empêche les soins et ralentit certaines créatures proches.",
+                "Surincantation : Lorsque vous lancez ce sort en utilisant un emplacement de sort de niveau 4 ou supérieur, les dégâts infligés augmentent de 1d8 pour chaque niveau au-delà du niveau 3."
+            ],
+            "modifiers": [],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "expectedDefinition": {
+                "key": "import-spell-af8082939137dc7e56b5be2798202451",
+                "name": "Voile spirituel",
+                "target": "self",
+                "version": 1,
+                "modifiers": [],
+                "sourceKey": "aidedd-2014:voile-spirituel",
+                "sourceType": "spell",
+                "concentration": true,
+                "durationLabel": "concentration, jusqu'à 1 minute",
+                "endOnLongRest": false,
+                "manualRemoval": true,
+                "stackingGroup": "import-spell-af8082939137dc7e56b5be2798202451",
+                "endOnShortRest": false,
+                "stackingPolicy": "coexist",
+                "spellApplication": {
+                    "baseLevel": 3,
+                    "importKey": "aidedd-2014:voile-spirituel",
+                    "maximumTargets": 1,
+                    "additionalTargetsPerLevel": 0
+                },
+                "equipmentConditions": [],
+                "manualEndConditions": [],
+                "informationalBenefits": [
+                    "Dégâts supplémentaires sur attaques à 3 m, type choisi ; empêche les soins et ralentit certaines créatures proches."
+                ]
+            },
+            "manualEndConditions": [],
+            "equipmentConditions": []
+        },
+        {
+            "spellImportKey": "aidedd-2014:vol",
+            "name": "Vol",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 1,
+            "informationalBenefits": [
+                "Vitesse de vol de 18 m ; risque de chute à la fin.",
+                "Surincantation : Lorsque vous lancez ce sort en utilisant un emplacement de sort de niveau 4 ou supérieur, vous pouvez cibler une créature additionnelle pour chaque niveau d'emplacement au-delà du niveau 3."
+            ],
+            "modifiers": [],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "expectedDefinition": {
+                "key": "import-spell-8969fb69f9f2e9ec7e68b3635f11544b",
+                "name": "Vol",
+                "target": "character",
+                "version": 1,
+                "modifiers": [],
+                "sourceKey": "aidedd-2014:vol",
+                "sourceType": "spell",
+                "concentration": true,
+                "durationLabel": "concentration, jusqu'à 10 minutes",
+                "endOnLongRest": false,
+                "manualRemoval": true,
+                "stackingGroup": "import-spell-8969fb69f9f2e9ec7e68b3635f11544b",
+                "endOnShortRest": false,
+                "stackingPolicy": "coexist",
+                "spellApplication": {
+                    "baseLevel": 3,
+                    "importKey": "aidedd-2014:vol",
+                    "maximumTargets": 1,
+                    "additionalTargetsPerLevel": 1
+                },
+                "equipmentConditions": [],
+                "manualEndConditions": [],
+                "informationalBenefits": [
+                    "Vitesse de vol de 18 m ; risque de chute à la fin."
+                ]
+            },
+            "manualEndConditions": [],
+            "equipmentConditions": []
+        }
+    ]
+}

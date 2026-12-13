@@ -1,0 +1,89 @@
+{
+    "schemaVersion": 1,
+    "edition": "2014",
+    "effects": [
+        {
+            "spellImportKey": "aidedd-2014:armure-de-mage",
+            "name": "Armure de mage",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 0,
+            "informationalBenefits": [],
+            "modifiers": [
+                {
+                    "key": "armor-class",
+                    "type": "armor-class-formula",
+                    "formula": {
+                        "key": "mage-armor",
+                        "type": "formula",
+                        "label": "Armure de mage",
+                        "value": 13,
+                        "dexterity": "full",
+                        "conditions": [
+                            "no-armor"
+                        ]
+                    }
+                }
+            ],
+            "endOnShortRest": false,
+            "endOnLongRest": true,
+            "equipmentConditions": [
+                "no-armor"
+            ],
+            "manualEndConditions": []
+        },
+        {
+            "spellImportKey": "aidedd-2014:benediction",
+            "name": "Bénédiction",
+            "application": "on-cast",
+            "maximumTargets": 3,
+            "additionalTargetsPerLevel": 1,
+            "informationalBenefits": [
+                "Ajoutez 1d4 aux jets d’attaque et aux jets de sauvegarde pendant l’effet. Plusieurs Bénédictions ne cumulent pas leurs bonus."
+            ],
+            "modifiers": [],
+            "endOnShortRest": true,
+            "endOnLongRest": true,
+            "equipmentConditions": [],
+            "manualEndConditions": [
+                "L’effet prend fin lorsque la concentration du lanceur se termine."
+            ]
+        },
+        {
+            "spellImportKey": "aidedd-2014:immobilisation-de-personne",
+            "name": "Immobilisation de personne",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 1,
+            "informationalBenefits": [
+                "Vous êtes paralysé.",
+                "Tant que vous avez l’état Paralysé, vous subissez les effets suivants.\nVous subissez l’état Incapable d'agir.\nVotre Vitesse est de 0 et ne peut pas augmenter.\nVous ratez automatiquement vos jets de sauvegarde de Force et de Dextérité.\nLes jets d’attaque contre vous ont un Avantage.\nTout jet d’attaque qui vous touche est un Coup critique si l’assaillant qui la porte se trouve dans un rayon de 1,50m."
+            ],
+            "modifiers": [],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "equipmentConditions": [],
+            "manualEndConditions": [
+                "Au bout d'une minute",
+                "Si le lanceur perd sa concentration"
+            ]
+        },
+        {
+            "spellImportKey": "aidedd-2014:sanctuaire",
+            "name": "Sanctuaire",
+            "application": "on-cast",
+            "maximumTargets": 1,
+            "additionalTargetsPerLevel": 0,
+            "informationalBenefits": [
+                "Vous êtes protégé.e.x des attaques directes provenant d'autres créatures. Toute créature qui tente de vous attaquer doit effectuer un jet de sauvegarde de Sagesse. En cas d'échec, la créature doit choisir une nouvelle cible ou perdre son attaque ou son sort. Ce sort ne protège pas la créature protégée contre les sorts à zone d'effet, tel que l'explosion d'une boule de feu."
+            ],
+            "modifiers": [],
+            "endOnShortRest": false,
+            "endOnLongRest": false,
+            "equipmentConditions": [],
+            "manualEndConditions": [
+                "Si la créature protégée fait une attaque, lance un sort qui affecte une créature ennemie ou inflige des dégâts à une autre créature, ce sort se termine."
+            ]
+        }
+    ]
+}
