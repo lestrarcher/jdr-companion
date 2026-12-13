@@ -85,6 +85,31 @@ final class GenericSpellEffectCastingTest extends TestCase
         $this->kernel->shutdown();
     }
 
+    public function testGenericEffectImporterDryRunApplyAndPreservation(): void
+    {
+        $importer = new \App\Service\SpellEffect2014Importer($this->db, $this->service(\App\Service\TemporaryEffectCatalogue::class));
+        $entry = ['spellImportKey'=>'fixture:generic-ward','name'=>'Fixture','application'=>'on-cast','maximumTargets'=>1,'additionalTargetsPerLevel'=>0,'informationalBenefits'=>['Protection.'],'modifiers'=>[],'endOnShortRest'=>false,'endOnLongRest'=>false];
+        $document = ['schemaVersion'=>1,'edition'=>'2014','effects'=>[$entry]];
+        $count = (int)$this->db->fetchOne('SELECT count(*) FROM temporary_effect_definition');
+        self::assertSame(0, $importer->run($document)['applied']);
+        self::assertSame($count, (int)$this->db->fetchOne('SELECT count(*) FROM temporary_effect_definition'));
+        $invalid = $document;
+        $invalid['effects'][] = array_replace($entry, ['spellImportKey'=>'fixture:missing']);
+        self::assertNotEmpty($importer->run($invalid, true)['errors']);
+        self::assertSame($count, (int)$this->db->fetchOne('SELECT count(*) FROM temporary_effect_definition'));
+        $invalid['effects'] = [array_replace($entry, ['maximumTargets'=>2])];
+        self::assertNotEmpty($importer->run($invalid, true)['errors']);
+        $invalid['effects'] = [array_replace($entry, ['modifiers'=>[['key'=>'bad','type'=>'unknown']]])];
+        self::assertNotEmpty($importer->run($invalid, true)['errors']);
+        $invalid['effects'] = [array_replace($entry, ['application'=>'conditional'])];
+        self::assertNotEmpty($importer->run($invalid, true)['review']);
+        self::assertSame(1, $importer->run($document, true)['applied']);
+        self::assertSame(['fixture:generic-ward'], $importer->run($document, true)['preserved']);
+        $this->db->executeStatement('UPDATE temporary_effect_definition SET enabled=false WHERE spell_id=?', [$this->spell->getId()]);
+        self::assertSame(0, $importer->run($document, true)['applied']);
+        self::assertSame($count+1, (int)$this->db->fetchOne('SELECT count(*) FROM temporary_effect_definition'));
+    }
+
     private function command(?CharacterSessionState $target = null, array $overrides = []): array
     {
         return array_replace(['revision'=>$this->caster->getRevision(), 'requestId'=>sprintf('22222222-2222-4222-8222-%012d', ++$this->request),

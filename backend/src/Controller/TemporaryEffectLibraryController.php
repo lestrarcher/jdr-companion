@@ -188,13 +188,8 @@ SQL;
 
     private function validateSpellTargeting(array $spell, int $maximum, int $extra): void
     {
-        if ($spell['target_type'] !== 'creature') throw new BadRequestHttpException('Seuls les sorts ciblant des créatures sont pris en charge.');
-        if ($maximum < 1 || $extra < 0 || $maximum + (9 - (int)$spell['level']) * $extra > 12) throw new BadRequestHttpException('Nombre de cibles invalide : 12 au maximum au niveau 9.');
-        if ((int)$spell['has_multiple_targets'] === 1) return;
-        if ($maximum !== 1) throw new BadRequestHttpException('Ce sort ne cible qu’une créature au niveau de base. Configurez les cibles multiples dans Incantation.');
-        if ($extra > 0 && ($spell['multiple_targets_progression'] !== 'slot' || $spell['multiple_targets_threshold'] === null || (int)$spell['multiple_targets_threshold'] > (int)$spell['level'] + 1)) {
-            throw new BadRequestHttpException('Configurez dans Incantation les cibles multiples par emplacement dès le niveau suivant pour ajouter des cibles en surincantation.');
-        }
+        try { \App\Service\SpellEffectTargeting::validate($spell, $maximum, $extra); }
+        catch (\InvalidArgumentException $e) { throw new BadRequestHttpException($e->getMessage(), $e); }
     }
 
     private function saveAssociatedSpell(string $key, Request $request, Connection $db, \App\Service\TemporaryEffectCatalogue $catalogue, bool $targetingOnly): JsonResponse
