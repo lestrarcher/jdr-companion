@@ -631,15 +631,19 @@ final class GenericSpellEffectCastingTest extends TestCase
         self::assertSame($icon, $spells->patch($this->spell->getId(), ['iconId'=>$icon], $owner, true)['iconId']);
         try { $spells->patch($this->spell->getId(), ['level'=>2], $owner, true); self::fail('Acquired mechanics must remain locked'); }
         catch (\Symfony\Component\HttpKernel\Exception\ConflictHttpException) {}
+        $expected = $before;
+        $expected['activeEffects'][0]['iconUrl'] =
+            '/api/reference/icons/image/'.str_repeat('a', 64).'.png';
+
         $visuals = new \App\Service\ReferenceIconLibrary($this->db);
         $controller = $this->service(\App\Controller\TemporaryEffectLibraryController::class);
         $controller->saveIcon('official', $entry['key'], $this->request(['iconId'=>$icon,'expectedIconId'=>null,'expectedVersion'=>3]), $this->db, $visuals);
         self::assertSame($payloads, $this->db->fetchAllAssociative('SELECT version,payload FROM temporary_effect_definition WHERE effect_key=? ORDER BY version', [$entry['key']]));
-        self::assertSame($before, $this->view($this->target));
+        self::assertSame($expected, $this->view($this->target));
         self::assertSame('effect', $visuals->effects([$entry['key']])[$entry['key'].':3']['iconSource']);
         $controller->saveIcon('official', $entry['key'], $this->request(['iconId'=>null,'expectedIconId'=>$icon,'expectedVersion'=>3]), $this->db, $visuals);
         self::assertSame('spell', $visuals->effects([$entry['key']])[$entry['key'].':3']['iconSource']);
-        self::assertSame($before, $this->view($this->target));
+        self::assertSame($expected, $this->view($this->target));
     }
 
     private function reject(array $command, string $reason): void
