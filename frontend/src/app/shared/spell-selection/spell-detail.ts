@@ -1,6 +1,7 @@
 import { Component, input } from '@angular/core';
 
 export interface SpellPresentation {
+  iconUrl?: string;
   id: number; name: string; level: number | null; school?: string | null; source?: string;
   castingTime?: string | null; casting_time?: string | null; castingTimeText?: string | null; casting_time_text?: string | null;
   range?: string | null; duration?: string | null; description?: string | null; higherLevels?: string | null;

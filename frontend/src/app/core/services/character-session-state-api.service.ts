@@ -33,6 +33,7 @@ export interface CharacterActionsState {
 }
 
 export interface CharacterActiveEffectSummary {
+  iconUrl?: string;
   die?: string | null;
   consumable?: boolean;
   informationalBenefits?: string[];
@@ -73,6 +74,7 @@ export interface PlayerSpell {
   policyId?: number | null;
   alwaysPrepared?: boolean;
   details?: {
+    iconUrl?: string;
     importKey?: string | null;
     targetType?: 'self' | 'creature' | 'object' | 'area' | 'special' | null;
     multipleTargets?: boolean;

@@ -59,6 +59,7 @@
 .spell-card { min-height:94px; padding:.7rem; transition:border-color .15s ease, background .15s ease; }
 .spell-card:hover { border-color:rgba(230,197,124,.65); }
 .spell-card-content { display:flex; align-items:flex-start; gap:.7rem; min-width:0; }
+.spell-icon-placeholder img { width: 100%; height: 100%; object-fit: contain; }
 .spell-icon-placeholder { flex:0 0 48px; width:48px; height:48px; display:grid; place-items:center; border:1px solid rgba(216,180,93,.4); border-radius:5px; background:radial-gradient(circle at 45% 35%,#343044 0%,#1a1926 62%,#111119 100%); color:#d8b45d; }
 .spell-icon-rune { font-size:1.8rem; line-height:1; opacity:.8; }
 .spell-card-body { flex:1; min-width:0; }

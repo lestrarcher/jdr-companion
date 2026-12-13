@@ -30,7 +30,7 @@ export class SpellSelection {
   private readonly panel = viewChild<ElementRef<HTMLElement>>('panel');
   private readonly searchBox = viewChild<ElementRef<HTMLInputElement>>('searchBox');
   private trigger: HTMLElement | null = null;
-  artwork(spell: SpellPresentation): string | null { return spellArtwork({ spellId: spell.id, school: spell.school ?? null }); }
+  artwork(spell: SpellPresentation): string | null { return spellArtwork({ spellId: spell.id, school: spell.school ?? null, details: spell.iconUrl ? { iconUrl: spell.iconUrl } : undefined }); }
   onArtError(event: Event, spell: SpellPresentation): void {
     const image = event.target as HTMLImageElement;
     const fallback = spellArtwork({ spellId: 0, school: spell.school ?? null });

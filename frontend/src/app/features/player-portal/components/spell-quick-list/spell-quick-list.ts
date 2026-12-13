@@ -17,7 +17,8 @@ const KNOWN_SCHOOLS = new Set([
   'evocation', 'illusion', 'necromancy', 'transmutation',
 ]);
 
-export function spellArtwork(spell: Pick<PlayerSpell, 'spellId' | 'school'>): string | null {
+export function spellArtwork(spell: Pick<PlayerSpell, 'spellId' | 'school'> & { details?: { iconUrl?: string } }): string | null {
+  if (spell.details?.iconUrl) return spell.details.iconUrl;
   if (typeof spell.spellId === 'number' && SPELL_ART_BY_ID[spell.spellId]) {
     return SPELL_ART_BY_ID[spell.spellId];
   }

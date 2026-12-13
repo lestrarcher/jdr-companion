@@ -5,7 +5,7 @@
       @for (effect of effects(); track effect.id) {
         <div class="effect-item">
         <button type="button" class="effect-card" (click)="open(effect.id)">
-          <i class="bi bi-stars" aria-hidden="true"></i>
+          <img class="effect-art" [src]="effect.iconUrl || '/assets/icons/reference-generic.svg'" alt="" loading="lazy" (error)="$any($event.target).hidden = true" />
           <strong>{{ effectName(effect) }}</strong>
           @if (effect.die) { <small>{{ effect.die }}</small> }
           <small>{{ effect.durationLabel }}</small>

@@ -73,6 +73,19 @@ final readonly class ReferenceIconLibrary
         return $result;
     }
 
+    /** Historical HP effects have no definition version. Resolve their official source spell. */
+    public function legacyEffectIcons(array $types): array
+    {
+        $keys = ['aid' => 'aidedd-2014:aide', 'heroes-feast' => 'aidedd-2014:festin-des-heros'];
+        $keys = array_intersect_key($keys, array_flip($types));
+        if ($keys === []) return [];
+        $result = [];
+        foreach ($this->db->fetchAllAssociative("SELECT s.import_key, i.filename FROM spell_definition s JOIN reference_icon i ON i.id=s.icon_id WHERE s.origin='OFFICIAL' AND s.owner_id IS NULL AND s.edition='2014' AND s.import_key IN (?)", [array_values($keys)], [\Doctrine\DBAL\ArrayParameterType::STRING]) as $row) {
+            $result[array_search($row['import_key'], $keys, true)] = '/api/reference/icons/image/'.$row['filename'];
+        }
+        return $result;
+    }
+
     /** Visuals use the current identity override and the selected version's source spell. */
     public function effects(array $keys): array
     {
