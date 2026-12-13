@@ -7,6 +7,7 @@ namespace App\Controller;
 use App\Service\MediaStorageService;
 use App\Service\ReferenceIconLibrary;
 use App\Service\SpellCatalogue;
+use App\Entity\User;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -25,7 +26,32 @@ final class ReferenceIconController extends AbstractController
         if ($category !== '' && !in_array($category, ReferenceIconLibrary::CATEGORIES, true)) return $this->json(['message'=>'Catégorie invalide.'], 422);
         $page = max(1, min(1000000, $request->query->getInt('page', 1)));
         $rows = $db->fetchAllAssociative("SELECT * FROM reference_icon WHERE (:q = '' OR strpos(lower(name), lower(:q)) > 0) AND (:category = '' OR category = :category) ORDER BY name, id LIMIT 61 OFFSET ".(($page - 1) * 60), ['q'=>$q, 'category'=>$category]);
-        return $this->json(['items'=>array_map(ReferenceIconLibrary::serialize(...), array_slice($rows, 0, 60)), 'hasMore'=>count($rows)>60, 'page'=>$page, 'canUpload'=>true]);
+        $total = (int)$db->fetchOne("SELECT COUNT(*) FROM reference_icon WHERE (:q = '' OR strpos(lower(name), lower(:q)) > 0) AND (:category = '' OR category = :category)", ['q'=>$q, 'category'=>$category]);
+        return $this->json(['items'=>array_map(ReferenceIconLibrary::serialize(...), array_slice($rows, 0, 60)), 'hasMore'=>count($rows)>60, 'page'=>$page, 'pageSize'=>60, 'total'=>$total, 'canUpload'=>true, 'canManage'=>$this->isGranted(SpellCatalogue::ADMIN_ROLE)]);
+    }
+
+    #[Route('/reference/icons/{id}', requirements: ['id' => '\d+'], methods: ['PATCH'])]
+    public function update(int $id, Request $request, Connection $db): JsonResponse
+    {
+        $this->denyAccessUnlessGranted(SpellCatalogue::ADMIN_ROLE);
+        $data = $request->toArray();
+        if (array_diff(array_keys($data), ['name', 'category']) || !is_string($data['name'] ?? null) || !is_string($data['category'] ?? null)) return $this->json(['message'=>'Nom et catégorie requis.'], 422);
+        $name = trim($data['name']);
+        if ($name === '' || mb_strlen($name)>150 || str_contains($name, "\0") || !in_array($data['category'], ReferenceIconLibrary::CATEGORIES, true)) return $this->json(['message'=>'Nom ou catégorie invalide.'], 422);
+        $row = $db->fetchAssociative('UPDATE reference_icon SET name=?, category=? WHERE id=? RETURNING *', [$name, $data['category'], $id]);
+        if (!$row) throw $this->createNotFoundException();
+        return $this->json(['item'=>ReferenceIconLibrary::serialize($row)]);
+    }
+
+    #[Route('/reference/icons/{id}/usages', requirements: ['id' => '\d+'], methods: ['GET'])]
+    public function usages(int $id, Connection $db, ReferenceIconLibrary $icons): JsonResponse
+    {
+        $this->denyAccessUnlessGranted('ROLE_USER');
+        $actor = $this->getUser();
+        if (!$actor instanceof User) throw $this->createAccessDeniedException();
+        $row = $db->fetchAssociative('SELECT * FROM reference_icon WHERE id=?', [$id]);
+        if (!$row) throw $this->createNotFoundException();
+        return $this->json(['item'=>ReferenceIconLibrary::serialize($row)] + $icons->usages($id, $actor));
     }
     #[Route('/reference/icons', methods: ['POST'])]
     public function upload(Request $request, Connection $db, MediaStorageService $storage): JsonResponse

@@ -31,7 +31,7 @@
         <section class="feature-form">
           <h3>Icône de l’effet</h3>
           <p>{{item.iconId ? 'Icône personnalisée pour cet effet.' : item.inheritedIcon ? 'Icône héritée du sort associé.' : 'Icône générique.'}}</p>
-          <app-reference-icon-picker category="condition" [value]="item.iconId ?? null" [previewUrl]="item.iconUrl ?? '/assets/icons/reference-generic.svg'" [disabled]="!canEdit() || saving() || loading() || dirty()" (selection)="chooseIcon($event)" (busyChange)="saving.set($event)" />
+          <app-reference-icon-picker category="condition" [value]="item.iconId ?? null" [iconName]="item.icon?.name || item.inheritedIcon?.name || 'Icône générique'" [previewUrl]="item.iconUrl ?? '/assets/icons/reference-generic.svg'" [disabled]="!canEdit() || saving() || loading() || dirty()" (selection)="chooseIcon($event)" />
           <p>La sélection est enregistrée immédiatement pour toutes les versions. Retirer l’icône personnalisée rétablit celle du sort, ou l’icône générique.</p>
           @if(dirty()){<p>Enregistrez ou annulez les autres modifications avant de changer l’icône.</p>}
         </section>

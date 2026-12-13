@@ -88,3 +88,5 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .reference-manager__content:has(#spell-tab-grants:checked) .tab-panel--grants { display: block; }
 .grants-section { margin-top: 1rem; }
 @media (max-width: 650px) { .editor-tabs { gap: .35rem; } .editor-tab { font-size: .78rem; padding: .4rem .6rem; } }
+
+.iconography { margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid rgba(202, 165, 86, .25); }

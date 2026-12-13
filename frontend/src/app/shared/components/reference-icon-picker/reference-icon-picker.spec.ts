@@ -6,11 +6,15 @@ import { ReferenceIconPicker } from './reference-icon-picker';
 
 const icon = {id:7,name:'Protection',category:'spell',url:'/api/reference/icons/image/fixture.png'};
 function setup() {
+  if (!HTMLDialogElement.prototype.showModal) Object.defineProperty(HTMLDialogElement.prototype, 'showModal', {configurable:true,writable:true,value:function (this: HTMLDialogElement) { this.open = true; }});
+  vi.spyOn(HTMLDialogElement.prototype, 'showModal').mockImplementation(function (this: HTMLDialogElement) { this.open = true; });
+  if (!HTMLDialogElement.prototype.close) Object.defineProperty(HTMLDialogElement.prototype, 'close', {configurable:true,writable:true,value:function (this: HTMLDialogElement) { this.open = false; }});
+  vi.spyOn(HTMLDialogElement.prototype, 'close').mockImplementation(function (this: HTMLDialogElement) { this.open = false; });
   TestBed.configureTestingModule({providers:[provideHttpClient(),provideHttpClientTesting()]});
   const fixture = TestBed.createComponent(ReferenceIconPicker); fixture.detectChanges();
   return {fixture, picker:fixture.componentInstance,http:TestBed.inject(HttpTestingController)};
 }
-afterEach(()=>{TestBed.inject(HttpTestingController).verify();TestBed.resetTestingModule();});
+afterEach(()=>{TestBed.inject(HttpTestingController).verify();TestBed.resetTestingModule();vi.restoreAllMocks();});
 describe('Shared icon picker',()=>{
   it('searches and filters, ignores stale results, previews before selecting and supports removal',()=>{
     const {fixture,picker,http}=setup(); const selection=vi.fn();picker.selection.subscribe(selection);
@@ -24,18 +28,25 @@ describe('Shared icon picker',()=>{
     picker.choose(icon);expect(selection).toHaveBeenLastCalledWith(icon);expect(picker.opened()).toBe(false);
     picker.choose(null);expect(selection).toHaveBeenLastCalledWith(null);
   });
-  it('reuses the returned duplicate without changing the selection until confirmed',()=>{
-    const {picker,http}=setup();const selection=vi.fn();picker.selection.subscribe(selection);
-    picker.open();http.expectOne(r=>r.url==='/api/reference/icons').flush({items:[],page:1,hasMore:false,canUpload:true});
-    picker.file=new File(['fixture'],'icon.png',{type:'image/png'});picker.uploadName='Protection';picker.upload();
-    const req=http.expectOne(r=>r.method==='POST');expect(req.request.body).toBeInstanceOf(FormData);
-    req.flush({item:icon,duplicate:true});expect(picker.preview()).toEqual(icon);expect(picker.message()).toContain('existe déjà');expect(selection).not.toHaveBeenCalled();
+  it('cancels without changing the selection and ignores late responses',()=>{
+    const {fixture,picker,http}=setup();const selection=vi.fn();picker.selection.subscribe(selection);
+    picker.open();const request=http.expectOne(r=>r.url==='/api/reference/icons');
+    expect(fixture.nativeElement.querySelector('dialog').open).toBe(true);
+    picker.close();request.flush({items:[icon],page:1,hasMore:false});
+    expect(picker.items()).toEqual([]);expect(selection).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.querySelector('dialog').open).toBe(false);
   });
-  it('honors read-only and upload permissions and displays server validation errors',()=>{
+  it('honors read-only and allows retry after a failed search',()=>{
     const {fixture,picker,http}=setup();fixture.componentRef.setInput('disabled',true);fixture.detectChanges();picker.open();http.expectNone('/api/reference/icons');
-    fixture.componentRef.setInput('disabled',false);fixture.detectChanges();picker.open();http.expectOne(r=>r.url==='/api/reference/icons').flush({items:[],page:1,hasMore:false,canUpload:false});
-    picker.file=new File(['bad'],'icon.png');picker.uploadName='Test';picker.upload();http.expectNone(r=>r.method==='POST');
-    picker.canUpload.set(true);picker.upload();http.expectOne(r=>r.method==='POST').flush({message:'Image illisible.'},{status:422,statusText:'Invalid'});
-    expect(picker.message()).toBe('Image illisible.');expect(picker.uploading()).toBe(false);
+    fixture.componentRef.setInput('disabled',false);fixture.detectChanges();picker.open();http.expectOne(r=>r.url==='/api/reference/icons').flush({}, {status:500,statusText:'Error'});
+    expect(picker.message()).toContain('Chargement impossible');expect(picker.loading()).toBe(false);
+    picker.search();http.expectOne(r=>r.url==='/api/reference/icons').flush({items:[icon],page:1,hasMore:false});
+    expect(picker.items()).toEqual([icon]);expect(picker.message()).toBe('');
+  });
+  it('resolves the selected name and preserves the inherited label',()=>{
+    const {fixture,picker,http}=setup();fixture.componentRef.setInput('value',7);fixture.detectChanges();
+    http.expectOne('/api/reference/icons/7/usages').flush({item:icon});expect(picker.displayName()).toBe('Protection');
+    fixture.componentRef.setInput('value',null);fixture.componentRef.setInput('iconName','Icône héritée');fixture.detectChanges();
+    expect(picker.displayName()).toBe('Icône héritée');
   });
 });

@@ -64,13 +64,21 @@ export const routes: Routes = [
         pathMatch: 'full',
       },
       {
+        path: 'dnd/reference/icons',
+        data: { referenceScope: 'official', section: 'icons' },
+        canDeactivate: [preparationGuard],
+        loadComponent: () => import('./features/dnd-reference/feature-manager/feature-manager').then(component => component.FeatureManager),
+      },
+      {
         path: 'dnd/reference',
+        canDeactivate: [preparationGuard],
         loadComponent: () =>
           import('./features/dnd-reference/feature-manager/feature-manager')
             .then(component => component.FeatureManager),
       },
         {
           path: 'dnd/reference/official',
+          canDeactivate: [preparationGuard],
           data: { referenceScope: 'official' },
           loadComponent: () => import('./features/dnd-reference/feature-manager/feature-manager').then(component => component.FeatureManager),
         },

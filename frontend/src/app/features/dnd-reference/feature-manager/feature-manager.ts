@@ -1,3 +1,4 @@
+import { IconLibrary } from '../components/icon-library/icon-library';
 import { TemporaryEffectManager } from '../components/temporary-effect-manager/temporary-effect-manager';
 import { BeastFeatureManager } from '../components/beast-feature-manager/beast-feature-manager';
 import { ItemReference } from '../item-reference/item-reference';
@@ -18,6 +19,7 @@ import { BackgroundEditor } from '../../custom-content/background-editor/backgro
 import { SpellEditor } from '../../custom-content/spell-editor/spell-editor';
 
 type ManagerSection =
+  | 'icons'
   | 'beasts'
   | 'items'
   | 'classes'
@@ -46,6 +48,7 @@ interface ManagerTab {
     { provide: REFERENCE_EDITOR_SCOPE, useFactory: () => inject(REFERENCE_VIEW_ORIGIN) === 'OFFICIAL' && inject(AuthService).user()?.roles.includes('ROLE_REFERENCE_ADMIN') ? 'official' : 'custom' },
     { provide: REFERENCE_READ_ONLY, useFactory: () => inject(REFERENCE_VIEW_ORIGIN) === 'OFFICIAL' && inject(REFERENCE_EDITOR_SCOPE) !== 'official' }],
   imports: [
+    IconLibrary,
     TemporaryEffectManager,
     ClassManager,
     BeastFeatureManager,
@@ -64,11 +67,14 @@ interface ManagerTab {
   styleUrl: './feature-manager.scss',
 })
 export class FeatureManager {
+  private readonly iconLibrary = viewChild(IconLibrary);
+  private readonly route = inject(ActivatedRoute);
+  canLeavePreparation(): boolean { return this.iconLibrary()?.canDiscard() ?? true; }
   private readonly backgroundEditor = viewChild(BackgroundEditor);
   private readonly spellEditor = viewChild(SpellEditor);
   protected readonly official = inject(REFERENCE_VIEW_ORIGIN) === 'OFFICIAL';
   protected readonly readOnly = inject(REFERENCE_READ_ONLY);
-  protected readonly activeSection = signal<ManagerSection>(this.official ? 'races' : 'classes');
+  protected readonly activeSection = signal<ManagerSection>(this.route.snapshot.data['section'] === 'icons' ? 'icons' : this.official ? 'races' : 'classes');
 
   protected readonly tabs: ManagerTab[] = [
     { section: 'items' as const, label: 'Équipement', description: this.official ? 'Objets et matériel officiels' : 'Mes objets personnalisés' },
@@ -117,6 +123,7 @@ export class FeatureManager {
       label: 'Capacités',
       description: 'Actions, passifs et pouvoirs',
     },
+    { section: 'icons', label: 'Bibliothèque d’icônes', description: 'Images partagées et utilisations' },
     { section: 'temporary-effects', label: 'Effets temporaires', description: 'Effets, bénéfices et durées' },
     {
       section: 'resources',
@@ -131,7 +138,7 @@ export class FeatureManager {
   ];
 
   protected selectSection(section: ManagerSection): void {
-    if (section === this.activeSection() || !(this.backgroundEditor()?.canDiscard() ?? true) || !(this.spellEditor()?.canDiscard() ?? true)) return;
+    if (section === this.activeSection() || !(this.iconLibrary()?.canDiscard() ?? true) || !(this.backgroundEditor()?.canDiscard() ?? true) || !(this.spellEditor()?.canDiscard() ?? true)) return;
     this.activeSection.set(section);
   }
 }

@@ -63,10 +63,10 @@ describe('Spell editor in personal content', () => {
   it('includes the selected icon in the spell save and keeps it out of mechanical fields', async () => {
     await load(); await click('Modifier');
     const picker=fixture.debugElement.query(By.directive(ReferenceIconPicker)).componentInstance as ReferenceIconPicker;
-    picker.selection.emit({id:42,name:'Protection',category:'spell',url:'/fixture.png'});await settle();await click('Enregistrer');
+    picker.choose({id:42,name:'Protection',category:'spell',url:'/fixture.png'});await settle();await click('Enregistrer');
     const request=http.expectOne(base+'/5');expect(request.request.body.iconId).toBe(42);expect(request.request.body.level).toBe(item.level);expect(request.request.body).not.toHaveProperty('iconUrl');
     request.flush({spell:{...item,iconId:42,iconUrl:'/fixture.png'}});flush([{...item,iconId:42,iconUrl:'/fixture.png'}]);await settle();
-    await click('Modifier');expect((fixture.debugElement.query(By.directive(ReferenceIconPicker)).componentInstance as ReferenceIconPicker).value()).toBe(42);
+    await click('Modifier');http.match('/api/reference/icons/42/usages').forEach(req=>req.flush({item:{id:42,name:'Protection',category:'spell',url:'/fixture.png'}}));await settle();expect((fixture.debugElement.query(By.directive(ReferenceIconPicker)).componentInstance as ReferenceIconPicker).value()).toBe(42);
   });
 
   it('can include official spells in the personal catalogue without enabling official spell edits', async () => {

@@ -98,6 +98,55 @@ final class ReferenceIconsTest extends TestCase
         $controller->upload(new Request(),$this->db,$storage);
     }
 
+    public function testLibraryMetadataPaginationAndAdministrationPermissions(): void
+    {
+        $controller=$this->service(ReferenceIconController::class);
+        $icon=$this->import()[1]['item'];
+        $before=$this->db->fetchAssociative('SELECT filename,sha256 FROM reference_icon WHERE id=?',[$icon['id']]);
+        $updated=json_decode($controller->update($icon['id'],$this->request(['name'=>' Renommée ','category'=>'other']),$this->db)->getContent(),true)['item'];
+        self::assertSame('Renommée',$updated['name']);self::assertSame('other',$updated['category']);
+        self::assertSame($before,$this->db->fetchAssociative('SELECT filename,sha256 FROM reference_icon WHERE id=?',[$icon['id']]));
+        foreach ([['name'=>'','category'=>'spell'],['name'=>'Test','category'=>'bad'],['name'=>str_repeat('x',151),'category'=>'spell'],['name'=>'Test','category'=>'spell','filename'=>'other.png']] as $invalid) {
+            self::assertSame(422,$controller->update($icon['id'],$this->request($invalid),$this->db)->getStatusCode());
+        }
+        for($i=0;$i<61;$i++){
+            $hash=hash('sha256','page-'.$i);
+            $this->db->insert('reference_icon',['name'=>'Page '.$i,'category'=>'spell','filename'=>$hash.'.png','sha256'=>$hash]);
+        }
+        $first=json_decode($controller->list(new Request(['q'=>'PAGE','category'=>'spell']),$this->db)->getContent(),true);
+        self::assertSame(61,$first['total']);self::assertCount(60,$first['items']);self::assertTrue($first['hasMore']);self::assertTrue($first['canManage']);
+        $last=json_decode($controller->list(new Request(['q'=>'PAGE','category'=>'spell','page'=>2]),$this->db)->getContent(),true);
+        self::assertCount(1,$last['items']);self::assertFalse($last['hasMore']);self::assertSame(61,$last['total']);
+        $this->login($this->gm);
+        self::assertFalse(json_decode($controller->list(new Request(),$this->db)->getContent(),true)['canManage']);
+        $this->expectException(\Symfony\Component\Security\Core\Exception\AccessDeniedException::class);
+        $controller->update($icon['id'],$this->request(['name'=>'Forbidden','category'=>'spell']),$this->db);
+    }
+
+    public function testLibraryUsesIncludeInheritedAndHistoricalEffectsWithoutDisclosingPrivateContent(): void
+    {
+        $icon=$this->import()[1]['item'];$id=$icon['id'];$spell=$this->spell();
+        (new SpellCatalogue($this->db))->patch($spell->getId(),['iconId'=>$id],$this->admin,true);
+        $private=SpellDefinition::forOwner($this->gm,'private-icon-use','Private spell name',1,SpellSchool::Abjuration,'1 action','Self','1 minute','Private');
+        $this->em->persist($private);$this->em->flush();
+        (new SpellCatalogue($this->db))->patch($private->getId(),['iconId'=>$id],$this->gm);
+        $effects=$this->service(TemporaryEffectLibraryController::class);
+        $draft=json_decode($effects->create('official',$this->request(['name'=>'Historical effect']),$this->db)->getContent(),true);
+        $this->db->executeStatement('UPDATE temporary_effect_definition SET spell_id=? WHERE effect_key=?',[$spell->getId(),$draft['key']]);
+        $this->db->executeStatement('INSERT INTO temporary_effect_definition (effect_key,version,payload,enabled) VALUES (?,2,CAST(? AS jsonb),false)',[$draft['key'],json_encode([...$draft['definition'],'version'=>2])]);
+        $controller=$this->service(ReferenceIconController::class);$icons=new ReferenceIconLibrary($this->db);
+        $usage=json_decode($controller->usages($id,$this->db,$icons)->getContent(),true);
+        self::assertSame(3,$usage['total']);self::assertSame(1,$usage['hiddenCount']);self::assertCount(2,$usage['items']);
+        self::assertStringNotContainsString('Private spell name',json_encode($usage));
+        self::assertTrue($usage['items'][1]['inherited']);self::assertSame([1],$usage['items'][1]['versions']);
+        $effects->saveIcon('official',$draft['key'],$this->request(['iconId'=>$id,'expectedIconId'=>null,'expectedVersion'=>2]),$this->db,$icons);
+        $usage=$icons->usages($id,$this->admin);self::assertFalse($usage['items'][1]['inherited']);self::assertSame([2,1],$usage['items'][1]['versions']);
+        $this->login($this->gm);$usage=json_decode($controller->usages($id,$this->db,$icons)->getContent(),true);
+        self::assertSame(0,$usage['hiddenCount']);self::assertCount(3,$usage['items']);
+        $this->login(null);$this->expectException(\Symfony\Component\Security\Core\Exception\AccessDeniedException::class);
+        $controller->usages($id,$this->db,$icons);
+    }
+
     private function spell(): SpellDefinition
     {
         $spell = (new SpellDefinition('icon-spell', 'Icon spell', 1, SpellSchool::Abjuration, '1 action', 'Self', '1 minute', 'Unchanged mechanics'))->setImportKey('fixture:icon');

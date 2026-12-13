@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Service;
 
 use Doctrine\DBAL\Connection;
+use App\Entity\User;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
 final readonly class ReferenceIconLibrary
@@ -26,6 +27,38 @@ final readonly class ReferenceIconLibrary
             throw new BadRequestHttpException('Icône inconnue ou référence invalide.');
         }
         return $id;
+    }
+
+    /** Count hidden uses, but never disclose another GM's private names or identifiers. */
+    public function usages(int $id, User $actor): array
+    {
+        $items = []; $hidden = [];
+        foreach ($this->db->fetchAllAssociative('SELECT id,name,origin,owner_id FROM spell_definition WHERE icon_id=? ORDER BY name,id', [$id]) as $row) {
+            if (!(($row['origin'] === 'OFFICIAL' && $row['owner_id'] === null) || ($row['origin'] === 'CUSTOM' && (int)$row['owner_id'] === $actor->getId()))) {
+                $hidden['spell:'.$row['id']] = true; continue;
+            }
+            $items[] = ['type'=>'spell', 'name'=>$row['name'], 'origin'=>$row['origin'], 'inherited'=>false, 'versions'=>[]];
+        }
+        $effects = [];
+        $rows = $this->db->fetchAllAssociative("SELECT e.effect_key,e.version,e.payload->>'name' AS name, identity.icon_id,
+            COALESCE(f.origin,s.origin,CASE WHEN e.owner_id IS NULL THEN 'OFFICIAL' ELSE 'CUSTOM' END) AS origin,
+            COALESCE(f.owner_id,s.owner_id,e.owner_id) AS owner_id
+            FROM temporary_effect_definition e
+            JOIN temporary_effect_definition identity ON identity.effect_key=e.effect_key AND identity.version=1
+            LEFT JOIN spell_definition s ON s.id=e.spell_id
+            LEFT JOIN character_feature_definition f ON f.id=e.feature_id
+            WHERE identity.icon_id=:id OR (identity.icon_id IS NULL AND s.icon_id=:id)
+            ORDER BY e.effect_key,e.version DESC", ['id'=>$id]);
+        foreach ($rows as $row) {
+            if (!(($row['origin'] === 'OFFICIAL' && $row['owner_id'] === null) || ($row['origin'] === 'CUSTOM' && (int)$row['owner_id'] === $actor->getId()))) {
+                $hidden['effect:'.$row['effect_key']] = true; continue;
+            }
+            $key = $row['effect_key'];
+            $effects[$key] ??= ['type'=>'effect', 'name'=>$row['name'], 'origin'=>$row['origin'], 'inherited'=>$row['icon_id'] === null, 'versions'=>[]];
+            $effects[$key]['versions'][] = (int)$row['version'];
+        }
+        $items = [...$items, ...array_values($effects)];
+        return ['items'=>$items, 'hiddenCount'=>count($hidden), 'total'=>count($items)+count($hidden)];
     }
 
     /** Batched read; no cache survives an edit. */

@@ -1,4 +1,4 @@
-import { Component, DestroyRef, inject, input, output, signal } from '@angular/core';
+import { Component, computed, DestroyRef, effect, ElementRef, inject, input, output, signal, viewChild } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -21,55 +21,63 @@ export class ReferenceIconPicker {
   readonly disabled = input(false);
   readonly category = input('spell');
   readonly selection = output<ReferenceIcon | null>();
-  readonly busyChange = output<boolean>();
+  private readonly dialog = viewChild<ElementRef<HTMLDialogElement>>('dialog');
+  readonly iconName = input('');
+  private readonly resolvedName = signal('');
+  private readonly names = new Map<number,string>();
+  readonly displayName = computed(()=>this.iconName() || this.resolvedName() || (this.value() === null ? 'Icône générique' : 'Icône sélectionnée'));
   readonly opened = signal(false);
   readonly loading = signal(false);
-  readonly uploading = signal(false);
-  readonly canUpload = signal(false);
+
+
   readonly items = signal<ReferenceIcon[]>([]);
   readonly page = signal(1);
   readonly hasMore = signal(false);
   readonly message = signal('');
   readonly preview = signal<ReferenceIcon | null>(null);
   readonly categories = [{id:'spell',name:'Sorts'},{id:'feature',name:'Capacités'},{id:'condition',name:'États'},{id:'item',name:'Objets'},{id:'other',name:'Divers'}];
-  query = ''; filter = ''; uploadName = ''; uploadCategory = 'spell'; file: File | null = null;
+  query = ''; filter = '';
   private generation = 0;
 
+  constructor() {
+    effect(onCleanup=>{
+      const id=this.value(); const supplied=this.iconName();
+      this.resolvedName.set('');
+      if(id===null || supplied)return;
+      if(this.names.has(id)){this.resolvedName.set(this.names.get(id)!);return;}
+      // Reuse the existing detail response for the image name.
+      const request=this.http.get<{item:ReferenceIcon}>(`/api/reference/icons/${id}/usages`).subscribe({
+        next:result=>{this.names.set(id,result.item.name);this.resolvedName.set(result.item.name);},
+        error:()=>this.resolvedName.set('Icône sélectionnée'),
+      });
+      onCleanup(()=>request.unsubscribe());
+    });
+  }
+  close(): void {
+    ++this.generation;
+    this.opened.set(false);
+    this.loading.set(false);
+    const dialog = this.dialog()?.nativeElement;
+    if (dialog?.open) dialog.close();
+  }
   open(): void {
     if (this.disabled()) return;
-    this.filter = this.category(); this.uploadCategory = this.category();
-    this.opened.set(true); this.search();
+    this.query = '';
+    this.filter = this.category();
+    this.opened.set(true); this.dialog()?.nativeElement.showModal(); this.search();
   }
   search(page = 1): void {
     const generation = ++this.generation;
     this.loading.set(true); this.message.set(''); this.preview.set(null); this.items.set([]);
-    this.http.get<{items: ReferenceIcon[]; page: number; hasMore: boolean; canUpload: boolean}>('/api/reference/icons', {params:{q:this.query,category:this.filter,page}})
+    this.http.get<{items: ReferenceIcon[]; page: number; hasMore: boolean}>('/api/reference/icons', {params:{q:this.query,category:this.filter,page}})
       .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-        next: result => { if (generation !== this.generation) return; this.items.set(result.items); this.page.set(result.page); this.hasMore.set(result.hasMore); this.canUpload.set(result.canUpload); this.loading.set(false); },
+        next: result => { if (generation !== this.generation) return; this.items.set(result.items); this.page.set(result.page); this.hasMore.set(result.hasMore); this.loading.set(false); },
         error: () => { if (generation !== this.generation) return; this.loading.set(false); this.message.set('Chargement impossible. Réessayez.'); },
       });
   }
   choose(icon: ReferenceIcon | null): void {
-    if (this.disabled() || this.uploading()) return;
-    this.selection.emit(icon); this.opened.set(false);
-  }
-  fileChanged(event: Event): void {
-    this.file = (event.target as HTMLInputElement).files?.[0] ?? null;
-    if (this.file && !this.uploadName) this.uploadName = this.file.name.replace(/\.[^.]+$/, '').slice(0,150);
-  }
-  upload(): void {
-    if (this.disabled() || this.uploading() || !this.canUpload() || !this.file || !this.uploadName.trim()) return;
-    if (this.file.size > 2 * 1024 * 1024) { this.message.set('Image limitée à 2 Mo.'); return; }
-    const body = new FormData(); body.append('file',this.file); body.append('name',this.uploadName.trim()); body.append('category',this.uploadCategory);
-    this.uploading.set(true); this.busyChange.emit(true); this.message.set('');
-    this.http.post<{item:ReferenceIcon;duplicate:boolean}>('/api/reference/icons',body).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: result => {
-        ++this.generation; this.loading.set(false);
-        this.uploading.set(false); this.busyChange.emit(false);
-        this.preview.set(result.item); this.items.update(items=>[result.item,...items.filter(i=>i.id!==result.item.id)]);
-        this.message.set(result.duplicate?'Cette image existe déjà : vous pouvez la réutiliser.':'Image importée. Sélectionnez-la pour l’utiliser.');
-      },
-      error: error => { this.uploading.set(false); this.busyChange.emit(false); this.message.set(error.error?.message ?? 'Import impossible. Réessayez.'); },
-    });
+    if(this.disabled())return;
+    if(icon){this.names.set(icon.id,icon.name);this.resolvedName.set(icon.name);}
+    this.close();this.selection.emit(icon);
   }
 }
