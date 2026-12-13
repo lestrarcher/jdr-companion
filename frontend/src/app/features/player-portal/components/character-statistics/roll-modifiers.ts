@@ -1,12 +1,12 @@
 import type { ConditionalModifier } from '@core/services/character-api.service';
 
 export type RollCategory = 'skill' | 'ability-check' | 'saving-throw';
-export interface RollTarget { category: RollCategory; scopes: string[]; ability?: string; }
+export interface RollTarget { category: RollCategory; scopes: string[]; ability?: string; proficiencyApplied?: boolean; }
 
 /** Read model only: no dice rolling. Each contribution is selected once, including inherited scopes. */
 export function resolveRollModifiers(modifiers: readonly ConditionalModifier[], target: RollTarget) {
   const seen = new Set<string>();
-  const contributions = modifiers.filter(m => {
+  const candidates = modifiers.filter(m => {
     const category = m.type.slice(0, m.type.lastIndexOf('-'));
     const applies = (category === target.category && target.scopes.includes(m.scope))
       || (target.category === 'skill' && category === 'ability-check' && m.scope === target.ability);
@@ -16,6 +16,11 @@ export function resolveRollModifiers(modifiers: readonly ConditionalModifier[], 
     if (seen.has(id)) return false;
     seen.add(id); return true;
   });
+  // Proficiency is included only once, including fractional contributions.
+  const proficiency = target.proficiencyApplied ? undefined : candidates
+    .filter(m => m.proficiencyContribution)
+    .reduce<ConditionalModifier | undefined>((best, m) => !best || (m.value ?? 0) > (best.value ?? 0) ? m : best, undefined);
+  const contributions = candidates.filter(m => !m.proficiencyContribution || m === proficiency);
   const advantages = contributions.filter(m => m.type.endsWith('-advantage'));
   const disadvantages = contributions.filter(m => m.type.endsWith('-disadvantage'));
   const bonuses = contributions.filter(m => m.type.endsWith('-bonus'));

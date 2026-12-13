@@ -14,7 +14,7 @@
           }
         </div>
       </details>
-      <div class="statistics-derived-card" title="Initiative : Dextérité et bonus permanents des dons et capacités"><span aria-hidden="true">⚔</span><strong>{{ initiative() === null ? '—' : format(initiative()!) }}</strong><small>Initiative</small></div>
+      <div class="statistics-derived-card" [title]="initiativeDetails() || 'Initiative : Dextérité et bonus permanents des dons et capacités'"><span aria-hidden="true">⚔</span><strong>{{ initiative() === null ? '—' : format(initiative()!) }}</strong><small>Initiative</small></div>
       <details class="statistics-derived-card statistics-movement">
         <summary aria-label="Vitesse : afficher ou masquer les modes de déplacement">
           <span aria-hidden="true">➤</span>
@@ -85,7 +85,7 @@
           }
         </div>
       </details>
-      <div class="statistics-derived-card" title="Initiative : Dextérité et bonus permanents des dons et capacités"><span aria-hidden="true">⚔</span><strong>{{ initiative() === null ? '—' : format(initiative()!) }}</strong><small>Initiative</small></div>
+      <div class="statistics-derived-card" [title]="initiativeDetails() || 'Initiative : Dextérité et bonus permanents des dons et capacités'"><span aria-hidden="true">⚔</span><strong>{{ initiative() === null ? '—' : format(initiative()!) }}</strong><small>Initiative</small></div>
       <details class="statistics-derived-card statistics-movement">
         <summary aria-label="Vitesse : afficher ou masquer les modes de déplacement">
           <span aria-hidden="true">➤</span>

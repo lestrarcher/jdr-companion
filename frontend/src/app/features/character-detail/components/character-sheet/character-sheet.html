@@ -190,6 +190,9 @@
 
 <section class="profile-section" aria-label="Caractéristiques et compétences">
   <app-character-statistics
+    [conditionalModifiers]="currentCharacter.conditionalModifiers ?? []"
+    [features]="currentCharacter.features"
+    [feats]="currentCharacter.feats"
     [armorClass]="currentCharacter.armorClass ?? null"
     [abilities]="currentCharacter.abilities"
     [training]="currentCharacter.training ?? null"

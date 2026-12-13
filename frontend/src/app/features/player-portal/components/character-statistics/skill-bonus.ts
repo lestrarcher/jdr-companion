@@ -73,7 +73,7 @@ export function buildStats(definitions: Skill[], type: 'SKILL' | 'SAVING_THROW',
         proficient: !!proficiency || beastBonus !== null,
         expertise: expertise && !useBeast,
         bonus: (useBeast ? beastBonus : characterBonus) + resolveRollModifiers(modifiers, {
-          category: type === 'SKILL' ? 'skill' : 'saving-throw',
+          category: type === 'SKILL' ? 'skill' : 'saving-throw', proficiencyApplied: !!proficiency || beastBonus !== null,
           scopes: [type === 'SKILL' ? definition.slug : definition.ability], ability: definition.ability,
         }).bonus,
       };
