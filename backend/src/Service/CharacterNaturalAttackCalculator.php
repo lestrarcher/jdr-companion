@@ -63,7 +63,7 @@ final class CharacterNaturalAttackCalculator
                 $effect['notes'] = [$feature->getName(), ...($effect['notes'] ?? [])];
                 if ($effect['type'] === 'improvised-proficiency') $proficient = true;
                 elseif ($effect['type'] === 'unarmed-damage') $options[] = array_replace($base, $effect);
-                else {
+                elseif ($effect['type'] === 'natural-attack') {
                     $id = isset($effect['profileKey']) ? 'natural:'.$effect['profileKey'] : 'feature:'.$feature->getSlug().':'.$effect['key'];
                     $source = $feature->getSlug().':'.$effect['key'];
                     $effect['_source'] = $source;
@@ -93,7 +93,13 @@ final class CharacterNaturalAttackCalculator
         ], $scores, $character, $temporaryContributions);
         foreach ($natural as $id => $effect) {
             if ($martial && ($effect['unarmed'] ?? false)) $effect = $this->martial($effect, $martialDice);
-            $rows[] = $this->row($id, $effect['name'], $effect, $scores, $character, $temporaryContributions);
+            $row = $this->row($id, $effect['name'], $effect, $scores, $character, $temporaryContributions);
+            if ($row['complete']) {
+                $extra = FeatureWeaponDamage::resolve($features, 'melee');
+                $row['damage'] .= $extra['suffix'];
+                $row['notes'] = [...$row['notes'], ...$extra['notes']];
+            }
+            $rows[] = $row;
         }
         return $rows;
     }
