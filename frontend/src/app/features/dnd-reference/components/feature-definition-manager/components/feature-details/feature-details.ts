@@ -2,13 +2,14 @@ import { Component, input, inject } from '@angular/core';
 import { FormsModule, ControlContainer } from '@angular/forms';
 import type { FeatureDefinitionManager } from '../../feature-definition-manager';
 import { ReferencePicker } from '../../../reference-picker/reference-picker';
+import { ReferenceIconPicker } from '../../../../../../shared/components/reference-icon-picker/reference-icon-picker';
 
 type EditorContext = Pick<FeatureDefinitionManager, 'activationLabel' | 'activationTypes' | 'form' | 'generateSlug' | 'readOnly' | 'resources' | 'selectedFeature' | 'selectedFeatureId'>;
 
 @Component({
   selector: 'app-feature-details',
   standalone: true,
-  imports: [FormsModule, ReferencePicker],
+  imports: [FormsModule, ReferencePicker, ReferenceIconPicker],
   viewProviders: [{ provide: ControlContainer, useFactory: () => inject(ControlContainer, { skipSelf: true }) }],
   templateUrl: './feature-details.html',
   styleUrl: './feature-details.scss',

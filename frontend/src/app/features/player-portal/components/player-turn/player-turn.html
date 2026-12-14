@@ -32,7 +32,7 @@
             @for (feature of featuresBySection()[section.id] ?? []; track feature.id) {
               <button type="button" class="turn-card" (click)="openFeature(feature, section.id, detail)">
                 @if (resourceFor(feature); as resource) { <small class="turn-counter">@if (resource.consumptionType === 'spell-slot') { <span class="turn-slot-cell" [class.full]="slotAvailable()" role="img" aria-label="Emplacement de sort" title="Emplacement de sort"></span> } @else { {{ (resource.consumptionType === 'unlimited' || feature.temporaryEffect?.unlimited) ? '∞' : resource.currentValue + ' / ' + resource.maximumValue }} }</small> }
-                <i class="bi bi-stars" aria-hidden="true"></i><span>{{ feature.name }}</span>
+                <img [src]="feature.iconUrl || '/assets/icons/reference-generic.svg'" alt="" class="turn-feature-art" loading="lazy" /><span>{{ feature.name }}</span>
               </button>
             }
           </div>

@@ -1,4 +1,9 @@
       <div class="form-grid">
+        <div class="field field--wide">
+          <span>Iconographie</span>
+          <app-reference-icon-picker category="feature" [value]="form.iconId" [previewUrl]="form.iconUrl" [disabled]="readOnly()"
+            (selection)="form.iconId = $event?.id ?? null; form.iconUrl = $event?.url ?? '/assets/icons/reference-generic.svg'" />
+        </div>
         <label class="field">
           <span>Nom</span>
           <input

@@ -7,7 +7,7 @@ export interface IconPage {
 }
 export interface IconUsages {
   item: ReferenceIcon; total: number; hiddenCount: number;
-  items: {type: 'spell' | 'effect'; name: string; origin: string; inherited: boolean; versions: number[]}[];
+  items: {type: 'spell' | 'feature' | 'effect'; name: string; origin: string; inherited: boolean; versions: number[]}[];
 }
 export const ICON_CATEGORIES = [
   {id:'spell',name:'Sorts'}, {id:'feature',name:'Capacités'}, {id:'condition',name:'États'}, {id:'item',name:'Objets'}, {id:'other',name:'Divers'},

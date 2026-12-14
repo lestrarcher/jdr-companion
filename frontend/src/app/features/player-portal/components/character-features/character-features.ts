@@ -11,6 +11,7 @@ interface FeatureFilter {
 }
 
 interface ReaderEntry {
+  iconUrl?: string;
   key: string;
   filterKey: string;
   name: string;
@@ -141,6 +142,7 @@ export class CharacterFeatures implements OnInit, OnChanges {
   protected readonly entries = computed<ReaderEntry[]>(() => [
     ...this.features().map(feature => ({
       key: `feature:${feature.id}:${feature.slug}`,
+      iconUrl: feature.iconUrl,
       name: feature.name,
       description: feature.description,
       sourceName: feature.sourceName || this.sourceLabel(feature.sourceType),

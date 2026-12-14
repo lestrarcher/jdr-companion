@@ -27,6 +27,7 @@ describe('Character feature unlock levels', () => {
     fixture.componentRef.setInput('abilities', abilities);
     fixture.componentRef.setInput('features', [{
       id: 1, slug: 'feature', name: 'Capacité existante', description: 'Description', activationType: 'passive', visible: true, custom: false,
+      iconUrl: '/api/reference/icons/image/fixture.png',
       sourceType: 'class', sourceId: 1, sourceName: 'Classe', unlockLevel: 1, displayOrder: 0, resource: null,
     }]);
     fixture.detectChanges();
@@ -40,6 +41,7 @@ describe('Character feature unlock levels', () => {
     expect(texts('.character-ability__base')).toEqual(['Base 15', null, null, 'Base 12', null, null]);
     expect(root.querySelector('.character-features')?.firstElementChild?.className).toBe('character-abilities');
     expect(root.querySelector('.character-feature__name')?.textContent).toContain('Capacité existante');
+    expect(root.querySelector('.character-feature__name img')?.getAttribute('src')).toBe('/api/reference/icons/image/fixture.png');
 
     (root.querySelector('.feature-filter:last-child') as HTMLButtonElement).click();
     fixture.detectChanges();

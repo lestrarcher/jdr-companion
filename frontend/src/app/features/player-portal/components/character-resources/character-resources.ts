@@ -33,6 +33,14 @@ export class CharacterResources implements OnInit {
   activationFor(resource: CharacterResource) {
     return this.features().find(feature => feature.temporaryEffect?.resourceSlug === resource.id)?.temporaryEffect ?? null;
   }
+  protected resourceIcon(resource: CharacterResource): string | null {
+    const candidates = this.features().filter(feature => feature.visible &&
+      (feature.resource?.slug === resource.id || feature.temporaryEffect?.resourceSlug === resource.id) &&
+      feature.iconId != null && feature.iconUrl);
+    // Shared pools must not arbitrarily inherit one of several different icons.
+    const urls = [...new Set(candidates.map(feature => feature.iconUrl!))];
+    return urls.length === 1 ? urls[0] : null;
+  }
   readonly accessToken = input('');
   protected readonly displayMode = signal<'counter' | 'card'>(this.readDisplayMode());
   private readDisplayMode(): 'counter' | 'card' {
