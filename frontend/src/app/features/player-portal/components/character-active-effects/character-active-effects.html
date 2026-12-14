@@ -4,14 +4,14 @@
     <div class="effect-grid">
       @for (effect of effects(); track effect.id) {
         <div class="effect-item">
-        <button type="button" class="effect-card" (click)="open(effect.id)">
+        <button type="button" class="effect-card" [title]="effectName(effect)" (click)="open(effect.id)">
           <img class="effect-art" [src]="effect.iconUrl || '/assets/icons/reference-generic.svg'" alt="" loading="lazy" (error)="$any($event.target).hidden = true" />
           <strong>{{ effectName(effect) }}</strong>
-          @if (effect.die) { <small>{{ effect.die }}</small> }
-          <small>{{ effect.durationLabel }}</small>
-          @if (compact() && effect.sourceCharacter; as source) { <small>Source : {{ source.name }}</small> }
+          @if (!compact()) {
+            @if (effect.die) { <small>{{ effect.die }}</small> }
+            <small>{{ effect.durationLabel }}</small>
+          }
         </button>
-        @if (compact() && effect.manualRemoval !== false) { <button type="button" class="effect-end" [disabled]="readonly()" (click)="terminateDirectly(effect.id)">{{ effect.consumable ? 'Consommer' : 'Terminer' }}</button> }
         </div>
       }
     </div>
