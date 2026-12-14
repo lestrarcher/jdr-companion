@@ -66,7 +66,8 @@ describe('MJ lightweight session projection', () => {
 
   it('opens shared effect details from the compact MJ tile and confirms termination', () => {
     const effects = fixture.nativeElement.querySelector('app-active-character-card app-character-active-effects');
-    expect(effects.querySelector('.effects').textContent).toContain('Aide');
+    expect(effects.querySelector('.effects').textContent).not.toContain('Aide');
+    expect(effects.querySelector('.effect-card').getAttribute('title')).toBe('Aide');
     expect(effects.querySelector('.effects').textContent).not.toContain('PV maximum');
     effects.querySelector('.effect-card').click(); fixture.detectChanges();
     expect(effects.querySelector('dialog').open).toBe(true);

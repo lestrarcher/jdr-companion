@@ -84,6 +84,12 @@ describe('Shared effect details', () => {
     const card = f.nativeElement.querySelector('.effects');
     expect(card.textContent).not.toContain('PV'); expect(card.textContent).not.toContain('Prêtre');
     expect(card.querySelector('small')).toBeNull();
+    const tile = card.querySelector('.effect-card') as HTMLButtonElement;
+    const name = type === 'aid' ? 'Aide' : 'Festin des héros';
+    expect(tile.textContent?.trim()).toBe('');
+    expect(tile.getAttribute('title')).toBe(name);
+    expect(tile.getAttribute('aria-label')).toBe(name);
+    expect(tile.querySelector('img')).not.toBeNull();
     const removed = vi.spyOn(f.componentInstance.removed, 'emit');
     expect(card.querySelector('.effect-end')).toBeNull();
     card.querySelector('.effect-card').click(); f.detectChanges();

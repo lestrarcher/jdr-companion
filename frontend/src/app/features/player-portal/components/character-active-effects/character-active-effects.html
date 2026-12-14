@@ -4,10 +4,10 @@
     <div class="effect-grid">
       @for (effect of effects(); track effect.id) {
         <div class="effect-item">
-        <button type="button" class="effect-card" [title]="effectName(effect)" (click)="open(effect.id)">
+        <button type="button" class="effect-card" [title]="effectName(effect)" [attr.aria-label]="effectName(effect)" (click)="open(effect.id)">
           <img class="effect-art" [src]="effect.iconUrl || '/assets/icons/reference-generic.svg'" alt="" loading="lazy" (error)="$any($event.target).hidden = true" />
-          <strong>{{ effectName(effect) }}</strong>
           @if (!compact()) {
+            <strong>{{ effectName(effect) }}</strong>
             @if (effect.die) { <small>{{ effect.die }}</small> }
             <small>{{ effect.durationLabel }}</small>
           }
