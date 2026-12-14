@@ -38,6 +38,9 @@ security:
         # Seule la lecture du catalogue officiel est publique.
         - { path: ^/dnd/reference$, roles: PUBLIC_ACCESS, methods: [GET] }
 
+        # Lecture publique des images de référence
+        - { path: '^/reference/icons/image/[a-f0-9]{64}\.(png|webp|jpg)$', roles: PUBLIC_ACCESS, methods: [GET] }
+
         # Toutes les autres routes Symfony sont privées
         - { path: ^/, roles: ROLE_USER }
 
