@@ -64,15 +64,19 @@ describe('MJ lightweight session projection', () => {
     expect(component.sessionStates()[1].activeEffects).toEqual([]);
   });
 
-  it('opens shared effect details from the compact MJ card and keeps direct termination', () => {
+  it('opens shared effect details from the compact MJ tile and confirms termination', () => {
     const effects = fixture.nativeElement.querySelector('app-active-character-card app-character-active-effects');
     expect(effects.querySelector('.effects').textContent).toContain('Aide');
     expect(effects.querySelector('.effects').textContent).not.toContain('PV maximum');
     effects.querySelector('.effect-card').click(); fixture.detectChanges();
     expect(effects.querySelector('dialog').open).toBe(true);
     expect(effects.querySelector('dialog').textContent).toContain('Maximum de PV : +4');
-    effects.querySelector('[aria-label="Fermer"]').click(); fixture.detectChanges();
-    effects.querySelector('.effect-end').click();
+    expect(effects.querySelector('.effects small')).toBeNull();
+    expect(effects.querySelector('.effect-end')).toBeNull();
+    effects.querySelector('dialog .actions button').click(); fixture.detectChanges();
+    http.expectNone('/api/sessions/2/characters/1/active-effects/5');
+    const buttons = Array.from(effects.querySelectorAll('dialog button')) as HTMLButtonElement[];
+    buttons.find(button => button.textContent === 'Confirmer')!.click();
     const request = http.expectOne('/api/sessions/2/characters/1/active-effects/5');
     expect(request.request.method).toBe('DELETE');
     request.flush({...state(1), activeEffects: [], revision: 5}); fixture.detectChanges();
