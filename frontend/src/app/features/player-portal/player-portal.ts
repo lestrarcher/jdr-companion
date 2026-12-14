@@ -244,6 +244,7 @@ export class PlayerPortal {
   protected readonly feats = signal<CharacterFeatSummary[]>([]);
   protected readonly hasWarCaster = computed(() => this.feats().some(feat =>
     [feat.slug, feat.name].some(value => /^(war[- ]caster|mage[- ]de[- ]guerre)$/i.test(value.trim()))));
+  protected readonly lunarIconUrl = computed(() => this.features().find(f => f.slug === 'circle-of-the-moon-lunar-healing')?.iconUrl);
   protected readonly visibleFeatures = computed(() => this.features().filter(feature => feature.visible));
   protected readonly hasInfusions = computed(() => this.features().some(feature => feature.slug === 'infusions-known'));
   protected readonly infusionRefresh = signal(0);
@@ -281,7 +282,7 @@ export class PlayerPortal {
   });
   protected readonly storedValueResources = computed(() => this.sortedResources().filter(resource => resource.storedValuesConfig !== undefined));
   protected readonly spellSlotGroups = computed(() => spellSlotGroups(this.sortedResources()));
-  protected readonly smiteSpell = computed(() => this.classSummary().filter(c => (c.classSlug || c.className).toLowerCase() === 'paladin').reduce((n,c) => n + c.level, 0) >= 2 ? divineSmiteSpell(this.spellSlotGroups()) : null);
+  protected readonly smiteSpell = computed(() => this.classSummary().filter(c => (c.classSlug || c.className).toLowerCase() === 'paladin').reduce((n,c) => n + c.level, 0) >= 2 ? divineSmiteSpell(this.spellSlotGroups(), this.features().find(f => f.slug === 'divine-smite')?.iconUrl) : null);
   protected readonly combatSpellEntries = computed(() => { const smite = this.smiteSpell(); return smite ? [...this.playerSpells(), smite] : this.playerSpells(); });
   protected readonly selectedSpellPool = signal<string | null>(null);
   protected readonly hasMagic = computed(() => this.playerSpells().length > 0 || this.spellSlotGroups().some(group => group.level !== null) || !!this.smiteSpell());

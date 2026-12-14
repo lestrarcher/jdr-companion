@@ -43,20 +43,27 @@ $muted: rgba(244, 239, 229, 0.62);
   gap: 1rem; align-items: start; min-width: 0;
 }
 .features-reader__library {
-  display: flex; flex-wrap: wrap; align-content: start; gap: 0.55rem;
+  display: flex; flex-wrap: wrap; align-content: start; align-items: stretch; gap: 0.55rem;
   max-height: min(68vh, 760px); overflow-y: auto; padding: 0.1rem 0.35rem 0.1rem 0.1rem;
 }
 .character-feature {
-  display: grid; gap: 0.6rem; flex: 1 1 155px; min-width: 0;
-  padding: 0.85rem; text-align: left; cursor: pointer;
-  border: 1px solid $border; background: rgba(6, 8, 14, 0.65);
+  box-sizing: border-box; display: flex; flex-direction: column; align-items: center;
+  flex: 0 0 5rem; width: 5rem; height: 6.4rem; min-width: 0; justify-content: space-between;
+  gap: .35rem; padding: .45rem .3rem; text-align: center; cursor: pointer;
+  border: 1px solid #716b8066; border-radius: .65rem; background: #232837;
   color: #f4efe5; font: inherit;
-  &:hover, &:focus-visible { border-color: rgba(209, 174, 99, 0.7); }
-  &--selected { border-color: $gold; background: rgba(209, 174, 99, 0.1); }
+  &:focus-visible { outline: 2px solid #e5c78e; outline-offset: 2px; }
 }
-.character-feature__name { font: 500 0.94rem Georgia, serif; overflow-wrap: anywhere; }
-.character-feature__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
-.character-feature__level { color: $muted; font-size: 0.72rem; }
+.character-feature__icon {
+  display: block; width: 2.8rem; height: 2.8rem; flex: 0 0 2.8rem;
+  object-fit: contain;
+}
+.character-feature__name {
+  font-size: .68rem; line-height: 1.2; max-width: 100%;
+  width: 100%; min-height: 0; flex: 1; align-content: center;
+  overflow: hidden; overflow-wrap: normal; word-break: normal;
+  hyphens: manual; color: var(--origin-color);
+}
 .feature-tag {
   display: inline-block; max-width: 100%; padding: 0.2rem 0.45rem;
   border: 1px solid currentColor; border-radius: 999px;
@@ -89,7 +96,7 @@ $muted: rgba(244, 239, 229, 0.62);
   .features-reader__detail { position: static; max-height: none; }
 }
 
-/* V2 — Origin color belongs to the filters and full library tiles.
+/* Origin color belongs to the filters and tile titles.
    The reading pane retains its existing source tag. */
 .feature-filter,
 .character-feature {
@@ -121,15 +128,13 @@ $muted: rgba(244, 239, 229, 0.62);
   &--active { box-shadow: inset 0 -2px 0 var(--origin-color); }
 }
 .character-feature {
-  border-color: color-mix(in srgb, var(--origin-color) 45%, transparent);
-  border-left: 3px solid var(--origin-color);
-  background: linear-gradient(110deg, var(--origin-glow), rgba(6, 8, 14, 0.65) 75%);
-  &:hover, &:focus-visible, &--selected {
-    border-color: var(--origin-color);
-    background: linear-gradient(110deg, var(--origin-glow), rgba(6, 8, 14, 0.8) 85%);
+  &:hover { background: #32384a; }
+  &--selected {
+    border-color: #e5c78e;
+    box-shadow: inset 0 0 0 1px #e5c78e;
   }
-  &--selected { box-shadow: inset 0 0 0 1px var(--origin-color); }
 }
+
 
 .feature-spell-settings {
   margin: 0 0 1.1rem; padding: 0.9rem 1rem;
@@ -159,4 +164,26 @@ $muted: rgba(244, 239, 229, 0.62);
   background: transparent; color: $gold; padding: 0.4rem 0.65rem;
   cursor: pointer; font: inherit; font-size: 0.8rem;
   &:hover, &:focus-visible { border-color: $gold; }
+}
+
+/* Responsive feature tiles: fill the library without stretching the last row. */
+.features-reader__library {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+  align-items: start;
+  min-width: 0;
+  padding: .1rem;
+  scrollbar-width: thin;
+}
+.character-feature {
+  width: 100%; height: 7.5rem;
+  padding: .5rem .35rem;
+}
+.character-feature__icon { width: 3.25rem; height: 3.25rem; flex-basis: 3.25rem; }
+.character-feature__name { font-size: .75rem; overflow-wrap: break-word; }
+@media (max-width: 760px) {
+  .features-reader__library { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .character-feature { height: 6.4rem; padding: .45rem .25rem; }
+  .character-feature__icon { width: 2.8rem; height: 2.8rem; flex-basis: 2.8rem; }
+  .character-feature__name { font-size: .68rem; }
 }

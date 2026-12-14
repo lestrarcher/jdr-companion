@@ -57,7 +57,7 @@ export function spellArtwork(spell: Pick<PlayerSpell, 'spellId' | 'school'> & { 
       @if (lunarHealing()) {
         <button type="button" class="quick-spell" data-school="divination" title="Guérison lunaire · Cercle de la Lune"
           [disabled]="disabled()" aria-label="Guérison lunaire · Action bonus" (click)="lunarSelected.emit()">
-          <span class="spell-icon" aria-hidden="true"><span class="school-glyph">☾</span></span>
+          <span class="spell-icon" aria-hidden="true">@if (lunarIconUrl(); as src) { <img class="spell-art" [src]="src" alt="" loading="lazy" (error)="$any($event.target).hidden = true" /> }<span class="school-glyph">☾</span></span>
           <span class="spell-level">✦</span><span class="quick-name">Guérison lunaire</span>
         </button>
       }
@@ -107,6 +107,7 @@ export class SpellQuickList {
     }
   }
   readonly spells = input.required<PlayerSpell[]>();
+  readonly lunarIconUrl = input<string | undefined>(undefined);
   readonly lunarHealing = input(false);
   readonly lunarSelected = output<void>();
   readonly mode = input<'directory' | 'play'>('directory');
