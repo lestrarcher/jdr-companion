@@ -77,7 +77,7 @@ final class ReferenceIconController extends AbstractController
         try {
             if ($db->executeStatement('DELETE FROM reference_icon WHERE id = ?', [$id]) === 0) throw $this->createNotFoundException();
         } catch (ForeignKeyConstraintViolationException) {
-            return $this->json(['message' => 'Cette image est encore référencée par un sort ou un effet.'], 409);
+            return $this->json(['message' => 'Cette image est encore référencée par un sort, une capacité ou un effet.'], 409);
         }
         // Retain the file: concurrent imports may already reuse its content hash.
         return $this->json(['deleted' => true]);

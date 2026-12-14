@@ -33,6 +33,12 @@ final readonly class ReferenceIconLibrary
     public function usages(int $id, User $actor): array
     {
         $items = []; $hidden = [];
+        foreach ($this->db->fetchAllAssociative('SELECT id,name,origin,owner_id FROM character_feature_definition WHERE icon_id=? ORDER BY name,id', [$id]) as $row) {
+            if (!(($row['origin'] === 'OFFICIAL' && $row['owner_id'] === null) || ($row['origin'] === 'CUSTOM' && (int)$row['owner_id'] === $actor->getId()))) {
+                $hidden['feature:'.$row['id']] = true; continue;
+            }
+            $items[] = ['type'=>'feature', 'name'=>$row['name'], 'origin'=>$row['origin'], 'inherited'=>false, 'versions'=>[]];
+        }
         foreach ($this->db->fetchAllAssociative('SELECT id,name,origin,owner_id FROM spell_definition WHERE icon_id=? ORDER BY name,id', [$id]) as $row) {
             if (!(($row['origin'] === 'OFFICIAL' && $row['owner_id'] === null) || ($row['origin'] === 'CUSTOM' && (int)$row['owner_id'] === $actor->getId()))) {
                 $hidden['spell:'.$row['id']] = true; continue;
@@ -47,7 +53,7 @@ final readonly class ReferenceIconLibrary
             JOIN temporary_effect_definition identity ON identity.effect_key=e.effect_key AND identity.version=1
             LEFT JOIN spell_definition s ON s.id=e.spell_id
             LEFT JOIN character_feature_definition f ON f.id=e.feature_id
-            WHERE identity.icon_id=:id OR (identity.icon_id IS NULL AND s.icon_id=:id)
+            WHERE identity.icon_id=:id OR (identity.icon_id IS NULL AND COALESCE(s.icon_id,f.icon_id)=:id)
             ORDER BY e.effect_key,e.version DESC", ['id'=>$id]);
         foreach ($rows as $row) {
             if (!(($row['origin'] === 'OFFICIAL' && $row['owner_id'] === null) || ($row['origin'] === 'CUSTOM' && (int)$row['owner_id'] === $actor->getId()))) {
@@ -86,20 +92,20 @@ final readonly class ReferenceIconLibrary
         return $result;
     }
 
-    /** Visuals use the current identity override and the selected version's source spell. */
+    /** Visuals use the current identity override and the selected version's source spell or feature. */
     public function effects(array $keys): array
     {
         if ($keys === []) return [];
-        $rows = $this->db->fetchAllAssociative('SELECT e.effect_key, e.version, identity.icon_id, s.icon_id AS spell_icon_id FROM temporary_effect_definition e JOIN temporary_effect_definition identity ON identity.effect_key=e.effect_key AND identity.version=1 LEFT JOIN spell_definition s ON s.id=e.spell_id WHERE e.effect_key IN (?)', [$keys], [\Doctrine\DBAL\ArrayParameterType::STRING]);
-        $icons = $this->many([...array_column($rows, 'icon_id'), ...array_column($rows, 'spell_icon_id')]);
+        $rows = $this->db->fetchAllAssociative('SELECT e.effect_key, e.version, identity.icon_id, s.icon_id AS spell_icon_id, f.icon_id AS feature_icon_id FROM temporary_effect_definition e JOIN temporary_effect_definition identity ON identity.effect_key=e.effect_key AND identity.version=1 LEFT JOIN spell_definition s ON s.id=e.spell_id LEFT JOIN character_feature_definition f ON f.id=e.feature_id WHERE e.effect_key IN (?)', [$keys], [\Doctrine\DBAL\ArrayParameterType::STRING]);
+        $icons = $this->many([...array_column($rows, 'icon_id'), ...array_column($rows, 'spell_icon_id'), ...array_column($rows, 'feature_icon_id')]);
         $result = [];
         foreach ($rows as $row) {
             $own = $icons[$row['icon_id']] ?? null;
-            $inherited = $icons[$row['spell_icon_id']] ?? null;
+            $inherited = $icons[$row['spell_icon_id']] ?? $icons[$row['feature_icon_id']] ?? null;
             $result[$row['effect_key'].':'.$row['version']] = [
                 'iconId' => $own['id'] ?? null, 'icon' => $own, 'inheritedIcon' => $inherited,
                 'iconUrl' => $own['url'] ?? $inherited['url'] ?? self::GENERIC_URL,
-                'iconSource' => $own !== null ? 'effect' : ($inherited !== null ? 'spell' : 'generic'),
+                'iconSource' => $own !== null ? 'effect' : ($inherited !== null ? ($row['spell_icon_id'] !== null ? 'spell' : 'feature') : 'generic'),
             ];
         }
         return $result;

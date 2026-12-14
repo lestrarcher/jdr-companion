@@ -47,7 +47,7 @@
             [attr.aria-pressed]="selectedEntry()?.key === entry.key"
             (click)="selectEntry(entry.key)"
           >
-            <span class="character-feature__name">{{ entry.name }}</span>
+            <span class="character-feature__name"><img [src]="entry.iconUrl || '/assets/icons/reference-generic.svg'" alt="" width="28" height="28" loading="lazy" style="object-fit: contain; vertical-align: middle; margin-right: .4rem" />{{ entry.name }}</span>
             <span class="character-feature__meta">
               @if (entry.level !== null) {
                 <span class="character-feature__level">Niveau {{ entry.level }}</span>

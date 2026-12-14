@@ -127,6 +127,7 @@
 
 .cards {
   display: grid;
+  align-items: start;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.9rem;
   min-width: 0;

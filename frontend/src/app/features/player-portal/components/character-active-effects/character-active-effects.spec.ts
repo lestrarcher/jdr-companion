@@ -82,15 +82,23 @@ describe('Shared effect details', () => {
     f.componentRef.setInput('effects', [{id: 3, type, name: type === 'aid' ? 'Aide' : 'Festin des héros', amount: 7,
       durationLabel: 'Durée informative', sourceCharacter: {id: 1, name: 'Prêtre'}}]); f.detectChanges();
     const card = f.nativeElement.querySelector('.effects');
-    expect(card.textContent).not.toContain('PV'); expect(card.textContent).toContain('Prêtre');
+    expect(card.textContent).not.toContain('PV'); expect(card.textContent).not.toContain('Prêtre');
+    expect(card.querySelector('small')).toBeNull();
+    const tile = card.querySelector('.effect-card') as HTMLButtonElement;
+    const name = type === 'aid' ? 'Aide' : 'Festin des héros';
+    expect(tile.textContent?.trim()).toBe('');
+    expect(tile.getAttribute('title')).toBe(name);
+    expect(tile.getAttribute('aria-label')).toBe(name);
+    expect(tile.querySelector('img')).not.toBeNull();
     const removed = vi.spyOn(f.componentInstance.removed, 'emit');
-    card.querySelector('.effect-end').click(); expect(removed).toHaveBeenCalledExactlyOnceWith(3);
+    expect(card.querySelector('.effect-end')).toBeNull();
     card.querySelector('.effect-card').click(); f.detectChanges();
     const dialog = f.nativeElement.querySelector('dialog');
     expect(dialog.textContent).toContain('Maximum de PV : +7');
     expect(dialog.querySelectorAll('.detail-section')).toHaveLength(1);
     expect(dialog.querySelector('app-damage-affinities')).toBeNull();
     f.componentRef.setInput('readonly', true); f.detectChanges();
-    expect(card.querySelector('.effect-end').disabled).toBe(true);
+    expect(dialog.querySelector('.actions button').disabled).toBe(true);
+    expect(removed).not.toHaveBeenCalled();
   });
 });

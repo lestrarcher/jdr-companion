@@ -28,6 +28,7 @@ final readonly class CharacterProfileSerializer
         private CharacterWeaponCalculator $weaponCalculator,
         private CharacterRaceMetadataResolver $raceMetadataResolver,
         private CharacterMovementCalculator $movementCalculator,
+        private ?ReferenceIconLibrary $icons = null,
     ) {
     }
 
@@ -114,6 +115,7 @@ final readonly class CharacterProfileSerializer
     {
         $resources = $this->serializeResources($character, $progressionValues, $featureContext);
         $features = $featureContext->rulesFor($character, $progressionValues);
+        $featureIcons = $this->icons?->many(array_map(static fn ($rule) => $rule->getFeatureDefinition()->getIcon()?->getId(), $features)) ?? [];
         $rollAbilities = [];
         foreach ($features as $rule) foreach ($rule->getFeatureDefinition()->getRollModifiers() as $modifier) {
             if (isset($modifier['ability']) && !isset($rollAbilities[$modifier['ability']])) {
@@ -181,7 +183,7 @@ final readonly class CharacterProfileSerializer
             ),
             'progressions' => $this->serializeProgressions($character),
             'features' => array_values(array_map(
-                $this->serializeFeature(...),
+                fn ($rule) => $this->serializeFeature($rule, $featureIcons),
                 $features,
             )),
             'actions' => array_values(array_map(
@@ -283,13 +285,15 @@ final readonly class CharacterProfileSerializer
     /**
      * @return array<string, mixed>
      */
-    private function serializeFeature(CharacterFeatureRule $rule): array
+    private function serializeFeature(CharacterFeatureRule $rule, array $icons = []): array
     {
         $feature = $rule->getFeatureDefinition();
         $resource = $feature->getResourceDefinition();
 
         return [
             'id' => $feature->getId(),
+            'iconId' => $feature->getIcon()?->getId(),
+            'iconUrl' => $icons[$feature->getIcon()?->getId()]['url'] ?? ReferenceIconLibrary::GENERIC_URL,
             'slug' => $feature->getSlug(),
             'name' => $feature->getName(),
             'description' => $feature->getDescription(),

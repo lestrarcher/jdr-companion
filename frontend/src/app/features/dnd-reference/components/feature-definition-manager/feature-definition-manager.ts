@@ -28,6 +28,8 @@ import {
 } from '../../../../core/services/legacy-character-feature-api.service';
 
 interface FeatureForm {
+  iconId: number | null;
+  iconUrl: string;
   slug: string;
   name: string;
   description: string;
@@ -538,6 +540,8 @@ export class FeatureDefinitionManager {
     this.attackEffects = structuredClone((feature as CharacterFeatureDefinition & { attackEffects?: FeatureAttackEffect[] }).attackEffects ?? []);
     this.attackEffectsEdited = false;
     this.form = {
+      iconId: feature.iconId ?? null,
+      iconUrl: feature.iconUrl ?? '/assets/icons/reference-generic.svg',
       slug: feature.slug,
       name: feature.name,
       description: feature.description ?? '',
@@ -595,6 +599,7 @@ export class FeatureDefinitionManager {
         return copy;
       }) } : {}),
       slug: this.form.slug.trim(),
+      iconId: this.form.iconId,
       name: this.form.name.trim(),
       description: this.form.description.trim() || null,
       activationType: this.form.activationType,
@@ -716,6 +721,8 @@ export class FeatureDefinitionManager {
 
   private emptyForm(): FeatureForm {
     return {
+      iconId: null,
+      iconUrl: '/assets/icons/reference-generic.svg',
       slug: '',
       name: '',
       description: '',

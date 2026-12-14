@@ -6,7 +6,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 export interface ReferenceIcon { id: number; name: string; category: string; url: string }
 export interface EffectVisual {
   iconId: number | null; icon: ReferenceIcon | null; inheritedIcon: ReferenceIcon | null;
-  iconUrl: string; iconSource: 'effect' | 'spell' | 'generic';
+  iconUrl: string; iconSource: 'effect' | 'spell' | 'feature' | 'generic';
 }
 
 @Component({

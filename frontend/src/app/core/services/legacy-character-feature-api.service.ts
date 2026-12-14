@@ -73,6 +73,8 @@ export interface DamageAffinityDefinition {
   condition: string | null;
 }
 export interface CharacterFeatureDefinition {
+  iconId?: number | null;
+  iconUrl?: string;
   damageAffinities?: DamageAffinityDefinition[];
   rollModifiers?: RollModifierDefinition[];
   editable?: boolean;
@@ -125,6 +127,7 @@ export interface FeatureRuleListResponse {
 }
 
 export interface SaveFeaturePayload {
+  iconId?: number | null;
   damageAffinities?: DamageAffinityDefinition[];
   rollModifiers?: RollModifierDefinition[];
   slug: string;
