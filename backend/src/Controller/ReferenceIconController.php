@@ -85,7 +85,6 @@ final class ReferenceIconController extends AbstractController
     #[Route('/reference/icons/image/{filename}', methods: ['GET'])]
     public function image(string $filename, Connection $db, MediaStorageService $storage): BinaryFileResponse
     {
-        $this->denyAccessUnlessGranted('ROLE_USER');
         if (!preg_match('/^[a-f0-9]{64}\.(png|webp|jpg)$/D', $filename) || !$db->fetchOne('SELECT 1 FROM reference_icon WHERE filename = ?', [$filename])) throw $this->createNotFoundException();
         $path = $storage->iconPath($filename);
         if (!is_file($path) || is_link($path)) throw $this->createNotFoundException();
