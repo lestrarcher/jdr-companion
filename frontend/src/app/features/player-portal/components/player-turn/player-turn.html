@@ -43,7 +43,7 @@
             }
           }
           @if (section.id === 'bonus' && lunarHealing()) {
-            <app-spell-quick-list class="turn-spells" [spells]="[]" [lunarHealing]="true" [disabled]="lunarDisabled()" (lunarSelected)="lunarSelected.emit()" />
+            <app-spell-quick-list class="turn-spells" [spells]="[]" [lunarIconUrl]="lunarIconUrl()" [lunarHealing]="true" [disabled]="lunarDisabled()" (lunarSelected)="lunarSelected.emit()" />
           }
         </div>
       </details>

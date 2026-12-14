@@ -32,7 +32,7 @@
     <div class="quickbar-shell">
       <p class="eyebrow" id="spell-quickbar-label">Répertoire rapide</p>
       @if (moonDruid()) {
-        <app-spell-quick-list [spells]="[]" [lunarHealing]="true" (lunarSelected)="openLunarDialog()" />
+        <app-spell-quick-list [spells]="[]" [lunarIconUrl]="lunarIconUrl()" [lunarHealing]="true" (lunarSelected)="openLunarDialog()" />
       } @else { <p class="notice">Impossible de lancer des sorts sous cette forme animale.</p> }
     </div>
   } @else {
@@ -156,7 +156,7 @@
 }
 
 @if (lunarDialogOpen() && spells().length > 0) {
-  <app-spell-cast-dialog [spell]="spells()[0]" [sources]="[]" [lunarHealing]="true"
+  <app-spell-cast-dialog [spell]="spells()[0]" [sources]="[]" [lunarIconUrl]="lunarIconUrl()" [lunarHealing]="true"
     [lunarSlots]="lunarSlots()" [lunarBusy]="lunarBusy()" [lunarError]="lunarError()" [lunarSuccess]="lunarSuccess()"
     [blocked]="readonly() || busy()" (lunarConfirmed)="lunarHeal($event)" (closed)="closeLunarDialog()" />
 }

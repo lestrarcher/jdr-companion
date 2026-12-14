@@ -1,7 +1,7 @@
 <dialog #dialog aria-labelledby="spell-cast-title" (cancel)="cancel($event)" [attr.aria-busy]="saving()">
   @if (lunarHealing()) {
   <header>
-    <div><h2 id="spell-cast-title">☾ Guérison lunaire</h2>
+    <div><h2 id="spell-cast-title">@if (lunarIconUrl(); as src) { <img class="action-icon" [src]="src" alt="" (error)="$any($event.target).hidden = true" /> } @else { ☾ } Guérison lunaire</h2>
       <p class="spell-meta">Action bonus · Forme sauvage de combat</p>    </div>
     <button type="button" class="close" aria-label="Fermer le lancement" [disabled]="saving() || lunarBusy()" (click)="close()">×</button>
   </header>
@@ -31,7 +31,7 @@
   </footer>
   } @else {
   <header>
-    <div><h2 id="spell-cast-title">{{ spell().name }}</h2>
+    <div><h2 id="spell-cast-title">@if (divineSmite() && spell().details?.iconUrl; as src) { <img class="action-icon" [src]="src" alt="" (error)="$any($event.target).hidden = true" /> } {{ spell().name }}</h2>
       <p class="spell-meta">@if (!divineSmite()) { @if (spell().school) { {{ school() }} · } {{ spell().level === 0 ? 'Sort mineur' : 'Niveau ' + (spell().level ?? '?') }} · } {{ (activeSource() ?? spell()).source }}</p>
     </div>
     <button type="button" class="close" aria-label="Fermer le lancement" [disabled]="saving()" (click)="close()">×</button>
