@@ -51,6 +51,23 @@ describe('FeatureChoiceIcons', () => {
     expect(editor.available()).toEqual([]);
     expect(editor.option()).toBe(''); expect(editor.draft()).toBeNull();
   });
+  it('renders compact cards grouped by stable keys, including unmatched mappings', () => {
+    const {http, fixture} = setup();
+    http.expectOne(url()).flush({options, mappings: [
+      ...mapped.mappings,
+      {optionKey: 'b', iconId: 7, icon},
+      {optionKey: 'c', iconId: 7, icon},
+      {optionKey: 'unknown', iconId: 7, icon},
+    ]});
+    fixture.detectChanges();
+    const groups = fixture.nativeElement.querySelectorAll('.mapping-group');
+    expect(groups.length).toBe(3);
+    expect(groups[0].querySelector('h4').textContent).toBe('Ascendance — one');
+    expect(groups[0].querySelectorAll('.mapping').length).toBe(2);
+    expect(groups[1].querySelector('h4').textContent).toBe('Ascendance — two');
+    expect(groups[2].textContent).toContain('unknown');
+    expect(fixture.nativeElement.querySelectorAll('.current--compact').length).toBe(4);
+  });
   it('adds once and uses the authoritative response', () => {
     const {http, editor} = setup();
     http.expectOne(url()).flush(empty);

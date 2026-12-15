@@ -1,7 +1,7 @@
-<div class="current">
+<div class="current" [class.current--compact]="compact()">
   <img [src]="previewUrl()" alt="" width="56" height="56">
   <span class="current-name">{{displayName()}}</span>
-  <div class="actions"><button class="secondary-button" type="button" [disabled]="disabled()" (click)="open()">Modifier</button><button class="secondary-button" type="button" [disabled]="disabled() || value()===null" (click)="choose(null)">Retirer</button></div>
+  <div class="actions"><button class="secondary-button" type="button" [disabled]="disabled()" [attr.title]="compact() ? 'Modifier l’icône' : null" (click)="open()">Modifier</button><button class="secondary-button" type="button" [disabled]="disabled() || value()===null" [attr.title]="compact() ? 'Retirer l’icône' : null" (click)="choose(null)">Retirer</button></div>
 </div>
 <dialog #dialog aria-label="Choisir une icône" (cancel)="$event.preventDefault(); close()">
   <header><div><span class="eyebrow">Iconographie</span><h2>Choisir une icône</h2></div><button class="secondary-button" type="button" (click)="close()">Fermer</button></header>
