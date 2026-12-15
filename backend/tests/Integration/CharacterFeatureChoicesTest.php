@@ -167,6 +167,19 @@ final class CharacterFeatureChoicesTest extends TestCase
         self::assertSame([], $editor->get($feature->getId(), $this->owner)['mappings']);
     }
 
+    public function testConditionalIconOptionsExposeStableGroupKeysForHomonymousGroups(): void
+    {
+        $editor = new \App\Service\FeatureChoiceIconEditor($this->db, new \App\Service\ReferenceIconLibrary($this->db));
+        $this->db->insert('feature_choice_group', ['key'=>'second-family', 'name'=>'Family']);
+        $this->db->update('feature_choice_option', ['group_key'=>'second-family'], ['key'=>'c']);
+        $view = $editor->get($this->features['source']->getId(), $this->owner);
+        $options = array_column($view['options'], null, 'key');
+        self::assertSame(['key'=>'a', 'name'=>'A', 'groupName'=>'Family', 'groupKey'=>'family'], $options['a']);
+        self::assertSame('Family', $options['c']['groupName']);
+        self::assertSame('second-family', $options['c']['groupKey']);
+        self::assertSame([], $view['mappings']);
+    }
+
     public function testConditionalIconConfigurationRejectsUnknownOptionsAndOfficialWritesByNonAdmin(): void
     {
         $editor = new \App\Service\FeatureChoiceIconEditor($this->db, new \App\Service\ReferenceIconLibrary($this->db));
