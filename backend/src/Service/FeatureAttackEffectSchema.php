@@ -25,10 +25,18 @@ final class FeatureAttackEffectSchema
             if (!is_array($effect) || array_diff(array_keys($effect), ['key', 'type', 'name', 'dice', 'damageType', 'ability', 'proficient', 'attackBonus', 'damageBonus', 'conditions', 'notes', 'unarmed', 'profileKey', 'rank', 'additionalDamage'])
                 || !is_string($effect['key'] ?? null) || !preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/D', $effect['key'])
                 || isset($keys[$effect['key']])
-                || !in_array($effect['type'] ?? null, ['natural-attack', 'unarmed-damage', 'improvised-proficiency'], true)) {
+                || !in_array($effect['type'] ?? null, ['natural-attack', 'unarmed-damage', 'improvised-proficiency', 'melee-weapon-extra-damage'], true)) {
                 throw new \InvalidArgumentException('Effet d’attaque invalide ou clé dupliquée.');
             }
             $keys[$effect['key']] = true;
+            if ($effect['type'] === 'melee-weapon-extra-damage') {
+                if (array_diff(array_keys($effect), ['key', 'type', 'dice', 'damageType'])
+                    || !is_string($effect['dice'] ?? null) || !preg_match('/^[1-9][0-9]?d(?:4|6|8|10|12|20)$/D', $effect['dice'])
+                    || !in_array($effect['damageType'] ?? null, self::DAMAGE_TYPES, true)) {
+                    throw new \InvalidArgumentException('Dégâts supplémentaires d’arme de corps à corps invalides.');
+                }
+                continue;
+            }
             if (!is_array($effect['conditions'] ?? []) || !array_is_list($effect['conditions'] ?? [])
                 || array_filter($effect['conditions'] ?? [], static fn ($condition) => !is_string($condition))
                 || array_diff($effect['conditions'] ?? [], ['no-armor', 'no-shield', 'free-hand'])
