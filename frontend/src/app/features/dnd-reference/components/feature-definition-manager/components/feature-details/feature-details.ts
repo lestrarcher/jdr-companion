@@ -1,3 +1,4 @@
+import { FeatureChoiceIcons } from "../feature-choice-icons/feature-choice-icons";
 import { Component, input, inject } from '@angular/core';
 import { FormsModule, ControlContainer } from '@angular/forms';
 import type { FeatureDefinitionManager } from '../../feature-definition-manager';
@@ -9,7 +10,7 @@ type EditorContext = Pick<FeatureDefinitionManager, 'activationLabel' | 'activat
 @Component({
   selector: 'app-feature-details',
   standalone: true,
-  imports: [FormsModule, ReferencePicker, ReferenceIconPicker],
+  imports: [FormsModule, ReferencePicker, ReferenceIconPicker, FeatureChoiceIcons],
   viewProviders: [{ provide: ControlContainer, useFactory: () => inject(ControlContainer, { skipSelf: true }) }],
   templateUrl: './feature-details.html',
   styleUrl: './feature-details.scss',

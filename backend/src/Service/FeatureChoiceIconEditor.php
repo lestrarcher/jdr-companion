@@ -24,7 +24,7 @@ final readonly class FeatureChoiceIconEditor
     {
         $feature = $this->feature($featureId, $actor, false);
         // Official mappings may only depend on globally visible options.
-        $options = $this->db->fetchAllAssociative("SELECT o.key, f.name, g.name AS \"groupName\" FROM feature_choice_option o JOIN feature_choice_group g ON g.key=o.group_key JOIN character_feature_definition f ON f.id=o.feature_id WHERE (g.owner_id IS NULL OR g.owner_id=:owner) AND ((f.origin='OFFICIAL' AND f.owner_id IS NULL) OR (f.origin='CUSTOM' AND f.owner_id=:owner)) ORDER BY g.name,f.name,o.key", ['owner'=>$feature['origin'] === 'OFFICIAL' ? null : $actor->getId()]);
+        $options = $this->db->fetchAllAssociative("SELECT o.key, f.name, g.name AS \"groupName\", g.key AS \"groupKey\" FROM feature_choice_option o JOIN feature_choice_group g ON g.key=o.group_key JOIN character_feature_definition f ON f.id=o.feature_id WHERE (g.owner_id IS NULL OR g.owner_id=:owner) AND ((f.origin='OFFICIAL' AND f.owner_id IS NULL) OR (f.origin='CUSTOM' AND f.owner_id=:owner)) ORDER BY g.name,f.name,o.key", ['owner'=>$feature['origin'] === 'OFFICIAL' ? null : $actor->getId()]);
         $rows = $this->db->fetchAllAssociative('SELECT option_key, icon_id FROM feature_choice_icon WHERE feature_id=? ORDER BY option_key', [$featureId]);
         $icons = $this->icons->many(array_column($rows, 'icon_id'));
         return ['options'=>$options, 'mappings'=>array_map(static fn ($row) => [
