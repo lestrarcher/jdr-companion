@@ -71,7 +71,11 @@ $pool = [];
 foreach ([0=>6,1=>24,2=>2,3=>2,4=>2,5=>2,6=>2,7=>2] as $level=>$number) {
     for ($i=0; $i<$number; ++$i) $pool[$level][] = $catalogue->create(['slug'=>"official-pool-$level-$i",'name'=>"Fixture $level $i",'level'=>$level,'school'=>'enchantment','castingTime'=>'Fixture','range'=>'Fixture','duration'=>'Fixture','description'=>'Synthetic','classIds'=>array_map(static fn($c)=>$c->getId(), array_values($officialClasses))],$admin,true);
 }
-$preparation = new App\Service\CharacterSpellPreparation($service, new App\Service\CharacterAbilityCalculator());
+$preparation = new App\Service\CharacterSpellPreparation(
+    $service,
+    new App\Service\CharacterAbilityCalculator(),
+    new App\Service\SpellbookLibrary($em)
+);
 $expected = [
     'bard'=>[[2,4,1],[2,5,1],[3,8,3],[4,14,5],[4,16,7]],
     'cleric'=>[[3,0,1],[3,0,1],[4,0,3],[5,0,5],[5,0,7]],
@@ -151,6 +155,22 @@ $loreId=$service->status($lore,$owner)[0]['policyIds'][0];
 $lp=$service->historicalPreview($lore,$loreId,$owner);
 $lc=array_column($lp['categories'],null,'label');
 $check($lc['additional-secrets']['remaining'] === 2 && $lc['magical-secrets']['remaining'] === 2 && $lc['ordinary']['remaining'] === 12, 'Lore 10 separates both secrets budgets from ordinary choices');
+// A bard who learned spells before selecting Lore must retain those acquisitions.
+$transitionBard = $makeOfficial('bard', 2);
+$baseId = $policies['bard']->getId();
+$ordinaryRule = array_column($service->options($transitionBard,$baseId,$owner)['choices'],null,'key')['ordinary']['ruleId'];
+$firstLevel = $transitionBard->getClassLevels()->first();
+$originalId = $service->acquire($transitionBard,$baseId,[['spellId'=>$pool[1][0]['id'],'ruleId'=>$ordinaryRule,'classLevelId'=>$firstLevel->getId()]],'level-history','Pre-college fixture',$owner)[0];
+$originalRow = $db->fetchAssociative('SELECT * FROM character_spell_acquisition WHERE id=?',[$originalId]);
+for ($n=3;$n<=6;++$n) {
+    $level = new App\Entity\CharacterClassLevel($transitionBard,$officialClasses['bard'],$n,$subclasses['college-of-lore']);
+    $transitionBard->addClassLevel($level); $em->persist($level);
+}
+$em->flush();
+$check($service->status($transitionBard,$owner)[0]['policyIds'] === [$loreId], 'Lore transition: existing base acquisitions must not hide composed policy');
+$transitionCategories = array_column($service->historicalPreview($transitionBard,$loreId,$owner)['categories'],null,'label');
+$check($transitionCategories['additional-secrets']['remaining'] === 2 && $transitionCategories['ordinary']['remaining'] === 8, 'Lore transition: additional choices unlocked without reopening consumed ordinary choice');
+$check($originalRow === $db->fetchAssociative('SELECT * FROM character_spell_acquisition WHERE id=?',[$originalId]), 'Lore transition: historical acquisition unchanged');
 $nature=$makeOfficial('cleric',1,'nature-domain');
 $natureId=$service->status($nature,$owner)[0]['policyIds'][0];
 $nc=array_column($service->historicalPreview($nature,$natureId,$owner)['categories'],null,'label');

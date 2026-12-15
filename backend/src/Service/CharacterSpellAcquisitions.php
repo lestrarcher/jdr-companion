@@ -77,7 +77,7 @@ final readonly class CharacterSpellAcquisitions
             $this->em->lock($character,LockMode::PESSIMISTIC_WRITE); $this->em->refresh($character); $this->authorize($character,$actor);
             [$policy]=$this->context($character,$policyId);
             if ($policy->getFormatVersion()!==2) throw new BadRequestHttpException('Transition explicite requise avant qualification avancée.');
-            $row=$db->fetchAssociative('SELECT c.* FROM character_spell_choice c JOIN character_spell_acquisition a ON a.id=c.acquisition_id WHERE a.id=? AND a.character_id=? AND a.policy_definition_id=? AND a.retirement_id IS NULL AND NOT EXISTS (SELECT 1 FROM character_spell_acquisition n WHERE n.replaces_id=a.id) FOR UPDATE OF c',[$acquisitionId,$character->getId(),$policyId]);
+            $row=$db->fetchAssociative('SELECT c.* FROM character_spell_choice c JOIN character_spell_acquisition a ON a.id=c.acquisition_id WHERE a.id=? AND a.character_id=? AND a.policy_definition_id IN (?,?) AND a.retirement_id IS NULL AND NOT EXISTS (SELECT 1 FROM character_spell_acquisition n WHERE n.replaces_id=a.id) FOR UPDATE OF c',[$acquisitionId,$character->getId(),...$this->scope($policyId)]);
             if (!$row) throw new NotFoundHttpException('Choix indisponible.');
             if ($expectedRuleId !== null && (int)$row['rule_id'] !== $expectedRuleId) throw new ConflictHttpException('La règle confirmée ne correspond pas à la voie déclarée. Une révision explicite est requise.');
             if (filter_var($row['origin_known'],FILTER_VALIDATE_BOOL)
@@ -105,17 +105,8 @@ final readonly class CharacterSpellAcquisitions
         $selected = [];
         foreach ($levels as $level) if ($level->getSubclass() !== null) $selected[$level->getSubclass()->getId()] = $level->getSubclass();
         if (count($selected) > 1 || ($definition->getSubclass() !== null && ($selected[$definition->getSubclass()->getId()] ?? null) !== $definition->getSubclass())) throw new ConflictHttpException('Sous-classe absente ou ambiguë.');
-        // Never switch budgets after decisions, nor silently mix a class and subclass policy.
-        $other = $this->em->getConnection()->fetchOne('SELECT 1 FROM character_spell_acquisition a JOIN spellcasting_policy_definition p ON p.id = a.policy_definition_id LEFT JOIN character_subclass s ON s.id = p.subclass_id WHERE a.retirement_id IS NULL AND a.character_id = ? AND COALESCE(p.character_class_id, s.character_class_id) = ? AND p.id <> ? LIMIT 1', [$character->getId(), $class->getId(), $policyId]);
-        if ($other) throw new ConflictHttpException('Une autre politique a déjà été utilisée pour cette classe.');
-        $used = $this->em->getConnection()->fetchOne('SELECT 1 FROM character_spell_acquisition WHERE retirement_id IS NULL AND character_id = ? AND policy_definition_id = ? LIMIT 1', [$character->getId(), $policyId]);
-        $revisedPolicy = $this->revisedPolicy($character, $class);
-        if ($revisedPolicy !== null && $revisedPolicy !== $policyId) throw new ConflictHttpException('La politique a été remplacée par une décision du MJ.');
-        if ($revisedPolicy === $policyId) $used = true;
-        if (!$used) {
-            $candidates = $this->policiesFor($character, $class);
-            if (count($candidates) !== 1 || $candidates[0]->getId() !== $policyId) throw new ConflictHttpException('Politique absente, ambiguë ou remplacée par une version plus récente.');
-        }
+        $effective = $this->effectivePolicies($character, $class);
+        if (count($effective) !== 1 || $effective[0]->getId() !== $policyId) throw new ConflictHttpException('Politique absente, ambiguë ou remplacée.');
         return [$definition, $levels];
     }
 
@@ -138,6 +129,29 @@ final readonly class CharacterSpellAcquisitions
         return $id === false ? null : (int)$id;
     }
 
+    /** Exact composition only: never infer compatibility from a policy key. */
+    private function effectivePolicies(Character $character, CharacterClass $class): array
+    {
+        $candidates = $this->policiesFor($character, $class);
+        $usedIds = array_map('intval', $this->em->getConnection()->fetchFirstColumn('SELECT DISTINCT p.id FROM character_spell_acquisition a JOIN spellcasting_policy_definition p ON p.id=a.policy_definition_id LEFT JOIN character_subclass s ON s.id=p.subclass_id WHERE a.retirement_id IS NULL AND a.character_id=? AND COALESCE(p.character_class_id,s.character_class_id)=?', [$character->getId(), $class->getId()]));
+        $revision = $this->revisedPolicy($character, $class);
+        if ($revision !== null && !in_array($revision, $usedIds, true)) $usedIds[] = $revision;
+        if (!$usedIds) return $candidates;
+        if (count($candidates) === 1 && $candidates[0]->getBasePolicy() !== null
+            && !array_diff($usedIds, self::policyScope($candidates[0]))) return $candidates;
+        return array_values(array_filter(array_map(fn ($id) => $this->em->find(SpellcastingPolicyDefinition::class, $id), $usedIds)));
+    }
+
+    public static function policyScope(SpellcastingPolicyDefinition $policy): array
+    {
+        return [$policy->getId(), $policy->getBasePolicy()?->getId() ?? $policy->getId()];
+    }
+
+    private function scope(int $policyId): array
+    {
+        return self::policyScope($this->em->find(SpellcastingPolicyDefinition::class, $policyId));
+    }
+
     public function status(Character $character, User $actor): array
     {
         $this->authorize($character, $actor);
@@ -145,11 +159,7 @@ final readonly class CharacterSpellAcquisitions
         foreach ($character->getClassLevels() as $level) {
             $class = $level->getCharacterClass();
             if (isset($result[$class->getId()]) || !ReferenceVisibility::allows($class, $actor)) continue;
-            $policies = $this->policiesFor($character, $class);
-            $usedIds = $this->em->getConnection()->fetchFirstColumn('SELECT DISTINCT p.id FROM character_spell_acquisition a JOIN spellcasting_policy_definition p ON p.id = a.policy_definition_id LEFT JOIN character_subclass s ON s.id = p.subclass_id WHERE a.retirement_id IS NULL AND a.character_id = ? AND COALESCE(p.character_class_id, s.character_class_id) = ?', [$character->getId(), $class->getId()]);
-            $revisionPolicy = $this->revisedPolicy($character,$class);
-            if ($revisionPolicy !== null) $usedIds = [$revisionPolicy];
-            if ($usedIds !== []) $policies = array_values(array_filter(array_map(fn ($id) => $this->em->find(SpellcastingPolicyDefinition::class, (int) $id), $usedIds), fn ($p) => $p !== null && ReferenceVisibility::allows($p->getSource(), $actor)));
+            $policies = array_values(array_filter($this->effectivePolicies($character, $class), fn ($p) => ReferenceVisibility::allows($p->getSource(), $actor)));
             $result[$class->getId()] = ['classId' => $class->getId(), 'className' => $class->getName(), 'status' => count($policies) === 0 ? 'policy-to-configure' : (count($policies) > 1 ? 'policy-ambiguous' : 'policy-configured'), 'policyIds' => array_map(static fn ($p) => $p->getId(), $policies)];
         }
         return array_values($result);
@@ -188,7 +198,7 @@ final readonly class CharacterSpellAcquisitions
 
     private function rows(Character $character, int $policyId): array
     {
-        $rows = $this->em->getConnection()->fetchAllAssociative('SELECT a.*, s.level AS spell_level, s.name AS spell_name, COALESCE(r.override_rules,false) AS override_rules FROM character_spell_acquisition a JOIN spell_definition s ON s.id = a.spell_id LEFT JOIN character_spell_revision r ON r.id=a.revision_id WHERE a.retirement_id IS NULL AND a.character_id = ? AND a.policy_definition_id = ? ORDER BY a.id', [$character->getId(), $policyId]);
+        $rows = $this->em->getConnection()->fetchAllAssociative('SELECT a.*, s.level AS spell_level, s.name AS spell_name, COALESCE(r.override_rules,false) AS override_rules FROM character_spell_acquisition a JOIN spell_definition s ON s.id = a.spell_id LEFT JOIN character_spell_revision r ON r.id=a.revision_id WHERE a.retirement_id IS NULL AND a.character_id = ? AND a.policy_definition_id IN (?,?) ORDER BY a.id', [$character->getId(), ...$this->scope($policyId)]);
         foreach ($rows as &$row) if ($row['copy_details'] !== null) $row['copy_details'] = json_decode($row['copy_details'], true, 512, JSON_THROW_ON_ERROR);
         return $rows;
     }
@@ -289,7 +299,7 @@ final readonly class CharacterSpellAcquisitions
         [$definition, $levels] = $this->context($character, $policyId);
         $rows = $this->rows($character, $policyId);
         $advancedRules = $definition->getFormatVersion() === 2 ? (new AdvancedSpellChoices($this->em, $this->access))->rules($definition) : [];
-        $choiceRules = $this->em->getConnection()->fetchAllKeyValue('SELECT c.acquisition_id, c.rule_id FROM character_spell_choice c JOIN character_spell_acquisition a ON a.id=c.acquisition_id WHERE a.character_id=? AND a.policy_definition_id=?', [$character->getId(), $policyId]);
+        $choiceRules = $this->em->getConnection()->fetchAllKeyValue('SELECT c.acquisition_id, c.rule_id FROM character_spell_choice c JOIN character_spell_acquisition a ON a.id=c.acquisition_id WHERE a.character_id=? AND a.policy_definition_id IN (?,?)', [$character->getId(), ...$this->scope($policyId)]);
         $issues = [];
         $entries = [];
         foreach ($levels as $index => $level) {
@@ -510,7 +520,7 @@ final readonly class CharacterSpellAcquisitions
             sort($current); sort($expectedAcquisitionIds);
             if ($current!==$expectedAcquisitionIds) throw new ConflictHttpException('Les acquisitions ont changé : relire la sélection avant de confirmer.');
             $revisionId=(int)$db->fetchOne('INSERT INTO character_spell_revision (character_id,source_policy_id,target_policy_id,decided_by_id,reason,override_rules,decided_at) VALUES (?,?,?,?,?,?,CURRENT_TIMESTAMP) RETURNING id',[$character->getId(),$sourcePolicyId,$targetPolicyId,$actor->getId(),trim($reason),$overrideRules?1:0]);
-            $db->executeStatement('UPDATE character_spell_acquisition SET retirement_id=? WHERE character_id=? AND policy_definition_id=? AND retirement_id IS NULL',[$revisionId,$character->getId(),$sourcePolicyId]);
+            $db->executeStatement('UPDATE character_spell_acquisition SET retirement_id=? WHERE character_id=? AND policy_definition_id IN (?,?) AND retirement_id IS NULL',[$revisionId,$character->getId(),...$this->scope($sourcePolicyId)]);
             // The complete new snapshot is explicitly current-state reconciliation,
             // not a retroactive claim that historical level budgets were satisfied.
             $choices=array_map(static fn ($id)=>['spellId'=>$id,'classLevelId'=>$levels[array_key_last($levels)]->getId()],$spellIds);

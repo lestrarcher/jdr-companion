@@ -21,7 +21,7 @@ final readonly class CharacterSpellHistoricalChoices
 
     public function rows(Character $character, int $policyId): array
     {
-        return $this->em->getConnection()->fetchAllAssociative('SELECT a.*, c.rule_id, c.opportunity_level_id, c.origin_known FROM character_spell_acquisition a LEFT JOIN character_spell_choice c ON c.acquisition_id=a.id WHERE a.character_id=? AND a.policy_definition_id=? AND a.retirement_id IS NULL ORDER BY a.id', [$character->getId(), $policyId]);
+        return $this->em->getConnection()->fetchAllAssociative('SELECT a.*, c.rule_id, c.opportunity_level_id, c.origin_known FROM character_spell_acquisition a LEFT JOIN character_spell_choice c ON c.acquisition_id=a.id WHERE a.character_id=? AND a.policy_definition_id IN (?,?) AND a.retirement_id IS NULL ORDER BY a.id', [$character->getId(), ...CharacterSpellAcquisitions::policyScope($this->em->find(SpellcastingPolicyDefinition::class, $policyId))]);
     }
 
     private static function key(?int $ruleId, string $bucket): string { return $ruleId === null ? $bucket : 'rule:'.$ruleId; }
@@ -50,7 +50,10 @@ final readonly class CharacterSpellHistoricalChoices
         }
         $occupied = array_map('intval', array_column($current['acquisitions'], 'spell_id'));
         foreach ($current['automatic'] as $grant) if ($grant['bucket'] !== null) $occupied[] = (int)$grant['spellId'];
-        $categories = [];
+        $categories = []; $direct = [];
+        $hardBlocked = (bool)$current['blocked'] || $current['status'] === 'quota-exceeded';
+        $safeOrigins = !array_filter($rows, static fn ($r) => $r['rule_id'] === null || $r['revision_id'] !== null);
+        $inventory = null;
         foreach ($routes as $route) {
             $ruleId = $route['ruleId']; $bucket = $route['quota']; $key = self::key($ruleId, $bucket);
             $quota = 0;
@@ -59,20 +62,44 @@ final readonly class CharacterSpellHistoricalChoices
                 : $this->em->find(SpellPolicyChoiceRule::class, $ruleId)->parameters()->at('opportunities', $n);
             if ($quota === 0) continue;
             $spent = count(array_filter($rows, static fn ($row) => self::rowKey($row) === $key && $row['replaces_id'] === null && $row['provenance'] !== 'spellbook-copy'));
-            if ($spent > $quota) $warning = 'Opportunités déjà dépassées : intervention du MJ nécessaire.';
+            if ($spent > $quota) { $hardBlocked = true; $warning = 'Opportunités déjà dépassées : intervention du MJ nécessaire.'; }
             $remaining = max(0, $quota - $spent);
             if ($bucket !== 'spellbook') $remaining = min($remaining, $current['remaining'][$bucket] ?? $remaining);
             $eligible = array_column([...$route['available'], ...($route['replacementAvailable'] ?? [])], null, 'id');
+            // An independent free rule with a single historical grant needs no replacement witness.
+            if ($warning !== '' && !$hardBlocked && $bucket === 'free' && $ruleId !== null && $safeOrigins && $remaining > 0) {
+                $params = $this->em->find(SpellPolicyChoiceRule::class, $ruleId)->parameters();
+                $grantLevels = array_keys(array_filter(array_slice($params->values['opportunities'], 0, $current['classLevel'])));
+                $ruleRows = array_filter($rows, static fn ($r) => self::rowKey($r) === $key);
+                if (count($grantLevels) === 1 && !array_filter($ruleRows, static fn ($r) => $r['replaces_id'] !== null || (self::trace($r)['witness']['originLevel'] ?? null) !== $grantLevels[0]+1 || (self::trace($r)['witness']['learnedAt'] ?? null) !== $grantLevels[0]+1)) {
+                    $inventory ??= $this->acquisitions->historicalInventory($character, $policyId, $actor);
+                    $level = $inventory['levels'][$grantLevels[0]];
+                    $historical = array_column($level['rules'], null, 'ruleId')[$ruleId] ?? null;
+                    if ($historical !== null && !$level['blocked'] && $level['status'] !== 'quota-exceeded') {
+                        $eligible = array_column($historical['available'], null, 'id');
+                        $direct[$key] = $grantLevels[0]+1;
+                    }
+                }
+            }
             $known = array_values(array_map(static fn ($r) => ['id'=>(int)$r['spell_id'], 'name'=>$r['spell_name']], array_filter($current['acquisitions'],
                 static fn ($r) => $ruleId === null ? $r['quota_bucket'] === $bucket : (int)($r['rule_id'] ?? 0) === $ruleId)));
             $categories[] = ['ruleId'=>$ruleId, 'key'=>$key, 'label'=>$route['key'], 'quota'=>$bucket, 'maximum'=>$quota, 'remaining'=>$remaining,
                 'known'=>$known, 'available'=>array_values(array_filter($eligible, static fn ($s) => !in_array((int)$s['id'], $occupied, true)))];
         }
-        if ($warning !== '') foreach ($categories as &$category) { $category['remaining'] = 0; $category['available'] = []; }
+        $limitations = ['La sélection est vérifiée avec les possibilités d’apprentissage et de remplacement de la politique. Les cas indémontrables nécessitent une intervention du MJ.'];
+        if ($warning !== '') {
+            foreach ($categories as &$category) {
+                if ($hardBlocked || !isset($direct[$category['key']])) $category['available'] = [];
+            }
+            unset($category);
+            if (!$hardBlocked && $direct) { $limitations[] = $warning; $warning = ''; }
+        }
+        foreach ($categories as &$category) $category['directLevel'] = $direct[$category['key']] ?? null;
+        unset($category);
         return ['policyId'=>$policyId, 'className'=>$definition->getCharacterClass()->getName(), 'classLevel'=>$current['classLevel'],
             'classLevelId'=>$current['classLevelId'], 'categories'=>$categories, 'warning'=>$warning,
             'expectedAcquisitionIds'=>array_map('intval', array_column($current['acquisitions'], 'id')),
-            'limitations'=>['La sélection est vérifiée avec les possibilités d’apprentissage et de remplacement de la politique. Les cas indémontrables nécessitent une intervention du MJ.'],
+            'limitations'=>$limitations,
             'readOnly'=>true];
     }
 
@@ -81,14 +108,17 @@ final readonly class CharacterSpellHistoricalChoices
     {
         $preview = $this->preview($character, $policyId, $actor);
         if ($preview['warning'] !== '') throw new ConflictHttpException($preview['warning']);
-        $categories = array_column($preview['categories'], null, 'key'); $used = []; $targets = [];
+        $categories = array_column($preview['categories'], null, 'key'); $used = []; $targets = []; $directWitness = [];
         foreach ($choices as $choice) {
             $matches = array_values(array_filter($categories, static fn ($c) => $c['ruleId'] === $choice['ruleId'] && in_array($choice['spellId'], array_column($c['available'], 'id'), true)));
             if (count($matches) !== 1) throw new ConflictHttpException('Sort ou règle non éligible à cette classe.');
             $category = $matches[0]; $key = $category['key']; $used[$key] = ($used[$key] ?? 0) + 1;
             if ($used[$key] > $category['remaining']) throw new ConflictHttpException('La sélection dépasse le quota disponible.');
+            if ($category['directLevel'] !== null) $directWitness[$choice['spellId']] = ['originLevel'=>$category['directLevel'], 'learnedAt'=>$category['directLevel'], 'placeholderSpellId'=>null, 'replacementBudget'=>null];
             $targets[] = ['spellId'=>$choice['spellId'], 'key'=>$key, 'deadline'=>$preview['classLevel'] - 1];
         }
+        if (count($directWitness) === count($choices)) return $directWitness;
+        if ($directWitness) throw new ConflictHttpException('Confirmez séparément les choix supplémentaires.');
         $inventory = $this->acquisitions->historicalInventory($character, $policyId, $actor);
         $levels = $inventory['levels']; $positions = array_flip(array_column($levels, 'classLevelId'));
         $rows = $this->rows($character, $policyId); $pinned = []; $reservedSpells = [];
