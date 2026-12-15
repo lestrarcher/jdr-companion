@@ -6,7 +6,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 export interface ReferenceIcon { id: number; name: string; category: string; url: string }
 export interface EffectVisual {
   iconId: number | null; icon: ReferenceIcon | null; inheritedIcon: ReferenceIcon | null;
-  iconUrl: string; iconSource: 'effect' | 'spell' | 'generic';
+  iconUrl: string; iconSource: 'effect' | 'spell' | 'feature' | 'generic';
 }
 
 @Component({
@@ -19,6 +19,7 @@ export class ReferenceIconPicker {
   readonly value = input<number | null>(null);
   readonly previewUrl = input('/assets/icons/reference-generic.svg');
   readonly disabled = input(false);
+  readonly compact = input(false);
   readonly category = input('spell');
   readonly selection = output<ReferenceIcon | null>();
   private readonly dialog = viewChild<ElementRef<HTMLDialogElement>>('dialog');

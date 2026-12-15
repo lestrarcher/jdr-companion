@@ -81,6 +81,8 @@ export interface CharacterProfilePayload {
   }>;
 
   resources: Array<{
+    iconId?: number | null;
+    iconUrl?: string;
     slug: string;
     name: string;
     maximum: number | null;
@@ -264,6 +266,8 @@ export function characterProfileToCharacter(
 
     return {
       id: resource.slug,
+      iconId: resource.iconId,
+      iconUrl: resource.iconUrl,
       consumptionType: resource.consumptionType ?? 'counter',
       presentationType: resource.presentationType ?? 'reserve',
       description: resource.description,

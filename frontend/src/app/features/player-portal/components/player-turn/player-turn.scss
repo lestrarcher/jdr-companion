@@ -61,3 +61,5 @@ p { margin: .25rem 0 .6rem; line-height: 1.5; color: var(--portal-muted, #ccc); 
 
 .turn-card .turn-slot-cell { box-sizing: border-box; display: inline-block; width: .8rem; height: .8rem; border: 1px solid var(--turn-color); background: #17171e; }
 .turn-card .turn-slot-cell.full { background: var(--turn-color); }
+
+.turn-feature-art { width: 2.8rem; height: 2.8rem; flex: 0 0 2.8rem; object-fit: contain; }

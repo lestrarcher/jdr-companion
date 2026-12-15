@@ -77,7 +77,7 @@ final class ReferenceIconController extends AbstractController
         try {
             if ($db->executeStatement('DELETE FROM reference_icon WHERE id = ?', [$id]) === 0) throw $this->createNotFoundException();
         } catch (ForeignKeyConstraintViolationException) {
-            return $this->json(['message' => 'Cette image est encore référencée par un sort ou un effet.'], 409);
+            return $this->json(['message' => 'Cette image est encore référencée par un sort, une capacité ou un effet.'], 409);
         }
         // Retain the file: concurrent imports may already reuse its content hash.
         return $this->json(['deleted' => true]);
@@ -85,7 +85,6 @@ final class ReferenceIconController extends AbstractController
     #[Route('/reference/icons/image/{filename}', methods: ['GET'])]
     public function image(string $filename, Connection $db, MediaStorageService $storage): BinaryFileResponse
     {
-        $this->denyAccessUnlessGranted('ROLE_USER');
         if (!preg_match('/^[a-f0-9]{64}\.(png|webp|jpg)$/D', $filename) || !$db->fetchOne('SELECT 1 FROM reference_icon WHERE filename = ?', [$filename])) throw $this->createNotFoundException();
         $path = $storage->iconPath($filename);
         if (!is_file($path) || is_link($path)) throw $this->createNotFoundException();

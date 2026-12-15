@@ -36,6 +36,11 @@ final class ReferenceIconsTest extends TestCase
             $this->db->executeStatement(preg_replace(['/^CREATE TABLE /', '/^CREATE SEQUENCE /'], ['CREATE TEMP TABLE ', 'CREATE TEMP SEQUENCE '], $sql));
         }
         foreach ($metadata as $mapping) self::assertSame('t', $this->db->fetchOne('SELECT relpersistence FROM pg_class WHERE oid=to_regclass(?)', [$mapping->getTableName()]));
+        foreach (['Version20261108020000', 'Version20261215010000'] as $version) {
+            require_once __DIR__.'/../../migrations/'.$version.'.php';
+            $class = 'DoctrineMigrations\\'.$version;
+            foreach ($class::statements() as $sql) $this->db->executeStatement(preg_replace('/^CREATE TABLE /', 'CREATE TEMP TABLE ', $sql));
+        }
         $this->admin = (new User())->setEmail('icons-admin@example.invalid')->setPassword('unused')->setRoles(['ROLE_REFERENCE_ADMIN']);
         $this->gm = (new User())->setEmail('icons-gm@example.invalid')->setPassword('unused');
         $this->em->persist($this->admin); $this->em->persist($this->gm); $this->em->flush();
@@ -66,6 +71,69 @@ final class ReferenceIconsTest extends TestCase
         $request = new Request(request: ['name'=>$name, 'category'=>'spell'], files: ['file'=>$this->file($format)]);
         $response = $this->service(ReferenceIconController::class)->upload($request, $this->db, new MediaStorageService($this->root));
         return [$response->getStatusCode(), json_decode($response->getContent(), true)];
+    }
+
+    public function testFeatureIconsPreservePermissionsAssociationsAndDeletionGuard(): void
+    {
+        $this->db->executeStatement('ALTER TABLE character_feature_definition DROP COLUMN icon_id CASCADE');
+        require_once __DIR__.'/../../migrations/Version20261214130000.php';
+        $migration = new \DoctrineMigrations\Version20261214130000($this->db, new \Psr\Log\NullLogger());
+        $migration->up(new \Doctrine\DBAL\Schema\Schema());
+        foreach ($migration->getSql() as $query) $this->db->executeStatement($query->getStatement());
+        $icon = $this->import()[1]['item'];
+        $service = new \App\Service\CustomReferenceFeatureService($this->db);
+        $feature = $service->saveEditor(null, ['slug'=>'fixture-icon','name'=>'Fixture','iconId'=>$icon['id']], $this->admin, true);
+        self::assertSame($icon['url'], $feature['iconUrl']);
+        self::assertSame($icon['id'], $service->saveEditor($feature['id'], ['name'=>'Renamed'], $this->admin, true)['iconId']);
+        try { $service->saveEditor($feature['id'], ['iconId'=>null], $this->gm, false); self::fail('Official edit accepted'); }
+        catch (\Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException) {}
+        foreach ([-1, '1', 999999] as $bad) {
+            try { $service->saveEditor($feature['id'], ['iconId'=>$bad], $this->admin, true); self::fail('Invalid icon accepted'); }
+            catch (\Symfony\Component\HttpKernel\Exception\BadRequestHttpException) {}
+        }
+        $private = $service->create(['name'=>'Private feature','iconId'=>$icon['id']], $this->gm);
+        self::assertSame($icon['id'], $service->patch($private['id'], ['name'=>'Private renamed'], $this->gm)['iconId']);
+        $usage = (new ReferenceIconLibrary($this->db))->usages($icon['id'], $this->admin);
+        self::assertSame(2, $usage['total']); self::assertSame(1, $usage['hiddenCount']);
+        self::assertSame('feature', $usage['items'][0]['type']);
+        self::assertStringNotContainsString('Private', json_encode($usage));
+        $this->db->beginTransaction();
+        self::assertSame(409, $this->service(ReferenceIconController::class)->delete($icon['id'], $this->db)->getStatusCode());
+        $this->db->rollBack();
+        $entity = $this->em->find(\App\Entity\CharacterFeatureDefinition::class, $feature['id']);
+        self::assertSame($icon['id'], $entity->getIcon()->getId());
+        $serializer = $this->service(\App\Service\CharacterProfileSerializer::class);
+        $method = new \ReflectionMethod($serializer, 'serializeFeature');
+        $class = new \App\Entity\CharacterClass('fixture','Fixture',8,3);
+        $this->em->persist($class); $this->em->flush();
+        $rule = \App\Entity\CharacterFeatureRule::forClass($entity, $class, 1);
+        $view = $method->invoke($serializer, $rule, (new ReferenceIconLibrary($this->db))->many([$icon['id']]));
+        self::assertSame($icon['url'], $view['iconUrl']);
+        self::assertNull($service->saveEditor($feature['id'], ['iconId'=>null], $this->admin, true)['iconId']);
+    }
+
+    public function testFeatureManifestImportIsDryByDefaultDeduplicatedAndPreservesManualAssociations(): void
+    {
+        foreach (['fixture-one','fixture-two'] as $slug) $this->em->persist(new \App\Entity\CharacterFeatureDefinition($slug, $slug));
+        $this->em->flush();
+        $file = $this->file(); $path = $file->getPathname(); $hash = hash_file('sha256', $path);
+        $manifest = $this->root.'/manifest.json';
+        $rows = array_map(fn ($slug) => ['featureSlug'=>$slug,'file'=>basename($path),'sha256'=>$hash], ['fixture-one','fixture-two']);
+        file_put_contents($manifest, json_encode($rows));
+        $tester = new \Symfony\Component\Console\Tester\CommandTester(new \App\Command\ImportFeatureIconsCommand($this->db, new MediaStorageService($this->root)));
+        self::assertSame(0, $tester->execute(['manifest'=>$manifest]));
+        self::assertSame(0, (int)$this->db->fetchOne('SELECT COUNT(*) FROM reference_icon'));
+        self::assertSame(0, $tester->execute(['manifest'=>$manifest,'--apply'=>true]));
+        self::assertSame(1, (int)$this->db->fetchOne('SELECT COUNT(*) FROM reference_icon'));
+        self::assertSame(1, (int)$this->db->fetchOne('SELECT COUNT(DISTINCT icon_id) FROM character_feature_definition'));
+        self::assertFileExists($path);
+        $manual = $this->import('jpg')[1]['item']['id'];
+        $this->db->executeStatement("UPDATE character_feature_definition SET icon_id=? WHERE slug='fixture-one'", [$manual]);
+        $tester->execute(['manifest'=>$manifest,'--apply'=>true]);
+        self::assertSame($manual, (int)$this->db->fetchOne("SELECT icon_id FROM character_feature_definition WHERE slug='fixture-one'"));
+        $rows[1]['sha256'] = str_repeat('0',64); file_put_contents($manifest, json_encode($rows));
+        $this->expectException(\InvalidArgumentException::class);
+        $tester->execute(['manifest'=>$manifest,'--apply'=>true]);
     }
 
     public function testImportDeduplicatesAndUsesPersistentStorageWithSearch(): void
@@ -169,10 +237,12 @@ final class ReferenceIconsTest extends TestCase
         try {$effects->saveIcon('custom',$draft['key'],$this->request(['iconId'=>$id,'expectedIconId'=>null,'expectedVersion'=>1]),$this->db,$icons);self::fail('Another owner edited an effect');}
         catch (\Symfony\Component\HttpKernel\Exception\NotFoundHttpException) {}
         $this->login(null);
-        foreach ([fn()=>$controller->list(new Request(),$this->db),fn()=>$controller->image(str_repeat('a',64).'.png',$this->db,new MediaStorageService($this->root))] as $operation) {
+        foreach ([fn()=>$controller->list(new Request(),$this->db)] as $operation) {
             try {$operation();self::fail('Anonymous read allowed');}
             catch (\Symfony\Component\Security\Core\Exception\AccessDeniedException) {}
         }
+        $filename = $this->db->fetchOne('SELECT filename FROM reference_icon WHERE id=?', [$id]);
+        self::assertSame(200, $controller->image($filename, $this->db, new MediaStorageService($this->root))->getStatusCode());
         $this->login($this->gm);
         $this->expectException(\Symfony\Component\HttpKernel\Exception\NotFoundHttpException::class);
         $controller->image('../outside.png',$this->db,new MediaStorageService($this->root));
@@ -203,6 +273,39 @@ final class ReferenceIconsTest extends TestCase
         self::assertSame($new,$catalogue->patch($custom->getId(),['iconId'=>$new],$this->gm)['iconId']);
         try {$catalogue->patch($custom->getId(),['iconId'=>null],$this->admin);self::fail('Foreign custom spell allowed');}
         catch (\Symfony\Component\HttpKernel\Exception\NotFoundHttpException) {}
+    }
+
+    public function testFeatureEffectIconsInheritAcrossVersionsAndRespectOverride(): void
+    {
+        $icon = $this->import()[1]['item'];
+        $own = $this->import('jpg')[1]['item'];
+        $service = new \App\Service\CustomReferenceFeatureService($this->db);
+        $feature = $service->saveEditor(null, ['slug'=>'fixture-effect-icon','name'=>'Fixture','iconId'=>$icon['id']], $this->admin, true);
+        $controller = $this->service(TemporaryEffectLibraryController::class);
+        $draft = json_decode($controller->create('official', $this->request(['name'=>'Independent']), $this->db)->getContent(), true);
+        $key = $draft['key'];
+        foreach ([2,3] as $version) {
+            $this->db->executeStatement('INSERT INTO temporary_effect_definition (effect_key,version,feature_id,payload,enabled) VALUES (?,?,?,CAST(? AS jsonb),false)', [$key,$version,$feature['id'],json_encode([...$draft['definition'],'version'=>$version])]);
+        }
+        $library = new ReferenceIconLibrary($this->db);
+        $before = $this->db->fetchAllAssociative('SELECT version,payload,enabled FROM temporary_effect_definition WHERE effect_key=? ORDER BY version', [$key]);
+        foreach ([2,3] as $version) {
+            $visual = $library->effects([$key])[$key.':'.$version];
+            self::assertSame('feature', $visual['iconSource']);
+            self::assertSame($icon['url'], $visual['iconUrl']);
+        }
+        $usage = array_values(array_filter($library->usages($icon['id'], $this->admin)['items'], static fn ($item) => $item['type'] === 'effect'));
+        self::assertCount(1, $usage);
+        self::assertTrue($usage[0]['inherited']);
+        self::assertSame([3,2], $usage[0]['versions']);
+        $this->db->executeStatement('UPDATE temporary_effect_definition SET icon_id=? WHERE effect_key=? AND version=1', [$own['id'],$key]);
+        self::assertSame('effect', $library->effects([$key])[$key.':2']['iconSource']);
+        self::assertSame($own['url'], $library->effects([$key])[$key.':3']['iconUrl']);
+        $this->db->executeStatement('UPDATE temporary_effect_definition SET icon_id=NULL WHERE effect_key=? AND version=1', [$key]);
+        self::assertSame('feature', $library->effects([$key])[$key.':2']['iconSource']);
+        $service->saveEditor($feature['id'], ['iconId'=>null], $this->admin, true);
+        self::assertSame('generic', $library->effects([$key])[$key.':3']['iconSource']);
+        self::assertSame($before, $this->db->fetchAllAssociative('SELECT version,payload,enabled FROM temporary_effect_definition WHERE effect_key=? ORDER BY version', [$key]));
     }
 
     public function testEffectOverrideInheritanceRemovalAndVersionsLeavePayloadsUntouched(): void

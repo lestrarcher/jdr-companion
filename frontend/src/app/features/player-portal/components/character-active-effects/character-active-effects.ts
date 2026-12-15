@@ -39,9 +39,6 @@ export class CharacterActiveEffects {
     else if (effect?.endOnLongRest) endings.push('Fin au repos long');
     return {benefits: [...new Set(benefits)], restrictions: [...new Set(restrictions)], affinities, endings: [...new Set(endings)]};
   });
-  protected terminateDirectly(id: number): void {
-    if (!this.readonly()) this.removed.emit(id);
-  }
   protected open(id: number): void {
     this.selectedId.set(id);
     this.confirming.set(null);

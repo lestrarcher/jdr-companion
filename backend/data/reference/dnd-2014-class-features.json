@@ -4246,6 +4246,23 @@
                                          ]
                      },
                      {
+                         "slug":  "circle-of-the-moon-lunar-healing",
+                         "legacySlugs":  [
+
+                                         ],
+                         "name":  "Guérison lunaire",
+                         "description":  "Sous forme sauvage, vous pouvez utiliser une action bonus pour dépenser un emplacement de sort et récupérer 1d8 points de vie par niveau de cet emplacement.",
+                         "activationType":  "bonus_action",
+                         "resourceSlug":  null,
+                         "visible":  true,
+                         "custom":  false,
+                         "sourceUrl":  "https://github.com/5etools-mirror-3/5etools-src/blob/main/data/class/class-druid.json",
+                         "reviewStatus":  "approved",
+                         "reviewNotes":  [
+                                             "Traduction française éditoriale validée ; identité, attribution et contenu descriptif confirmés."
+                                         ]
+                     },
+                     {
                          "slug":  "circle-of-the-moon-elemental-wild-shape",
                          "legacySlugs":  [
 
@@ -17551,6 +17568,18 @@
                          },
                          {
                              "featureSlug":  "circle-of-the-moon-combat-wild-shape",
+                             "sourceType":  "subclass",
+                             "classSlug":  "druid",
+                             "subclassSlug":  "circle-of-the-moon",
+                             "unlockLevel":  2,
+                             "displayOrder":  2,
+                             "reviewStatus":  "approved",
+                             "reviewNotes":  [
+                                                 "Sous-classe, capacité et niveau recoupés dans une source structurée 2014."
+                                             ]
+                         },
+                         {
+                             "featureSlug":  "circle-of-the-moon-lunar-healing",
                              "sourceType":  "subclass",
                              "classSlug":  "druid",
                              "subclassSlug":  "circle-of-the-moon",

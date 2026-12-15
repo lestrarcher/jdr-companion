@@ -161,6 +161,8 @@ export interface ConditionalModifier {
 }
 
 export interface CharacterFeatureSummary {
+  iconId?: number | null;
+  iconUrl?: string;
   temporaryEffect?: TemporaryEffectActivation;
   id: number;
   slug: string;
@@ -184,6 +186,8 @@ export interface CharacterFeatureSummary {
 }
 
 export interface CharacterResourceSummary {
+  iconId?: number | null;
+  iconUrl?: string;
   slug: string;
   name: string;
   maximum: number | null;

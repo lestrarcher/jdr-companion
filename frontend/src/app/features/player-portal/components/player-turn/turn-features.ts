@@ -10,6 +10,7 @@ export function groupTurnFeatures(features: readonly CharacterFeatureSummary[]):
   const seen = new Set<number>();
   for (const feature of features) {
     const section = Object.prototype.hasOwnProperty.call(sections, feature.activationType) ? sections[feature.activationType] : undefined;
+    if (feature.slug === 'circle-of-the-moon-lunar-healing') continue; // Dedicated wild-shape action.
     if (!feature.visible || !section || seen.has(feature.id)) continue;
     seen.add(feature.id);
     result[section].push(feature);

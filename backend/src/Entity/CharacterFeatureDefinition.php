@@ -13,9 +13,17 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Table(name: 'character_feature_definition')]
 #[ORM\UniqueConstraint(name: 'uniq_character_feature_slug', columns: ['slug'])]
 #[ORM\Index(name: 'idx_character_feature_definition_owner', columns: ['owner_id'])]
+#[ORM\Index(name: 'idx_feature_icon', columns: ['icon_id'])]
 #[ORM\HasLifecycleCallbacks]
 class CharacterFeatureDefinition
 {
+    #[ORM\ManyToOne(targetEntity: ReferenceIcon::class)]
+    #[ORM\JoinColumn(nullable: true, onDelete: 'RESTRICT')]
+    private ?ReferenceIcon $icon = null;
+
+    public function getIcon(): ?ReferenceIcon { return $this->icon; }
+    public function setIcon(?ReferenceIcon $icon): self { $this->icon = $icon; return $this; }
+
     #[ORM\Column(type: 'json', options: ['default' => '[]'])]
     private array $rollModifiers = [];
 

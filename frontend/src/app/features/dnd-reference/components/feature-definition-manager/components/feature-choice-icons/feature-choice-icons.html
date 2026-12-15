@@ -1,0 +1,53 @@
+<section class="choice-icons">
+  <div class="heading">
+    <h3 class="eyebrow">Icônes conditionnelles</h3>
+    @if (data(); as view) { <small>{{view.mappings.length}} association(s)</small> }
+  </div>
+  <p>Adapte l’icône aux choix du personnage. En l’absence de correspondance unique, l’icône par défaut est utilisée.</p>
+  @if (featureId() === null) { <p>Enregistrez d’abord la capacité.</p> }
+  @else {
+    @if (error()) { <p role="alert" class="message message--error">{{error()}}</p> }
+    @if (loading()) { <p role="status">Chargement…</p> }
+    @else if (data(); as view) {
+      @if (readOnly()) { <p>Consultation uniquement.</p> }
+      @if (saving()) { <p role="status">Enregistrement…</p> }
+      @for (group of mappingGroups(); track group.key) {
+        <section class="mapping-group">
+          <h4>{{group.name}}</h4>
+          <div class="mapping-list">
+            @for (mapping of group.mappings; track mapping.optionKey) {
+              <div class="mapping">
+                <strong>{{label(mapping.optionKey)?.name ?? mapping.optionKey}}</strong>
+                <app-reference-icon-picker category="feature" [compact]="true" [value]="mapping.iconId" [previewUrl]="mapping.icon?.url ?? '/assets/icons/reference-generic.svg'" [iconName]="mapping.icon?.name ?? ''" [disabled]="readOnly() || saving()" (selection)="change(mapping.optionKey, $event)" />
+              </div>
+            }
+          </div>
+        </section>
+      }
+      <div class="heading">
+        @if (!view.mappings.length) { <p>Aucune association configurée.</p> }
+        @if (!readOnly() && !adding()) {
+          <button type="button" class="secondary-button open-add" [disabled]="saving()" (click)="adding.set(true)">+ Ajouter une association</button>
+        }
+      </div>
+      @if (!readOnly() && adding()) {
+        <div class="add">
+          <div class="form-grid">
+            <label class="field"><span>Groupe</span><select [value]="group()" [disabled]="saving()" (change)="filterGroup($any($event.target).value)"><option value="">Tous les groupes</option>@for (g of groups(); track g[0]) { <option [value]="g[0]">{{groupLabel(g[0], g[1])}}</option> }</select></label>
+            <label class="field"><span>Rechercher une option</span><input type="search" placeholder="Rechercher par nom…" [value]="query()" [disabled]="saving()" (input)="filterQuery($any($event.target).value)" (keydown.enter)="$event.preventDefault()" /></label>
+            <label class="field field--wide"><span>Option</span><select [value]="option()" [disabled]="saving()" (change)="selectOption($any($event.target).value)"><option value="">Choisir une option</option>@for (o of available(); track o.key) { <option [value]="o.key">{{o.name}}{{group() ? '' : ' — ' + groupLabel(o.groupKey, o.groupName)}}</option> }</select></label>
+          </div>
+          @if (!available().length) { <small>Aucune option disponible pour ces filtres.</small> }
+          @if (option()) {
+            <app-reference-icon-picker category="feature" [value]="draft()?.id ?? null" [previewUrl]="draft()?.url ?? '/assets/icons/reference-generic.svg'" [iconName]="draft()?.name ?? ''" [disabled]="saving()" (selection)="draft.set($event)" />
+          }
+          <small>Enregistrement indépendant du formulaire principal.</small>
+          <div class="actions">
+            <button type="button" class="secondary-button" [disabled]="saving()" (click)="closeAdd()">Annuler</button>
+            <button type="button" class="primary-button" [disabled]="saving() || !option() || !draft()" (click)="add()">Ajouter</button>
+          </div>
+        </div>
+      }
+    } @else { <button type="button" class="secondary-button" (click)="retry.set(retry() + 1)">Réessayer</button> }
+  }
+</section>
