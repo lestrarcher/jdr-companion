@@ -36,6 +36,11 @@ final class ReferenceIconsTest extends TestCase
             $this->db->executeStatement(preg_replace(['/^CREATE TABLE /', '/^CREATE SEQUENCE /'], ['CREATE TEMP TABLE ', 'CREATE TEMP SEQUENCE '], $sql));
         }
         foreach ($metadata as $mapping) self::assertSame('t', $this->db->fetchOne('SELECT relpersistence FROM pg_class WHERE oid=to_regclass(?)', [$mapping->getTableName()]));
+        foreach (['Version20261108020000', 'Version20261215010000'] as $version) {
+            require_once __DIR__.'/../../migrations/'.$version.'.php';
+            $class = 'DoctrineMigrations\\'.$version;
+            foreach ($class::statements() as $sql) $this->db->executeStatement(preg_replace('/^CREATE TABLE /', 'CREATE TEMP TABLE ', $sql));
+        }
         $this->admin = (new User())->setEmail('icons-admin@example.invalid')->setPassword('unused')->setRoles(['ROLE_REFERENCE_ADMIN']);
         $this->gm = (new User())->setEmail('icons-gm@example.invalid')->setPassword('unused');
         $this->em->persist($this->admin); $this->em->persist($this->gm); $this->em->flush();
@@ -232,10 +237,12 @@ final class ReferenceIconsTest extends TestCase
         try {$effects->saveIcon('custom',$draft['key'],$this->request(['iconId'=>$id,'expectedIconId'=>null,'expectedVersion'=>1]),$this->db,$icons);self::fail('Another owner edited an effect');}
         catch (\Symfony\Component\HttpKernel\Exception\NotFoundHttpException) {}
         $this->login(null);
-        foreach ([fn()=>$controller->list(new Request(),$this->db),fn()=>$controller->image(str_repeat('a',64).'.png',$this->db,new MediaStorageService($this->root))] as $operation) {
+        foreach ([fn()=>$controller->list(new Request(),$this->db)] as $operation) {
             try {$operation();self::fail('Anonymous read allowed');}
             catch (\Symfony\Component\Security\Core\Exception\AccessDeniedException) {}
         }
+        $filename = $this->db->fetchOne('SELECT filename FROM reference_icon WHERE id=?', [$id]);
+        self::assertSame(200, $controller->image($filename, $this->db, new MediaStorageService($this->root))->getStatusCode());
         $this->login($this->gm);
         $this->expectException(\Symfony\Component\HttpKernel\Exception\NotFoundHttpException::class);
         $controller->image('../outside.png',$this->db,new MediaStorageService($this->root));

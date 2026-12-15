@@ -33,6 +33,12 @@ final readonly class ReferenceIconLibrary
     public function usages(int $id, User $actor): array
     {
         $items = []; $hidden = [];
+        foreach ($this->db->fetchAllAssociative('SELECT DISTINCT f.id,f.name,f.origin,f.owner_id FROM feature_choice_icon c JOIN character_feature_definition f ON f.id=c.feature_id WHERE c.icon_id=? ORDER BY f.name,f.id', [$id]) as $row) {
+            if (!(($row['origin'] === 'OFFICIAL' && $row['owner_id'] === null) || ($row['origin'] === 'CUSTOM' && (int)$row['owner_id'] === $actor->getId()))) {
+                $hidden['conditional-feature:'.$row['id']] = true; continue;
+            }
+            $items[] = ['type'=>'feature', 'name'=>$row['name'], 'origin'=>$row['origin'], 'inherited'=>false, 'versions'=>[]];
+        }
         foreach ($this->db->fetchAllAssociative('SELECT id,name,origin,owner_id FROM character_feature_definition WHERE icon_id=? ORDER BY name,id', [$id]) as $row) {
             if (!(($row['origin'] === 'OFFICIAL' && $row['owner_id'] === null) || ($row['origin'] === 'CUSTOM' && (int)$row['owner_id'] === $actor->getId()))) {
                 $hidden['feature:'.$row['id']] = true; continue;
