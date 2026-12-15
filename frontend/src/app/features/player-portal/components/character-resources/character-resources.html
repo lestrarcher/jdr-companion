@@ -14,7 +14,10 @@
     @for (resource of standardResources(); track resource.id) {
       @if (displayMode() === 'card' && !resource.notesEditable && resource.id !== 'magical-tinkering') {
         <button type="button" class="resource-tile" [class.depleted]="!activationFor(resource)?.unlimited && (!resource.consumptionType || resource.consumptionType === 'counter') && resource.currentValue <= 0" (click)="openResourceCard(resource)">
-          <span class="tile-icon" aria-hidden="true">{{ isWildResource(resource) ? '🐾' : resource.consumptionType === 'spell-slot' ? '✧' : '✦' }}</span>
+          <span class="tile-icon" aria-hidden="true">
+            @if (resourceIcon(resource); as url) { <img [src]="url" alt="" loading="lazy" /> }
+            @else { {{ isWildResource(resource) ? '🐾' : resource.consumptionType === 'spell-slot' ? '✧' : '✦' }} }
+          </span>
           <span class="tile-name">{{ resource.shortName ?? resource.name }}</span>
           <span class="tile-count">@if (resource.consumptionType === 'spell-slot') { <span class="slot-cell" [class.full]="slotAvailable()" title="Emplacement de sort" role="img" aria-label="Emplacement de sort"></span> } @else { {{ (resource.consumptionType === 'unlimited' || activationFor(resource)?.unlimited) ? '∞' : (isWildResource(resource) ? (quickState()?.usesRemaining ?? resource.currentValue) : resource.currentValue) + ' / ' + resource.maximumValue }} }</span>
         </button>
@@ -23,6 +26,7 @@
         <div class="resource-row">
           <div class="resource-information">
             <strong>
+              @if (resourceIcon(resource); as url) { <img [src]="url" alt="" width="28" height="28" loading="lazy" style="object-fit: contain; vertical-align: middle; margin-right: .4rem" /> }
               {{ resource.shortName ?? resource.name }}
             </strong>
 

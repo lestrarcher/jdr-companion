@@ -90,6 +90,7 @@ export class PlayerSpells implements OnInit, OnChanges {
   readonly changed = output<void>();
   // Action spéciale virtuelle : ce n'est pas un sort appris ou préparé.
   readonly wildShapeActive = input(false);
+  readonly lunarIconUrl = input<string | undefined>(undefined);
   readonly lunarQuickRequest = input(0);
   readonly lunarDialogOpen = signal(false);
   openLunarDialog(): void {

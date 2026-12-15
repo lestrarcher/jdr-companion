@@ -68,7 +68,7 @@
         @if(usagesError()){<p role="alert">{{usagesError()}}</p><button class="secondary-button" type="button" (click)="loadUsages()">Réessayer</button>}
         @if(usages();as usage){
           <p>{{usage.total}} utilisation(s)</p>
-          <ul class="usages">@for(use of usage.items;track $index){<li><strong>{{use.name}}</strong><span>{{use.type==='spell'?'Sort':'Effet temporaire'}} · {{use.origin==='OFFICIAL'?'Officiel':'Personnel'}}{{use.inherited?' · Héritée du sort':''}}</span>@if(use.versions.length){<small>Versions {{use.versions.join(', ')}}</small>}</li>}</ul>
+          <ul class="usages">@for(use of usage.items;track $index){<li><strong>{{use.name}}</strong><span>{{use.type==='spell'?'Sort':use.type==='feature'?'Capacité':'Effet temporaire'}} · {{use.origin==='OFFICIAL'?'Officiel':'Personnel'}}{{use.inherited?' · Héritée du sort':''}}</span>@if(use.versions.length){<small>Versions {{use.versions.join(', ')}}</small>}</li>}</ul>
           @if(usage.hiddenCount){<p>{{usage.hiddenCount}} utilisation(s) dans des créations privées d’autres MJ.</p>}
           @if(usage.total===0){<p>Cette icône n’est utilisée par aucun sort ni effet.</p>}
           @if(result().canManage){

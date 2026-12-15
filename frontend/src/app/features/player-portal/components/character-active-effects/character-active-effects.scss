@@ -5,7 +5,7 @@ h2 { color: #dfbf80; font-size: 1.15rem; margin: 0; }
 .effect-grid { display: flex; flex-wrap: wrap; gap: .5rem; }
 .effect-card { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .3rem; width: 7rem; min-height: 5rem; text-align: center; overflow-wrap: anywhere; }
 .effect-art { width: 2.5rem; height: 2.5rem; object-fit: contain; }
-.compact .effect-art { width: 1.75rem; height: 1.75rem; }
+.compact .effect-art { width: 2.5rem; height: 2.5rem; }
 .effect-card i { color: #dfbf80; font-size: 1.3rem; }
 .effect-card strong { font-size: .8rem; }
 small { color: #cdb482; font-size: .75rem; }
@@ -24,8 +24,5 @@ ul { padding-left: 1.15rem; margin: .4rem 0; font-size: .85rem; line-height: 1.5
 li + li { margin-top: .3rem; }
 .detail-section li { white-space: pre-wrap; overflow-wrap: anywhere; }
 .compact { border: 0; padding: 0; background: none; }
-.compact .effect-grid { display: grid; }
-.compact .effect-item { display: flex; align-items: center; gap: .5rem; min-width: 0; }
-.compact .effect-card { flex: 1; width: auto; min-width: 0; min-height: 0; align-items: start; text-align: left; }
-.compact .effect-card i { display: none; }
-.effect-end { font-size: .75rem; }
+.compact .effect-item { flex: 0 0 auto; }
+.compact .effect-card { box-sizing: border-box; width: 48px; height: 48px; min-height: 0; padding: 3px; }

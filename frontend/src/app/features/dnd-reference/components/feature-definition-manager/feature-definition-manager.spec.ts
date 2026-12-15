@@ -25,6 +25,22 @@ function setup(choiceAllowed = true) {
   return { fixture, component, api };
 }
 describe('Grant casting configuration', () => {
+  it('keeps the selected icon in the draft and sends explicit removal', () => {
+    const {component, api} = setup();
+    component.editProficiencies = vi.fn(); component.loadFeatureAssignments = vi.fn();
+    const saved = {...component.features()[0], iconId:12, iconUrl:'/api/reference/icons/image/fixture.png'};
+    component.selectFeature(saved);
+    expect(component.form.iconId).toBe(12);
+    expect(component.form.iconUrl).toBe(saved.iconUrl);
+    const update = vi.fn((_id, payload) => of({feature:{...saved,...payload}}));
+    (api as any).updateFeature = update;
+    component.save();
+    expect(update).toHaveBeenLastCalledWith(1, expect.objectContaining({iconId:12}));
+    component.form.iconId = null; component.save();
+    expect(update).toHaveBeenLastCalledWith(1, expect.objectContaining({iconId:null}));
+    expect(saved.iconId).toBe(12);
+    component.startCreation(); expect(component.form.iconId).toBeNull();
+  });
   it('keeps modifiers in the parent draft and saves them with the feature', () => {
     const {fixture, component, api} = setup();
     const saved = {...component.features()[0], rollModifiers:[{key:'intuition',type:'skill-advantage',scope:'insight'}]};

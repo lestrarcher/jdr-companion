@@ -18,6 +18,7 @@ export class SpellCastDialog implements AfterViewInit, OnDestroy {
   readonly spell = input.required<PlayerSpell>();
   readonly divineSmite = computed(() => isDivineSmite(this.spell()));
   readonly smiteDice = divineSmiteDice;
+  readonly lunarIconUrl = input<string | undefined>(undefined);
   readonly lunarHealing = input(false);
   readonly lunarSlots = input<readonly { level: number; remaining: number }[]>([]);
   readonly lunarBusy = input(false);

@@ -36,6 +36,10 @@ final class CharacterFeatureChoicesTest extends TestCase
         foreach (\DoctrineMigrations\Version20261108020000::statements() as $sql) {
             $this->db->executeStatement(preg_replace('/^CREATE TABLE /','CREATE TEMP TABLE ', $sql));
         }
+        require_once dirname(__DIR__,2).'/migrations/Version20261215010000.php';
+        foreach (\DoctrineMigrations\Version20261215010000::statements() as $sql) {
+            $this->db->executeStatement(preg_replace('/^CREATE TABLE /','CREATE TEMP TABLE ', $sql));
+        }
         require_once dirname(__DIR__,2).'/migrations/Version20261108030000.php';
         foreach (\DoctrineMigrations\Version20261108030000::statements() as $sql) {
             $this->db->executeStatement(preg_replace('/^CREATE TABLE /','CREATE TEMP TABLE ', $sql));
@@ -92,6 +96,100 @@ final class CharacterFeatureChoicesTest extends TestCase
     private function selection(string $option='a',string $grant='first',int $slot=1): array
     {
         return ['grantKey'=>$grant,'optionKey'=>$option,'slot'=>$slot];
+    }
+
+    public function testConditionalIconsFollowValidChoicesAndFallBackWithoutMutatingDefinitions(): void
+    {
+        $library = new \App\Service\ReferenceIconLibrary($this->db);
+        $icons = new \App\Service\CharacterFeatureIcons($this->db, $library, $this->resolver, new FeatureChoiceReader($this->em));
+        $editor = new \App\Service\FeatureChoiceIconEditor($this->db, $library);
+        $this->owner->setRoles(['ROLE_USER', \App\Service\SpellCatalogue::ADMIN_ROLE]);
+        $ids = [];
+        foreach (['static','conditional','other'] as $name) {
+            $ids[$name] = (int)$this->db->fetchOne('INSERT INTO reference_icon(name,category,filename,sha256) VALUES (?,?,?,?) RETURNING id', [$name,'feature',$name.'.png',hash('sha256',$name)]);
+        }
+        $feature = $this->features['source'];
+        $feature->setIcon($this->em->find(\App\Entity\ReferenceIcon::class, $ids['static']));
+        $resource = new \App\Entity\TrackableResourceDefinition('fixture-resource', 'Fixture resource', \App\Enum\ResourceRechargeType::LongRest, \App\Enum\ResourceMaximumType::Fixed, 1);
+        $this->em->persist($resource);
+        $feature->setResourceDefinition($resource);
+        $this->em->flush();
+        $editor->save($feature->getId(), $this->owner, ['optionKey'=>'a', 'iconId'=>$ids['conditional']]);
+        $read = fn () => $icons->resolve($this->character, $this->resolver->resolve($this->character))['source'];
+        self::assertSame($ids['static'], $read()['iconId']);
+        $this->save([$this->selection()]);
+        self::assertSame($ids['conditional'], $read()['iconId']);
+        self::assertSame('choice', $read()['iconSource']);
+        self::assertSame($ids['static'], $feature->getIcon()->getId());
+        self::assertSame($resource, $feature->getResourceDefinition());
+        $serializer = $this->kernel->getContainer()->get('test.service_container')->get(\App\Service\CharacterProfileSerializer::class);
+        $dashboard = $serializer->serializeForDashboard($this->character);
+        $projectedResource = array_values(array_filter($dashboard['resources'], static fn ($row) => $row['slug'] === 'fixture-resource'))[0];
+        self::assertSame($ids['conditional'], $projectedResource['iconId']);
+        self::assertSame(1, $projectedResource['maximum']);
+        self::assertSame('long-rest', $projectedResource['rechargeType']);
+        $method = new \ReflectionMethod($serializer, 'serializeFeature');
+        $projectedFeature = $method->invoke($serializer, $this->resolver->resolve($this->character)['source'], [], ['source'=>$read()]);
+        self::assertSame($ids['conditional'], $projectedFeature['iconId']);
+        self::assertSame('class', $projectedFeature['sourceType']);
+        self::assertSame(1, $library->usages($ids['conditional'], $this->owner)['total']);
+        $history = $this->db->fetchAllAssociative('SELECT * FROM character_feature_choice');
+        $editor->save($feature->getId(), $this->owner, ['optionKey'=>'a', 'iconId'=>$ids['other']]);
+        self::assertSame($ids['other'], $read()['iconId']);
+        self::assertSame($history, $this->db->fetchAllAssociative('SELECT * FROM character_feature_choice'));
+        $editor->save($feature->getId(), $this->owner, ['optionKey'=>'b', 'iconId'=>$ids['conditional']]);
+        $this->db->executeStatement("UPDATE feature_choice_grant SET choice_count=2 WHERE key='first'");
+        $this->save([$this->selection('b', 'first', 2)]);
+        self::assertSame($ids['static'], $read()['iconId'], 'Conflicting active icons fall back deterministically.');
+        $editor->save($feature->getId(), $this->owner, ['optionKey'=>'b', 'iconId'=>$ids['other']]);
+        self::assertSame($ids['other'], $read()['iconId'], 'Matching active icons are unambiguous.');
+        $editor->save($feature->getId(), $this->owner, ['optionKey'=>'b', 'iconId'=>null]);
+        $this->db->executeStatement("UPDATE feature_choice_option SET prerequisites=? WHERE key='a'", [json_encode(['features'=>['missing']])]);
+        self::assertSame($ids['static'], $read()['iconId']);
+        $this->db->executeStatement("UPDATE feature_choice_option SET prerequisites='{}', enabled=false WHERE key='a'");
+        self::assertSame($ids['static'], $read()['iconId']);
+        $this->db->executeStatement("UPDATE feature_choice_option SET enabled=true WHERE key='a'");
+        self::assertSame($ids['other'], $read()['iconId']);
+        $this->db->executeStatement("UPDATE feature_choice_grant SET enabled=false WHERE key='first'");
+        self::assertSame($ids['static'], $read()['iconId']);
+        $this->db->executeStatement("UPDATE feature_choice_grant SET enabled=true WHERE key='first'");
+        $otherOwner = (new User())->setEmail('icons-other@example.invalid')->setPassword('unused');
+        $this->em->persist($otherOwner); $this->em->flush();
+        $this->db->update('feature_choice_group', ['owner_id'=>$otherOwner->getId()], ['key'=>'family']);
+        self::assertSame($ids['static'], $read()['iconId'], 'Inaccessible choices cannot select an icon.');
+        self::assertSame([], $editor->get($feature->getId(), $this->owner)['options']);
+        $this->db->update('feature_choice_group', ['owner_id'=>null], ['key'=>'family']);
+        $this->db->executeStatement('UPDATE character_feature_choice SET active=false');
+        self::assertSame($ids['static'], $read()['iconId']);
+        $feature->setIcon(null);
+        self::assertSame(\App\Service\ReferenceIconLibrary::GENERIC_URL, $read()['iconUrl']);
+        $editor->save($feature->getId(), $this->owner, ['optionKey'=>'a','iconId'=>null]);
+        self::assertSame([], $editor->get($feature->getId(), $this->owner)['mappings']);
+    }
+
+    public function testConditionalIconOptionsExposeStableGroupKeysForHomonymousGroups(): void
+    {
+        $editor = new \App\Service\FeatureChoiceIconEditor($this->db, new \App\Service\ReferenceIconLibrary($this->db));
+        $this->db->insert('feature_choice_group', ['key'=>'second-family', 'name'=>'Family']);
+        $this->db->update('feature_choice_option', ['group_key'=>'second-family'], ['key'=>'c']);
+        $view = $editor->get($this->features['source']->getId(), $this->owner);
+        $options = array_column($view['options'], null, 'key');
+        self::assertSame(['key'=>'a', 'name'=>'A', 'groupName'=>'Family', 'groupKey'=>'family'], $options['a']);
+        self::assertSame('Family', $options['c']['groupName']);
+        self::assertSame('second-family', $options['c']['groupKey']);
+        self::assertSame([], $view['mappings']);
+    }
+
+    public function testConditionalIconConfigurationRejectsUnknownOptionsAndOfficialWritesByNonAdmin(): void
+    {
+        $editor = new \App\Service\FeatureChoiceIconEditor($this->db, new \App\Service\ReferenceIconLibrary($this->db));
+        try {
+            $editor->save($this->features['source']->getId(), $this->owner, ['optionKey'=>'a','iconId'=>null]);
+            self::fail('Official changes require an administrator.');
+        } catch (\Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException) {}
+        $this->owner->setRoles([\App\Service\SpellCatalogue::ADMIN_ROLE]);
+        $this->expectException(\Symfony\Component\HttpKernel\Exception\BadRequestHttpException::class);
+        $editor->save($this->features['source']->getId(), $this->owner, ['optionKey'=>'missing-production-option','iconId'=>null]);
     }
     private function catalogue(bool $apply = true): \App\Service\Catalogue\FeatureChoiceCatalogue
     {

@@ -46,7 +46,7 @@
               · {{ feature.sourceName }} · niveau {{ feature.unlockLevel }}
             </span>
 
-            <h4>{{ feature.name }}</h4>
+            <h4><img [src]="feature.iconUrl || '/assets/icons/reference-generic.svg'" alt="" width="28" height="28" loading="lazy" style="object-fit: contain; vertical-align: middle; margin-right: .4rem" />{{ feature.name }}</h4>
           </div>
 
           <div class="feature-badges">

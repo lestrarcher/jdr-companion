@@ -27,6 +27,7 @@ describe('Character feature unlock levels', () => {
     fixture.componentRef.setInput('abilities', abilities);
     fixture.componentRef.setInput('features', [{
       id: 1, slug: 'feature', name: 'Capacité existante', description: 'Description', activationType: 'passive', visible: true, custom: false,
+      iconUrl: '/api/reference/icons/image/fixture.png',
       sourceType: 'class', sourceId: 1, sourceName: 'Classe', unlockLevel: 1, displayOrder: 0, resource: null,
     }]);
     fixture.detectChanges();
@@ -40,6 +41,7 @@ describe('Character feature unlock levels', () => {
     expect(texts('.character-ability__base')).toEqual(['Base 15', null, null, 'Base 12', null, null]);
     expect(root.querySelector('.character-features')?.firstElementChild?.className).toBe('character-abilities');
     expect(root.querySelector('.character-feature__name')?.textContent).toContain('Capacité existante');
+    expect(root.querySelector('.character-feature__icon')?.getAttribute('src')).toBe('/api/reference/icons/image/fixture.png');
 
     (root.querySelector('.feature-filter:last-child') as HTMLButtonElement).click();
     fixture.detectChanges();
@@ -69,8 +71,14 @@ describe('Character feature unlock levels', () => {
     fixture.detectChanges();
 
     const cards = Array.from(fixture.nativeElement.querySelectorAll('.character-feature')) as HTMLElement[];
-    expect(cards.map(card => card.querySelector('.character-feature__level')?.textContent?.trim() ?? null))
-      .toEqual(['Niveau 1', 'Niveau 5', 'Niveau 3', 'Niveau 5', null]);
+    expect(cards.every(card => !card.textContent?.includes('Niveau'))).toBe(true);
+    for (const [index, level] of [1, 5, 3, 5, null].entries()) {
+      cards[index].click();
+      fixture.detectChanges();
+      const detail = fixture.nativeElement.querySelector('.features-reader__eyebrow').textContent;
+      if (level === null) expect(detail).not.toContain('Niveau');
+      else expect(detail).toContain(`Niveau ${level}`);
+    }
   });
 
   it('shows a feat acquisition level only when it is recorded', () => {
@@ -84,7 +92,12 @@ describe('Character feature unlock levels', () => {
     fixture.detectChanges();
 
     const cards = Array.from(fixture.nativeElement.querySelectorAll('.character-feature')) as HTMLElement[];
-    expect(cards.map(card => card.querySelector('.character-feature__level')?.textContent?.trim() ?? null))
-      .toEqual(['Niveau 4', null]);
+    expect(cards.every(card => !card.textContent?.includes('Niveau'))).toBe(true);
+    cards[0].click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.features-reader__eyebrow').textContent).toContain('Niveau 4');
+    cards[1].click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.features-reader__eyebrow').textContent).not.toContain('Niveau');
   });
 });

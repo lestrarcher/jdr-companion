@@ -31,7 +31,7 @@ export class PlayerTurn {
   private classLevel(...names: string[]): number {
     return this.classSummary().filter(c => names.includes((c.classSlug || c.className).toLowerCase())).reduce((total, c) => total + c.level, 0);
   }
-  readonly smiteEntries = computed(() => [divineSmiteSpell(spellSlotGroups(this.resources()))]);
+  readonly smiteEntries = computed(() => [divineSmiteSpell(spellSlotGroups(this.resources()), this.features().find(f => f.slug === 'divine-smite')?.iconUrl)]);
   readonly divineSmite = computed(() => this.classLevel('paladin') >= 2);
   readonly sneakAttackDice = computed(() => Math.ceil(this.classLevel('rogue', 'roublard') / 2));
   readonly weapons = input<CharacterWeapon[]>([]);
@@ -70,6 +70,7 @@ export class PlayerTurn {
   readonly spells = input<PlayerSpell[]>([]);
   readonly castingDisabled = input(true);
   readonly wildShapeActive = input(false);
+  readonly lunarIconUrl = input<string | undefined>(undefined);
   readonly lunarHealing = input(false);
   readonly lunarDisabled = input(true);
   readonly lunarSelected = output<void>();

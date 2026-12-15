@@ -13,3 +13,9 @@ header{border-bottom:1px solid #51452f}footer{border-top:1px solid #51452f}h2{fo
 .icon-card:hover,.icon-card[aria-pressed=true]{border-color:#d6b45e;background:linear-gradient(135deg,rgba(202,165,86,.16),transparent),#16151e}
 nav{display:flex;align-items:center;justify-content:center;gap:.75rem}.preview{display:flex;align-items:center;gap:.75rem;min-width:0}.preview strong{overflow-wrap:anywhere}footer>span{color:#aaa3a7;font-size:.85rem}
 @media(max-width:600px){.filters{grid-template-columns:1fr}header,footer,.dialog-body{padding:.8rem}.current .actions{width:100%}.grid{grid-template-columns:repeat(auto-fill,minmax(90px,1fr))}}
+/* Opt-in compact presentation; the selection dialog is unchanged. */
+.current.current--compact { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: .35rem .55rem; padding: 0; border: 0; background: transparent; }
+.current--compact > img { width: 40px; height: 40px; }
+.current--compact .current-name { min-width: 0; font-size: .85rem; }
+.current--compact .actions { grid-column: 1 / -1; justify-content: flex-end; width: auto; gap: .35rem; }
+.current--compact .actions button { padding: .3rem .5rem; font-size: .78rem; }
