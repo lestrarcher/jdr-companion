@@ -31,6 +31,20 @@ export class FeatureChoiceIcons {
   readonly option = signal('');
   readonly draft = signal<ReferenceIcon | null>(null);
   readonly groups = computed(() => [...new Map((this.data()?.options ?? []).map(o => [o.groupKey, o.groupName])).entries()]);
+  readonly mappingGroups = computed(() => {
+    const groups = new Map<string | null, {key: string | null; name: string; mappings: Mapping[]}>();
+    for (const mapping of this.data()?.mappings ?? []) {
+      const option = this.label(mapping.optionKey);
+      const key = option?.groupKey ?? null;
+      let group = groups.get(key);
+      if (!group) {
+        group = {key, name: option ? this.groupLabel(option.groupKey, option.groupName) : 'Autres associations', mappings: []};
+        groups.set(key, group);
+      }
+      group.mappings.push(mapping);
+    }
+    return [...groups.values()];
+  });
   readonly available = computed(() => (this.data()?.options ?? []).filter(o =>
     (!this.group() || o.groupKey === this.group()) &&
     !this.data()?.mappings.some(m => m.optionKey === o.key) &&

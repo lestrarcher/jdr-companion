@@ -19,6 +19,7 @@ export class ReferenceIconPicker {
   readonly value = input<number | null>(null);
   readonly previewUrl = input('/assets/icons/reference-generic.svg');
   readonly disabled = input(false);
+  readonly compact = input(false);
   readonly category = input('spell');
   readonly selection = output<ReferenceIcon | null>();
   private readonly dialog = viewChild<ElementRef<HTMLDialogElement>>('dialog');

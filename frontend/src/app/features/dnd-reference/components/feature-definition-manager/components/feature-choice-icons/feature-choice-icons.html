@@ -11,11 +11,18 @@
     @else if (data(); as view) {
       @if (readOnly()) { <p>Consultation uniquement.</p> }
       @if (saving()) { <p role="status">Enregistrement…</p> }
-      @for (mapping of view.mappings; track mapping.optionKey) {
-        <div class="mapping">
-          <div><strong>{{label(mapping.optionKey)?.name ?? mapping.optionKey}}</strong><small>{{label(mapping.optionKey)?.groupName}}</small></div>
-          <app-reference-icon-picker category="feature" [value]="mapping.iconId" [previewUrl]="mapping.icon?.url ?? '/assets/icons/reference-generic.svg'" [iconName]="mapping.icon?.name ?? ''" [disabled]="readOnly() || saving()" (selection)="change(mapping.optionKey, $event)" />
-        </div>
+      @for (group of mappingGroups(); track group.key) {
+        <section class="mapping-group">
+          <h4>{{group.name}}</h4>
+          <div class="mapping-list">
+            @for (mapping of group.mappings; track mapping.optionKey) {
+              <div class="mapping">
+                <strong>{{label(mapping.optionKey)?.name ?? mapping.optionKey}}</strong>
+                <app-reference-icon-picker category="feature" [compact]="true" [value]="mapping.iconId" [previewUrl]="mapping.icon?.url ?? '/assets/icons/reference-generic.svg'" [iconName]="mapping.icon?.name ?? ''" [disabled]="readOnly() || saving()" (selection)="change(mapping.optionKey, $event)" />
+              </div>
+            }
+          </div>
+        </section>
       }
       <div class="heading">
         @if (!view.mappings.length) { <p>Aucune association configurée.</p> }
