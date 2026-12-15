@@ -7,7 +7,7 @@ function feature(id: number, activationType: string, visible = true): CharacterF
 }
 describe('groupTurnFeatures', () => {
   it('does not duplicate the dedicated lunar healing action', () => {
-    expect(groupTurnFeatures([{ ...feature(1, 'bonus_action'), slug: 'circle-of-the-moon-lunar-healing' }]).bonus).toEqual([]);
+    expect(groupTurnFeatures([{ ...feature(1, 'bonus_action'), slug: 'circle-of-the-moon-lunar-healing' }])['bonus']).toEqual([]);
   });
   it('groups all supported active types and excludes passive, unknown and hidden features', () => {
     const result = groupTurnFeatures([feature(1,'action'), feature(2,'bonus_action'), feature(3,'reaction'), feature(4,'free_action'), feature(5,'special'), feature(6,'passive'), feature(7,'unknown'), feature(8,'action',false), feature(1,'action')]);
