@@ -34,7 +34,7 @@ final readonly class CharacterTrainingService
             throw new \DomainException('Métadonnées de langues raciales manquantes pour '.$race->getSlug().' : exécuter app:dnd:import-training --update-existing après vérification avec --dry-run.');
         }
         $refs = $this->references->load($character);
-        $previousExpertises = $this->resolver->resolve($character, $refs)['expertises'];
+        $previousExpertises = $this->resolver->resolve($character, $refs, forAcquisition: true)['expertises'];
         $definitions = $languages = $rules = [];
         foreach ($refs['proficiencies'] as $definition) $definitions[$definition->getId()] = $definition;
         foreach ($refs['languages'] as $language) $languages[$language->getSlug()] = $language;
@@ -55,7 +55,7 @@ final readonly class CharacterTrainingService
             $this->choices->replaceChoices($character, $rules[$ruleId], $selected);
         }
         if ($complete) foreach ($rules as $id => $rule) if ($rule->getChoiceCount() > 0 && !isset($seen[$id])) throw new \DomainException('Choix de maîtrises incomplets : '.$rule->getLabel());
-        $base = $this->proficiencies->resolveBase($character);
+        $base = $this->proficiencies->resolveBase($character, includeRenewable: false);
         $replaced = $targets = [];
         foreach ($this->list($payload, 'substitutions') as $selection) {
             $ruleId = $this->id($selection, 'ruleId');
@@ -96,7 +96,7 @@ final readonly class CharacterTrainingService
             }
             $character->addManualGrant($candidate);
         }
-        $effective = $this->proficiencies->resolve($character);
+        $effective = $this->proficiencies->resolve($character, includeRenewable: false);
         foreach ($previousExpertises as $slug => $entry) {
             if (!isset($effective[$slug])) throw new \DomainException('Conflit de formation : la maîtrise '.$entry['definition']->getName().' est nécessaire à une expertise acquise.');
         }
@@ -144,7 +144,7 @@ final readonly class CharacterTrainingService
             $id = $this->id($selection, 'ruleId');
             if (isset($expertiseRules[$id])) $editedKeys[] = $expertiseRules[$id]->getImportKey();
         }
-        foreach ($this->resolver->resolve($character, $refs)['expertises'] as $slug => $entry) {
+        foreach ($this->resolver->resolve($character, $refs, forAcquisition: true)['expertises'] as $slug => $entry) {
             if (array_diff($entry['sources'], $editedKeys) !== []) $expertiseTargets[$slug] = true;
         }
         foreach ($expertiseSelections as $selection) {

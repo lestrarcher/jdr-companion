@@ -30,6 +30,7 @@ final readonly class CharacterRestService
         private ItemInfusions $infusions,
         private WildShapeSessionService $wildShape,
         private CharacterConcentration $concentration,
+        private CharacterPostRestChoices $postRestChoices,
     ) {
     }
 
@@ -62,6 +63,9 @@ final readonly class CharacterRestService
         $this->concentration->end($sessionState);
         $this->itemRechargeService->apply($character, $restType);
         $sessionState->setState($state);
+        if ($restType === RestRequest::TYPE_LONG_REST) {
+            $this->postRestChoices->afterLongRest($character, $this->stateSynchronizer->extractProgressionValues($state));
+        }
     }
 
     /**

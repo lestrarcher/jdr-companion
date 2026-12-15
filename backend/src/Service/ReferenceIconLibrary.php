@@ -33,7 +33,10 @@ final readonly class ReferenceIconLibrary
     public function usages(int $id, User $actor): array
     {
         $items = []; $hidden = [];
-        foreach ($this->db->fetchAllAssociative('SELECT DISTINCT f.id,f.name,f.origin,f.owner_id FROM feature_choice_icon c JOIN character_feature_definition f ON f.id=c.feature_id WHERE c.icon_id=? ORDER BY f.name,f.id', [$id]) as $row) {
+        foreach ($this->db->fetchAllAssociative('SELECT DISTINCT f.id,f.name,f.origin,f.owner_id FROM character_feature_definition f WHERE f.id IN (
+            SELECT feature_id FROM feature_choice_icon WHERE icon_id=:id
+            UNION SELECT d.feature_id FROM post_rest_choice_icon c JOIN post_rest_choice_definition d ON d.choice_key=c.choice_key WHERE c.icon_id=:id
+        ) ORDER BY f.name,f.id', ['id'=>$id]) as $row) {
             if (!(($row['origin'] === 'OFFICIAL' && $row['owner_id'] === null) || ($row['origin'] === 'CUSTOM' && (int)$row['owner_id'] === $actor->getId()))) {
                 $hidden['conditional-feature:'.$row['id']] = true; continue;
             }
@@ -81,6 +84,18 @@ final readonly class ReferenceIconLibrary
         $result = [];
         foreach ($this->db->fetchAllAssociative('SELECT * FROM reference_icon WHERE id IN (?)', [$ids], [\Doctrine\DBAL\ArrayParameterType::INTEGER]) as $row) {
             $result[(int)$row['id']] = self::serialize($row);
+        }
+        return $result;
+    }
+
+    /** Icon DTOs indexed by choice key and option key; callers supply visible definitions. */
+    public function postRestOptions(array $keys): array
+    {
+        if ($keys === []) return [];
+        $result = [];
+        foreach ($this->db->fetchAllAssociative('SELECT c.choice_key, c.option_key, i.* FROM post_rest_choice_icon c JOIN reference_icon i ON i.id=c.icon_id WHERE c.choice_key IN (?)',
+            [$keys], [\Doctrine\DBAL\ArrayParameterType::STRING]) as $row) {
+            $result[$row['choice_key']][$row['option_key']] = self::serialize($row);
         }
         return $result;
     }

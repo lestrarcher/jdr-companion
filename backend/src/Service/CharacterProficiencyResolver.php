@@ -27,9 +27,19 @@ final readonly class CharacterProficiencyResolver
      * No stacking, substitution or persistence is performed here.
      * @return array<string, array{definition: ProficiencyDefinition, grants: list<ProficiencyGrantRule>}>
      */
-    public function resolve(Character $character, array $progressionValues = [], ?CharacterFeatureReadContext $featureContext = null): array
+    public function resolve(Character $character, array $progressionValues = [], ?CharacterFeatureReadContext $featureContext = null, bool $includeRenewable = true): array
     {
-        $result = $this->resolveBase($character, $progressionValues, $featureContext);
+        $result = $this->resolveBase($character, $progressionValues, $featureContext, $includeRenewable);
+        // Temporary grants must not manufacture or invalidate a permanent background substitution.
+        $renewed = [];
+        foreach ($result as $slug => &$entry) {
+            $temporary = array_values(array_filter($entry['grants'], static fn ($rule) => $rule->isRenewableAfterLongRest()));
+            if ($temporary === []) continue;
+            $renewed[$slug] = ['definition' => $entry['definition'], 'grants' => $temporary];
+            $entry['grants'] = array_values(array_filter($entry['grants'], static fn ($rule) => !$rule->isRenewableAfterLongRest()));
+            if ($entry['grants'] === []) unset($result[$slug]);
+        }
+        unset($entry);
         $seen = [];
         foreach ($character->getProficiencySubstitutions() as $substitution) {
             $rule = $substitution->getGrantRule();
@@ -51,17 +61,21 @@ final readonly class CharacterProficiencyResolver
             $result[$definition->getSlug()] ??= ['definition' => $definition, 'grants' => []];
             $result[$definition->getSlug()]['manualGrants'][] = $grant;
         }
+        foreach ($renewed as $slug => $entry) {
+            $result[$slug] ??= ['definition' => $entry['definition'], 'grants' => []];
+            $result[$slug]['grants'] = [...$result[$slug]['grants'], ...$entry['grants']];
+        }
         ksort($result);
         return $result;
     }
 
     /** Grants before explicit background substitutions or manual grants. */
-    public function resolveBase(Character $character, array $progressionValues = [], ?CharacterFeatureReadContext $featureContext = null): array
+    public function resolveBase(Character $character, array $progressionValues = [], ?CharacterFeatureReadContext $featureContext = null, bool $includeRenewable = true): array
     {
         $result = [];
         $owner = $character->getCampaign()->getOwner();
         foreach ($this->ruleRepository->findVisibleForOwner($owner) as $rule) {
-            if (!ReferenceVisibility::allows($rule, $owner)) {
+            if ((!$includeRenewable && $rule->isRenewableAfterLongRest()) || !ReferenceVisibility::allows($rule, $owner)) {
                 continue;
             }
             $rule->validateRule();

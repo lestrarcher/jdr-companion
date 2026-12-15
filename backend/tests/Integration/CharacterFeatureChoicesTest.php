@@ -52,7 +52,7 @@ final class CharacterFeatureChoicesTest extends TestCase
             foreach ($migration->getSql() as $query) $this->db->executeStatement(preg_replace('/^CREATE TABLE /','CREATE TEMP TABLE ',$query->getStatement()));
         }
         $this->db->executeStatement('ALTER TABLE feature_spell_grant ADD enabled BOOLEAN DEFAULT TRUE, ADD casting_ability VARCHAR(10), ADD casting_rules JSONB, ADD resource_definition_id INT, ADD managed_resource_id INT');
-        foreach (['character','character_feature_definition','character_feature_rule','character_feature_choice','feature_choice_group','feature_choice_option','feature_choice_grant','feature_spell_grant','character_feature_spell'] as $table) {
+        foreach (['character','character_feature_definition','character_feature_rule','character_feature_choice','feature_choice_group','feature_choice_option','feature_choice_grant','feature_spell_grant','character_feature_spell','post_rest_choice_definition','character_post_rest_choice_state','post_rest_choice_icon'] as $table) {
             self::assertSame('t',$this->db->fetchOne('SELECT relpersistence FROM pg_class WHERE oid=to_regclass(?)',[$table]));
         }
         $this->service = $container->get(CharacterFeatureChoices::class);
@@ -165,6 +165,88 @@ final class CharacterFeatureChoicesTest extends TestCase
         self::assertSame(\App\Service\ReferenceIconLibrary::GENERIC_URL, $read()['iconUrl']);
         $editor->save($feature->getId(), $this->owner, ['optionKey'=>'a','iconId'=>null]);
         self::assertSame([], $editor->get($feature->getId(), $this->owner)['mappings']);
+    }
+
+    public function testPostRestIconsAreIndependentOfProgressionOptionsAndFollowConfirmedState(): void
+    {
+        $library = new \App\Service\ReferenceIconLibrary($this->db);
+        $icons = new \App\Service\CharacterFeatureIcons($this->db, $library, $this->resolver, new FeatureChoiceReader($this->em));
+        $editor = new \App\Service\FeatureChoiceIconEditor($this->db, $library);
+        $feature = $this->features['source'];
+        $definition = new \App\Entity\PostRestChoiceDefinition('season-fixture', $feature, 'Saison', [
+            ['key'=>'a','label'=>'Printemps'], ['key'=>'b','label'=>'Hiver'],
+        ]);
+        $other = new \App\Entity\PostRestChoiceDefinition('other-fixture', $this->features['b'], 'Autre', [
+            ['key'=>'a','label'=>'A'], ['key'=>'b','label'=>'B'],
+        ]);
+        $resource = new \App\Entity\TrackableResourceDefinition('rest-icon-resource', 'Fixture resource', \App\Enum\ResourceRechargeType::LongRest, \App\Enum\ResourceMaximumType::Fixed, 1);
+        $feature->setResourceDefinition($resource);
+        foreach ([$definition, $other, $resource] as $entity) $this->em->persist($entity);
+        $this->em->flush();
+        $ids = [];
+        foreach (['static','spring','winter'] as $name) {
+            $ids[$name] = (int)$this->db->fetchOne('INSERT INTO reference_icon(name,category,filename,sha256) VALUES (?,?,?,?) RETURNING id', [$name,'feature',$name.'.png',hash('sha256',$name)]);
+        }
+        $feature->setIcon($this->em->find(\App\Entity\ReferenceIcon::class, $ids['static']));
+        $this->em->flush();
+
+        $payload = ['choiceKey'=>'season-fixture','optionKey'=>'a','iconId'=>$ids['spring']];
+        try {
+            $editor->save($feature->getId(), $this->owner, $payload);
+            self::fail('Official changes require an administrator.');
+        } catch (\Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException) {}
+        $this->owner->setRoles(['ROLE_USER', \App\Service\SpellCatalogue::ADMIN_ROLE]);
+        foreach ([['choiceKey'=>'other-fixture'], ['optionKey'=>'unknown'], ['iconId'=>0]] as $bad) {
+            try { $editor->save($feature->getId(), $this->owner, array_replace($payload, $bad)); self::fail('Invalid association accepted.'); }
+            catch (\Symfony\Component\HttpKernel\Exception\BadRequestHttpException) {}
+        }
+        $view = $editor->save($feature->getId(), $this->owner, $payload);
+        self::assertSame($ids['spring'], $view['postRestGroups'][0]['options'][0]['iconId']);
+        self::assertNull($view['postRestGroups'][0]['options'][1]['iconId']);
+        self::assertSame([], $view['mappings']);
+        $editor->save($feature->getId(), $this->owner, array_replace($payload, ['optionKey'=>'b','iconId'=>$ids['winter']]));
+        self::assertSame(1, $library->usages($ids['spring'], $this->owner)['total']);
+        try {
+            $this->db->transactional(fn () => $this->db->delete('reference_icon', ['id'=>$ids['spring']]));
+            self::fail('An in-use post-rest icon must not be deleted.');
+        } catch (\Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException) {}
+
+        $read = fn () => $icons->resolve($this->character, $this->resolver->resolve($this->character))['source'];
+        $service = $this->kernel->getContainer()->get('test.service_container')->get(\App\Service\CharacterPostRestChoices::class);
+        self::assertSame($ids['static'], $read()['iconId']);
+        $service->afterLongRest($this->character);
+        $this->em->flush();
+        $window = $service->view($this->character);
+        self::assertSame('/api/reference/icons/image/spring.png', $window['states'][0]['options'][0]['iconUrl']);
+        self::assertNull($window['states'][0]['selected']);
+        self::assertSame($ids['static'], $read()['iconId']);
+        $service->confirm($this->character, $window['token'], [['key'=>'season-fixture','optionKey'=>'a']], []);
+        $this->em->flush();
+        self::assertSame($ids['spring'], $read()['iconId']);
+        self::assertSame('choice', $read()['iconSource']);
+        $serializer = $this->kernel->getContainer()->get('test.service_container')->get(\App\Service\CharacterProfileSerializer::class);
+        $projected = array_values(array_filter($serializer->serializeForDashboard($this->character)['resources'], static fn ($row) => $row['slug'] === 'rest-icon-resource'))[0];
+        self::assertSame($ids['spring'], $projected['iconId']);
+        self::assertSame(1, $projected['maximum']);
+
+        // An unrelated level-up option with the same key remains an independent mapping.
+        $editor->save($feature->getId(), $this->owner, ['optionKey'=>'a','iconId'=>$ids['winter']]);
+        $this->save([$this->selection()]);
+        self::assertSame($ids['static'], $read()['iconId'], 'Conflicting mappings fall back to the static icon.');
+        $editor->save($feature->getId(), $this->owner, ['optionKey'=>'a','iconId'=>null]);
+        $service->afterLongRest($this->character);
+        $this->em->flush();
+        $window = $service->view($this->character);
+        self::assertSame('a', $window['states'][0]['selected']);
+        self::assertSame($ids['spring'], $read()['iconId']);
+        $service->confirm($this->character, $window['token'], [['key'=>'season-fixture','optionKey'=>'b']], []);
+        $this->em->flush();
+        self::assertSame($ids['winter'], $read()['iconId']);
+        $editor->save($feature->getId(), $this->owner, array_replace($payload, ['optionKey'=>'b','iconId'=>null]));
+        self::assertSame($ids['static'], $read()['iconId']);
+        self::assertSame('b', $service->view($this->character)['states'][0]['selected']);
+        self::assertSame($ids['static'], $feature->getIcon()->getId());
+        self::assertSame(0, $library->usages($ids['winter'], $this->owner)['total']);
     }
 
     public function testConditionalIconOptionsExposeStableGroupKeysForHomonymousGroups(): void

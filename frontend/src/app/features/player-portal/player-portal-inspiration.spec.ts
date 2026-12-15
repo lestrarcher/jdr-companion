@@ -26,7 +26,7 @@ function portal() {
     tinkeringNotes: signal(''),
     pendingRestRequest: signal(null), latestRestRequest: signal(null),
     restRequestInitialCheckDone: true, restRequestApi: { getLatest: vi.fn(() => of(null)) },
-    preparationPending: signal(false),
+    preparationPending: signal(false), postRestChoicesPending: signal(false), postRestStates: signal([]),
     characterStateService: { revision: signal(0) },
     characterSessionStateApi: { getByAccessToken: vi.fn(() => response) },
     destroyRef: { onDestroy: () => () => {} },
@@ -35,7 +35,7 @@ function portal() {
   });
   component.canEdit = computed(() => component.sessionStatus() === 'live');
   component.characterStateService.applyServerState = vi.fn();
-  for (const name of ['abilities', 'training', 'proficiencyBonus', 'features', 'feats', 'actions', 'characterActions', 'weapons', 'movement', 'armorClass']) component[name] = signal(null);
+  for (const name of ['abilities', 'training', 'proficiencyBonus', 'features', 'feats', 'actions', 'characterActions', 'weapons', 'movement', 'armorClass', 'hitPointCalculation', 'hitPointAdjustment', 'activeEffects', 'concentration', 'conditionalModifiers', 'damageAffinities', 'classSummary']) component[name] = signal(null);
   return { component, response };
 }
 
@@ -46,7 +46,7 @@ describe('Player inspiration and refresh ordering', () => {
     component.refreshCharacterIfChanged();
     response.next({...snapshot(), character:{...snapshot().character, weapons}, revision:4, session:{status:'draft'}, levelUpAllowed:false});
     expect(component.weapons()).toEqual(weapons);
-    expect(component.characterStateService.applyServerState).not.toHaveBeenCalled();
+    expect(component.characterStateService.applyServerState).toHaveBeenCalledTimes(1);
   });
   it('cancels a pending debounce across CLOSED and a quick reopen; only fresh LIVE edits are sent', () => {
     vi.useFakeTimers();

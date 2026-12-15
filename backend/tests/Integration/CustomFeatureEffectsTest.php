@@ -70,6 +70,145 @@ final class CustomFeatureEffectsTest extends TestCase
         $this->db->commit();
     }
 
+    public function testOfficialPostRestCatalogueIsExplicitAndIdempotent(): void
+    {
+        $catalogue = json_decode(file_get_contents(dirname(__DIR__,2).'/data/reference/dnd-2014-post-rest-choices.json'), true, 512, JSON_THROW_ON_ERROR);
+        $masteries = json_decode(file_get_contents(dirname(__DIR__,2).'/data/reference/dnd-2014-proficiencies.json'), true, 512, JSON_THROW_ON_ERROR);
+        foreach (['racial-eladrin-mpmm-fey-step-4','racial-eladrin-mpmm-trance-6'] as $slug) {
+            $this->em->persist(new CharacterFeatureDefinition($slug, $slug));
+        }
+        $allowed = [];
+        foreach ($masteries['proficiencies'] as $row) {
+            $this->em->persist(new ProficiencyDefinition($row['slug'], $row['name'], \App\Enum\ProficiencyType::from($row['type'])));
+            if (in_array($row['type'], ['WEAPON','TOOL'], true)) $allowed[] = $row['slug'];
+        }
+        $this->em->flush();
+        self::assertSame($allowed, $catalogue['proficiencyRules'][0]['options']);
+        $installer = $this->service(\App\Service\Catalogue\PostRestChoiceInstaller::class);
+        $dryRun = $installer->install($catalogue);
+        self::assertSame(['create','create'], array_column($dryRun,'action'));
+        self::assertSame([4,74], array_column($dryRun,'optionCount'));
+        self::assertSame(0, (int) $this->db->fetchOne('SELECT COUNT(*) FROM post_rest_choice_definition'));
+        self::assertSame($dryRun, $installer->install($catalogue, true));
+        self::assertSame(['unchanged','unchanged'], array_column($installer->install($catalogue, true),'action'));
+        $rule = $this->em->getRepository(ProficiencyGrantRule::class)->findOneBy(['importKey'=>'dnd-2014-post-rest-eladrin-mpmm-trance']);
+        self::assertTrue($rule->isRenewableAfterLongRest());
+        self::assertSame(2, $rule->getChoiceCount());
+        self::assertSame('racial-eladrin-mpmm-trance-6', $rule->getCharacterFeatureDefinition()->getSlug());
+        self::assertCount(74, $rule->getOptions());
+        self::assertSame(0, (int) $this->db->fetchOne('SELECT COUNT(*) FROM character_proficiency_choice'));
+        $catalogue['states'][0]['options'][0]['label'] = 'Different';
+        $this->expectException(\DomainException::class);
+        $installer->install($catalogue);
+    }
+
+    public function testPostRestChoicesAreAtomicRenewableAndCharacterWide(): void
+    {
+        $definition = new \App\Entity\PostRestChoiceDefinition('fixture-state', $this->feature, 'État', [
+            ['key'=>'first', 'label'=>'Premier'], ['key'=>'second', 'label'=>'Second'],
+        ]);
+        $type = \App\Enum\ProficiencyType::class;
+        $simple = new ProficiencyDefinition('simple-weapons', 'Armes courantes', $type::WeaponGroup);
+        $dagger = new ProficiencyDefinition('dagger', 'Dague', $type::Weapon);
+        $sword = new ProficiencyDefinition('longsword', 'Épée longue', $type::Weapon);
+        $tools = new ProficiencyDefinition('test-tools', 'Outils A', $type::Tool);
+        $other = new ProficiencyDefinition('other-tools', 'Outils B', $type::Tool);
+        $permanent = (new ProficiencyGrantRule('Permanent'))->setCharacterClass($this->class)->addOption($simple);
+        $renewed = ProficiencyGrantRule::forOwner($this->character->getCampaign()->getOwner(), 'Renouvelable')
+            ->setCharacterFeatureDefinition($this->feature)->setChoiceCount(2)->setRenewableAfterLongRest(true)
+            ->addOption($dagger)->addOption($sword)->addOption($tools)->addOption($other);
+        $game = (new GameSession($this->character->getCampaign(), 'rest-choices', 'Choices'))->setStatus(GameSession::STATUS_LIVE);
+        $session = new CharacterSessionState($game, $this->character, [
+            'hitPoints'=>['current'=>3,'temporary'=>0], 'resources'=>[],
+            'progressions'=>[['id'=>'story','currentValue'=>2]],
+        ]);
+        foreach ([$definition,$simple,$dagger,$sword,$tools,$other,$permanent,$renewed,$game,$session] as $entity) $this->em->persist($entity);
+        $this->em->flush();
+        $service = $this->service(\App\Service\CharacterPostRestChoices::class);
+        $rest = $this->service(CharacterRestService::class);
+        $controller = $this->service(\App\Controller\PlayerPostRestChoicesController::class);
+        $resolver = $this->service(CharacterProficiencyResolver::class);
+        $progressions = ['story'=>2];
+        $read = fn () => $service->view($this->character, $progressions);
+        $applyRest = function (string $type) use ($rest, $session): void {
+            $this->db->transactional(function () use ($rest, $session, $type): void {
+                $rest->apply($session, $type); $this->em->flush();
+            });
+        };
+        $submit = function (array $body) use ($controller, $session): array {
+            $request = \Symfony\Component\HttpFoundation\Request::create('/', 'POST', server:['CONTENT_TYPE'=>'application/json'], content:json_encode($body, JSON_THROW_ON_ERROR));
+            return json_decode($controller->confirm($session->getAccessToken(), $request)->getContent(), true, 512, JSON_THROW_ON_ERROR);
+        };
+        self::assertFalse($read()['pending']);
+        self::assertFalse($service->hasPending($this->character, $progressions));
+        self::assertSame(['simple-weapons'], array_keys($resolver->resolve($this->character, $progressions)));
+        $applyRest('short-rest');
+        self::assertFalse($read()['pending']);
+        $applyRest('long-rest');
+        $window = $read();
+        self::assertTrue($window['pending']);
+        self::assertSame($window['token'], $this->db->fetchOne('SELECT pending_token FROM character_post_rest_choice_state WHERE character_id=?', [$this->character->getId()]));
+        self::assertTrue($session->getState()['spellPreparationAllowed']);
+        self::assertNull($window['states'][0]['selected']);
+        self::assertSame([], $window['proficiencies'][0]['selectedIds']);
+        self::assertNotContains($dagger->getId(), array_column($window['proficiencies'][0]['options'], 'id'));
+        self::assertNotContains($renewed->getId(), array_map(static fn ($r) => $r->getId(),
+            $this->service(\App\Service\CharacterTrainingReferences::class)->load($this->character)['proficiencyRules']));
+
+        $body = ['token'=>$window['token'], 'states'=>[['key'=>'fixture-state','optionKey'=>'first']],
+            'proficiencies'=>[['ruleId'=>$renewed->getId(),'proficiencyIds'=>[$sword->getId(),$tools->getId()]]]];
+        foreach ([[$dagger->getId(),$tools->getId()], [$tools->getId(),$tools->getId()], [$sword->getId()]] as $invalid) {
+            $bad = $body;
+            $bad['proficiencies'][0]['proficiencyIds'] = $invalid;
+            try { $submit($bad); self::fail('Invalid batch accepted.'); }
+            catch (\Symfony\Component\HttpKernel\Exception\BadRequestHttpException) {}
+            self::assertSame($window, $read(), 'No partial named state or proficiency change.');
+        }
+
+        $bad = $body;
+        $bad['states'][0]['optionKey'] = 'unknown';
+        try { $submit($bad); self::fail('Unknown state accepted.'); }
+        catch (\Symfony\Component\HttpKernel\Exception\BadRequestHttpException) {}
+        self::assertSame($window, $read());
+        $confirmed = $submit($body);
+        self::assertFalse($confirmed['pending']);
+        self::assertSame('first', $confirmed['states'][0]['selected']);
+        self::assertSame(['longsword','simple-weapons','test-tools'], array_keys($resolver->resolve($this->character, $progressions)));
+        self::assertSame(['simple-weapons'], array_keys($resolver->resolve($this->character, $progressions, includeRenewable: false)));
+        self::assertTrue($session->getState()['spellPreparationAllowed'], 'Do not confirm spells as a side effect.');
+        $firstId = $this->db->fetchOne('SELECT id FROM character_proficiency_choice WHERE character_id=? AND proficiency_definition_id=?', [$this->character->getId(),$sword->getId()]);
+        self::assertNotFalse($firstId);
+        $applyRest('short-rest');
+        self::assertFalse($read()['pending']);
+        $applyRest('long-rest');
+        $next = $read();
+        self::assertNotSame($window['token'], $next['token']);
+        self::assertSame('first', $next['states'][0]['selected']);
+        self::assertEqualsCanonicalizing([$sword->getId(),$tools->getId()], $next['proficiencies'][0]['selectedIds']);
+        try { $submit($body); self::fail('Stale token accepted.'); }
+        catch (\Symfony\Component\HttpKernel\Exception\ConflictHttpException) {}
+        $body['token'] = $next['token'];
+        $submit($body);
+        self::assertSame($firstId, $this->db->fetchOne('SELECT id FROM character_proficiency_choice WHERE character_id=? AND proficiency_definition_id=?', [$this->character->getId(),$sword->getId()]), 'Unchanged choices retain their rows.');
+        $applyRest('long-rest');
+        $body['token'] = $read()['token'];
+        $body['states'][0]['optionKey'] = 'second';
+        $body['proficiencies'][0]['proficiencyIds'] = [$sword->getId(),$other->getId()];
+        $submit($body);
+        self::assertSame(['longsword','other-tools','simple-weapons'], array_keys($resolver->resolve($this->character, $progressions)));
+        $characterId = $this->character->getId();
+        $this->em->clear();
+        $this->character = $this->em->find(Character::class, $characterId);
+        self::assertSame('second', $read()['states'][0]['selected']);
+        self::assertSame([['key'=>'fixture-state','featureKey'=>'gift','label'=>'État','optionKey'=>'second','optionLabel'=>'Second']],
+            $service->summary($this->character, $progressions)['states']);
+        self::assertSame([], $service->summary($this->character, ['story'=>1])['states']);
+        self::assertFalse($read()['pending']);
+        self::assertSame(['longsword','other-tools','simple-weapons'], array_keys($resolver->resolve($this->character, $progressions)));
+        self::assertSame([], $service->view($this->character, ['story'=>1])['states']);
+        self::assertSame(['simple-weapons'], array_keys($resolver->resolve($this->character, ['story'=>1])));
+    }
+
     public function testRollModifiersEditorPersistenceValidationAndDeletion(): void
     {
         $editor = $this->service(\App\Service\CustomReferenceFeatureService::class);
@@ -580,7 +719,9 @@ final class CustomFeatureEffectsTest extends TestCase
             $original = $session->getState();
             $full = $serializer->serialize($session, true);
             $dashboard = $serializer->serializeForDashboard($session);
-            unset($full['spells']);
+            self::assertFalse($full['postRestChoicesPending']);
+            self::assertSame([], $full['postRestStates']);
+            unset($full['spells'], $full['postRestChoicesPending'], $full['postRestStates']);
             $full['character'] = array_intersect_key($full['character'], array_flip(['id', 'name', 'hitPoints', 'resources', 'progressions']));
             self::assertEquals($full, $dashboard);
             self::assertSame($original, $session->getState(), 'Projection must not mutate the stored state');

@@ -64,6 +64,34 @@ function flushWildShapeRequests(http: HttpTestingController): void {
 afterEach(()=> { TestBed.resetTestingModule(); vi.unstubAllGlobals(); });
 
 describe('One player sheet, read-only outside LIVE',()=> {
+  it('opens the global post-rest dialog on a profile refresh and displays the confirmed season', async () => {
+    const {fixture,http,component} = await setup('live', false);
+    for (const request of http.match('/api/public/characters/test')) request.flush(snapshot('live', false));
+    component.selectTab('statistics');
+    component.refreshCharacterIfChanged();
+    const pending = { ...snapshot('live', false), postRestChoicesPending: true, postRestStates: [] };
+    http.expectOne('/api/public/characters/test').flush(pending);
+    fixture.detectChanges();
+    const choice = { key: 'season', label: 'Saison', featureKey: 'fey-step', selected: 'winter',
+      options: [{ key: 'winter', label: 'Hiver' }] };
+    const view = { pending: true, token: 'a'.repeat(64), states: [choice], proficiencies: [] };
+    http.expectOne({ method: 'GET', url: '/api/public/characters/test/post-rest-choices' }).flush(view);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('app-post-rest-choices-modal')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('.dashboard-content').hasAttribute('inert')).toBe(true);
+    fixture.nativeElement.querySelector('app-post-rest-choices-modal .confirm').click();
+    http.expectOne({ method: 'POST', url: '/api/public/characters/test/post-rest-choices' }).flush({ ...view, pending: false, token: null });
+    const confirmed = { ...pending, postRestChoicesPending: false,
+      postRestStates: [{ key: 'season', featureKey: 'fey-step', label: 'Saison', optionKey: 'winter', optionLabel: 'Hiver' }] };
+    http.expectOne('/api/public/characters/test').flush(confirmed);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('app-post-rest-choices-modal')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.post-rest-active-states').textContent).toContain('Hiver');
+    expect(fixture.nativeElement.querySelector('.dashboard-content').hasAttribute('inert')).toBe(false);
+    flushWildShapeRequests(http);
+    fixture.destroy(); http.verify({ignoreCancelled:true});
+  });
+
   it('refreshes HP and abilities after history changes even with the same state revision', async () => {
     const {fixture,http,component} = await setup('live', false);
     for (const request of http.match('/api/public/characters/test')) request.flush(snapshot('live', false));
@@ -259,7 +287,7 @@ describe('One player sheet, read-only outside LIVE',()=> {
     for (const request of http.match('/api/public/characters/test')) request.flush(snapshot(status as string, artificer as boolean));
     // The spells tab loads its own directory; complete that GET before verifying the test backend.
     for (const request of http.match('/api/public/characters/test/spells')) request.flush({ spells: [], preparations: [] });
-    for (const request of http.match('/api/public/characters/test/spells/ability-choices')) request.flush({ choices: [] });
+    for (const request of http.match('/api/public/characters/test/spells/ability-choices')) if (!request.cancelled) request.flush({ choices: [] });
     flushWildShapeRequests(http);
     fixture.destroy(); http.verify({ignoreCancelled:true});
   });

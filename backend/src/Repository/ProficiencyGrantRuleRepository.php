@@ -21,9 +21,19 @@ class ProficiencyGrantRuleRepository extends ServiceEntityRepository
     /** @return list<ProficiencyGrantRule> */
     public function findVisibleForOwner(User $owner): array
     {
+        return $this->visibleQuery($owner)->getQuery()->getResult();
+    }
+
+    /** @return list<ProficiencyGrantRule> */
+    public function findVisibleRenewableForOwner(User $owner): array
+    {
+        return $this->visibleQuery($owner)->andWhere('rule.renewableAfterLongRest = true')->getQuery()->getResult();
+    }
+
+    private function visibleQuery(User $owner): \Doctrine\ORM\QueryBuilder
+    {
         return ReferenceVisibility::scope($this->createQueryBuilder('rule'), 'rule', $owner)
             ->addSelect('option')->leftJoin('rule.options', 'option')
-            ->orderBy('rule.id', 'ASC')->addOrderBy('option.slug', 'ASC')
-            ->getQuery()->getResult();
+            ->orderBy('rule.id', 'ASC')->addOrderBy('option.slug', 'ASC');
     }
 }

@@ -47,8 +47,11 @@ final class CharacterProficiencyChoiceService
      * Validate before changing anything, preserving other rules and unchanged rows.
      * @param list<ProficiencyDefinition> $selections
      */
-    public function replaceChoices(Character $character, ProficiencyGrantRule $rule, array $selections): void
+    public function replaceChoices(Character $character, ProficiencyGrantRule $rule, array $selections, bool $afterLongRest = false): void
     {
+        if ($rule->isRenewableAfterLongRest() !== $afterLongRest) {
+            throw new \DomainException('Cette règle ne relève pas de ce parcours de choix.');
+        }
         $this->validate($rule, $selections);
 
         $retained = [];

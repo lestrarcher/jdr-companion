@@ -1,7 +1,7 @@
 <section class="choice-icons">
   <div class="heading">
     <h3 class="eyebrow">Icônes conditionnelles</h3>
-    @if (data(); as view) { <small>{{view.mappings.length}} association(s)</small> }
+    @if (data(); as view) { <small>{{view.mappings.length}} association(s) de progression</small> }
   </div>
   <p>Adapte l’icône aux choix du personnage. En l’absence de correspondance unique, l’icône par défaut est utilisée.</p>
   @if (featureId() === null) { <p>Enregistrez d’abord la capacité.</p> }
@@ -11,6 +11,19 @@
     @else if (data(); as view) {
       @if (readOnly()) { <p>Consultation uniquement.</p> }
       @if (saving()) { <p role="status">Enregistrement…</p> }
+      @for (group of view.postRestGroups ?? []; track group.key) {
+        <section class="mapping-group post-rest-group">
+          <h4>{{group.label}} — après un repos long</h4>
+          <div class="mapping-list">
+            @for (option of group.options; track option.key) {
+              <div class="mapping">
+                <strong>{{option.label}}</strong>
+                <app-reference-icon-picker category="feature" [compact]="true" [value]="option.iconId" [previewUrl]="option.icon?.url ?? '/assets/icons/reference-generic.svg'" [iconName]="option.icon?.name ?? ''" [disabled]="readOnly() || saving()" (selection)="changePostRest(group.key, option.key, $event)" />
+              </div>
+            }
+          </div>
+        </section>
+      }
       @for (group of mappingGroups(); track group.key) {
         <section class="mapping-group">
           <h4>{{group.name}}</h4>
@@ -25,7 +38,7 @@
         </section>
       }
       <div class="heading">
-        @if (!view.mappings.length) { <p>Aucune association configurée.</p> }
+        @if (!view.mappings.length) { <p>Aucune association de progression configurée.</p> }
         @if (!readOnly() && !adding()) {
           <button type="button" class="secondary-button open-add" [disabled]="saving()" (click)="adding.set(true)">+ Ajouter une association</button>
         }
