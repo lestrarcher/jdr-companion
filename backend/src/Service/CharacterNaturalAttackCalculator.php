@@ -85,17 +85,22 @@ final class CharacterNaturalAttackCalculator
         }
         if ($monkLevel > 0 && !$martial) $best['notes'][] = 'Arts martiaux non appliqués : armure, bouclier ou arme autre qu’une arme de moine équipée.';
         $rows = [$this->row('attack:unarmed', 'Attaque à mains nues', $best, $scores, $character, $temporaryContributions)];
-        $rows[] = $this->row('attack:improvised', 'Attaque à l’arme improvisée', [
+        $improvised = $this->row('attack:improvised', 'Attaque à l’arme improvisée', [
             'dice' => '1d4', 'damageType' => 'gm', 'ability' => 'strength', 'proficient' => $proficient,
             'notes' => ['Profil de mêlée. Type de dégâts déterminé par le MJ.',
                 'Si le MJ assimile l’objet à une arme existante, utiliser le profil et la maîtrise de cette arme.',
                 ...($tavern ? ['Bagarreur de tavernes : maîtrise des armes improvisées.'] : [])],
         ], $scores, $character, $temporaryContributions);
+        $extra = FeatureWeaponDamage::resolve($features, 'melee');
+        if ($improvised['complete']) {
+            $improvised['damage'] .= $extra['suffix'];
+            $improvised['notes'] = [...$improvised['notes'], ...$extra['notes']];
+        }
+        $rows[] = $improvised;
         foreach ($natural as $id => $effect) {
             if ($martial && ($effect['unarmed'] ?? false)) $effect = $this->martial($effect, $martialDice);
             $row = $this->row($id, $effect['name'], $effect, $scores, $character, $temporaryContributions);
             if ($row['complete']) {
-                $extra = FeatureWeaponDamage::resolve($features, 'melee');
                 $row['damage'] .= $extra['suffix'];
                 $row['notes'] = [...$row['notes'], ...$extra['notes']];
             }
