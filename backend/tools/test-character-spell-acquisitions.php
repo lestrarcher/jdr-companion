@@ -19,7 +19,7 @@ if (($argv[1] ?? '') === '--worker') {
     if (!preg_match('/^spell_acq_test_[a-f0-9]{16}$/D', $schemaName)) throw new RuntimeException('Unsafe test schema');
     $db->executeStatement('SET search_path TO '.$schemaName.', public');
     $catalogue = new SpellCatalogue($db); $grants = new SpellSubclassGrants($db,$catalogue);
-    $resources = new CharacterResourceResolver(new TrackableResourceRuleRepository($registry),new CharacterAbilityCalculator(),new CharacterFeatureResolver(new CharacterFeatureRuleRepository($registry)));
+    $resources = new CharacterResourceResolver(new TrackableResourceRuleRepository($registry),new CharacterAbilityCalculator(),new CharacterFeatureResolver(new CharacterFeatureRuleRepository($registry),$em));
     $service = new CharacterSpellAcquisitions($em,new CharacterSpellAccessResolver($catalogue,$grants,$resources));
     $character = $em->find(Character::class,(int)$argv[3]); $actor = $em->find(User::class,(int)$argv[7]);
     echo "ready\n"; flush();
@@ -147,7 +147,7 @@ try {
     }
     $em->flush();
     $catalogue = new SpellCatalogue($db); $grants = new SpellSubclassGrants($db,$catalogue);
-    $resourceResolver = new CharacterResourceResolver(new TrackableResourceRuleRepository($registry),new CharacterAbilityCalculator(),new CharacterFeatureResolver(new CharacterFeatureRuleRepository($registry)));
+    $resourceResolver = new CharacterResourceResolver(new TrackableResourceRuleRepository($registry),new CharacterAbilityCalculator(),new CharacterFeatureResolver(new CharacterFeatureRuleRepository($registry),$em));
     $access = new CharacterSpellAccessResolver($catalogue,$grants,$resourceResolver);
     $service = new CharacterSpellAcquisitions($em,$access);
     $rows = [];
@@ -186,7 +186,7 @@ try {
     $borrowed = $catalogue->create(array_replace($fixture,['slug'=>'borrowed-list','level'=>1,'classIds'=>[$bookClass->getId()]]),$admin,true);
     $levels = static fn (Character $c): array => array_map(static fn ($l)=>$l->getId(),$c->getClassLevels()->toArray());
     $choice = static fn (array $s,int $l,?int $r=null): array => ['spellId'=>$s['id'],'classLevelId'=>$l,'replacesId'=>$r];
-    $fingerprints = static function () use ($metadata,$db): array { $result=[]; foreach ($metadata as $m) { $t=$m->getTableName(); if (in_array($t,['character_spell_acquisition','character_spell_revision','spell_subclass_grant'],true)) continue; $q=$db->quoteIdentifier($t); $result[$t]=$db->fetchOne("SELECT md5(COALESCE(string_agg(row_to_json(x)::text, '' ORDER BY row_to_json(x)::text), '')) FROM $q x"); } return $result; };
+    $fingerprints = static function () use ($metadata,$db): array { $result=[]; foreach ($metadata as $m) { $t=$m->getTableName(); if (in_array($t,['character_spell_acquisition','character_spell_revision','spell_subclass_grant','character_magic_item','magic_item','spellbook_entry'],true)) continue; $q=$db->quoteIdentifier($t); $result[$t]=$db->fetchOne("SELECT md5(COALESCE(string_agg(row_to_json(x)::text, '' ORDER BY row_to_json(x)::text), '')) FROM $q x"); } return $result; };
     $before = $fingerprints();
     // Read-only statistics: two policies on the same multiclassed character.
     $intScore = $history->getAbilityScore(Ability::Intelligence);
@@ -349,7 +349,26 @@ try {
     $check(filter_var($service->revisions($manual,$owner)[1]['override_rules'],FILTER_VALIDATE_BOOL),'GM exception journalled');
     $fixedRevision=$revise([$spells[3]['id'],$spells[4]['id']],$overrideRevision['acquisitionIds']);
     $check(count($service->options($manual,$policy->getId(),$owner)['acquisitions'])===2,'Strict revision repairs previous exception');
-    $check($before===$fingerprints(),'No other ORM table, spell, character or state modified');
+    // Physical spellbooks are intentional writes since WizardSpellbookWriter was introduced.
+    // Check their complete fixture contents instead of requiring empty tables.
+    $check((int)$db->fetchOne('SELECT COUNT(*) FROM magic_item')===1,'Exactly one shared spellbook definition');
+    $check((int)$db->fetchOne("SELECT COUNT(*) FROM magic_item WHERE category='spellbook' AND name='Grimoire' AND campaign_id=?",[$campaign->getId()])===1,'Spellbook definition belongs to fixture campaign');
+    $check((int)$db->fetchOne('SELECT COUNT(*) FROM character_magic_item')===2,'Exactly two individual physical spellbooks');
+    $expectedBooks = [$book->getId()=>array_map(static fn ($s)=>(int)$s['id'],[$spells[3],$spells[4],$spells[5],$spells[6],$spells[7],$spells[9],$spells[10]]), $cross->getId()=>[(int)$borrowed['id']]];
+    foreach ($expectedBooks as $characterId=>$expectedSpells) {
+        $check((int)$db->fetchOne("SELECT COUNT(*) FROM character_magic_item c JOIN magic_item m ON m.id=c.magic_item_id WHERE c.character_id=? AND c.quantity=1 AND c.pact_owner_id IS NULL AND m.category='spellbook'",[$characterId])===1,'One physical spellbook per book caster');
+        $actualSpells=array_map('intval',$db->fetchFirstColumn('SELECT e.spell_id FROM spellbook_entry e JOIN character_magic_item c ON c.id=e.owned_item_id WHERE c.character_id=? ORDER BY e.spell_id',[$characterId]));
+        sort($expectedSpells);
+        $check($actualSpells===$expectedSpells,'Physical spellbook contains exactly the expected spells');
+    }
+    $check((int)$db->fetchOne('SELECT COUNT(*) FROM spellbook_entry')===8,'No unexpected physical spellbook entries');
+    $after = $fingerprints();
+    foreach ($after as $table => $hash) {
+        if (($before[$table] ?? null) !== $hash) {
+            fwrite(STDERR, sprintf("Changed ORM table: %s (before=%s, after=%s)\n", $table, $before[$table] ?? 'missing', $hash));
+        }
+    }
+    $check($before===$after,'No other ORM table, spell, character or state modified');
     $nextPolicy=$service->definePolicy($class,new SpellcastingPolicy('synthetic-known',2,Ability::Intelligence,'known',$rows,'Explicit test policy transition'),$admin);
     $check($service->status($manual,$owner)[0]['policyIds']===[$policy->getId()],'Publishing a policy version does not move existing character');
     $transition=$service->revise($manual,$policy->getId(),$nextPolicy->getId(),[$spells[3]['id']],$fixedRevision['acquisitionIds'],'Explicit version change',false,true,$owner);
