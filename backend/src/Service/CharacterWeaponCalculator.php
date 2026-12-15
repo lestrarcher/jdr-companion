@@ -65,11 +65,12 @@ final readonly class CharacterWeaponCalculator
                 if (isset($infusion['weaponNote'])) $row['notes'][] = $infusion['weaponNote'];
             }
             $thrown = in_array('thrown', $p['properties'], true);
+            $extra = FeatureWeaponDamage::resolve($features, $p['mode']);
             $temporary = TemporaryWeaponDamage::resolve($temporaryContributions, $p['mode'] === 'ranged' && $thrown ? 'thrown' : $p['mode'], $ability);
             if ($thrown && $p['mode'] === 'melee' && $p['dice'] !== null) {
                 $throw = TemporaryWeaponDamage::resolve($temporaryContributions, 'thrown', $ability);
                 if ($temporary['bonus'] || $throw['bonus']) {
-                    $row['notes'][] = 'Lancer à distance : '.$p['dice'].self::signed($modifier + $damage + $throw['bonus'], true);
+                    $row['notes'][] = 'Lancer à distance : '.$p['dice'].self::signed($modifier + $damage + $throw['bonus'], true).$extra['suffix'];
                     $row['notes'] = [...$row['notes'], ...$throw['notes']];
                 }
             }
@@ -82,6 +83,10 @@ final readonly class CharacterWeaponCalculator
             $row['attackBonus'] = $modifier + ($proficient ? $character->getProficiencyBonus() : 0) + $attack;
             $row['damage'] = $p['dice'] === null ? 'Aucun dégât' : $p['dice'].self::signed($modifier + $damage, true).' '.(str_ends_with($item->getImportKey() ?? '', ':sun-blade') ? 'radiant' : match($p['damageType']) { 'slashing'=>'tranchant', 'piercing'=>'perforant', 'bludgeoning'=>'contondant' });
             $row['complete'] = true;
+            if ($p['dice'] !== null) {
+                $row['damage'] .= $extra['suffix'];
+                $row['notes'] = [...$row['notes'], ...$extra['notes']];
+            }
             $row['ability'] = $ability;
             $row['proficient'] = $proficient;
             if (!$proficient) $row['notes'][] = 'Maîtrise non acquise';
@@ -93,7 +98,7 @@ final readonly class CharacterWeaponCalculator
                 };
             }
             if (isset($p['range'])) $row['notes'][] = 'Portée '.implode('/', $p['range']).' m';
-            if (isset($p['versatile'])) $row['notes'][] = 'Polyvalente ('.$p['versatile'].self::signed($modifier + $damage, true).')';
+            if (isset($p['versatile'])) $row['notes'][] = 'Polyvalente ('.$p['versatile'].self::signed($modifier + $damage, true).$extra['suffix'].')';
             if (!empty($p['notes'])) $row['notes'][] = $p['notes'];
             $result[] = $row;
         }

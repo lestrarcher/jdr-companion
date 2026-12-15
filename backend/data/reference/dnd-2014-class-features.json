@@ -14485,7 +14485,7 @@
 
                                          ],
                          "name":  "Châtiment divin amélioré",
-                         "description":  "Ajoute des dégâts radiants aux attaques de corps à corps du paladin.",
+                         "description":  "À partir du niveau 11 de paladin, chaque fois que vous touchez une créature avec une arme de corps à corps, celle-ci subit 1d8 dégâts radiants supplémentaires. Ce bonus est passif, ne consomme aucune ressource et se cumule avec le Châtiment divin.",
                          "activationType":  "passive",
                          "resourceSlug":  null,
                          "visible":  true,
