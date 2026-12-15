@@ -28,7 +28,7 @@
                     @if (category.known.length) {
                       <div class="known-spells"><span>Déjà acquis</span><div class="known-tags">@for (spell of category.known; track spell.id) { <span class="known-tag">✓ {{ spell.name }}</span> }</div></div>
                     }
-                    @if (category.remaining > 0) {
+                    @if (category.remaining > 0 && category.available.length) {
                       @if (detailError()) { <p role="status">{{ detailError() }}</p> }
                       <ng-template #selectionAction let-spell>
                         <button type="button" class="button-subtle" [attr.aria-pressed]="isSelected(source, spell.id)"
@@ -43,7 +43,7 @@
                         <button type="button" class="button-primary" [disabled]="!selectedCount(source, category) || busy()" (click)="saveCategory(source, category)">Confirmer {{ selectedCount(source, category) }} sort(s)</button>
                       </div>
                       <p class="category-hint">La validation vérifie aussi la faisabilité de la progression. Les sorts existants ne sont pas retirés.</p>
-                    } @else { <p class="category-done">✓ Cette catégorie est complète.</p> }
+                    } @else if (category.remaining > 0) { <p class="warning">Choix indisponibles : vérification par le MJ nécessaire.</p> } @else { <p class="category-done">✓ Cette catégorie est complète.</p> }
                   </div>
                 }
               </section>

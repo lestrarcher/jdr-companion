@@ -72,7 +72,7 @@ export class SpellHistorical {
   key(source: HistoricalClass, category: Category): string { return `${source.policyId}:${category.key}`; }
   label(category: Category): string {
     if (category.label.startsWith('arcanum-')) return `Arcanum mystique de niveau ${category.label.slice(8)}`;
-    return ({ cantrips: 'Sorts mineurs', ordinary: 'Sorts connus', known: 'Sorts connus', book: 'Grimoire', spellbook: 'Grimoire', restricted: 'Écoles autorisées', unrestricted: 'Choix exceptionnel' } as Record<string,string>)[category.label] ?? category.label;
+    return ({ cantrips: 'Sorts mineurs', ordinary: 'Sorts connus', 'magical-secrets': 'Secrets magiques', 'additional-secrets': 'Secrets magiques supplémentaires', known: 'Sorts connus', book: 'Grimoire', spellbook: 'Grimoire', restricted: 'Écoles autorisées', unrestricted: 'Choix exceptionnel' } as Record<string,string>)[category.label] ?? category.label;
   }
   selected(source: HistoricalClass): Choice[] { return this.selections()[source.policyId ?? 0] ?? []; }
   selectedCount(source: HistoricalClass, category: Category): number {

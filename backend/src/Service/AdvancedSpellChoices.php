@@ -52,7 +52,7 @@ final readonly class AdvancedSpellChoices
 
     private function rows(Character $character, SpellcastingPolicyDefinition $policy): array
     {
-        return $this->em->getConnection()->fetchAllAssociative('SELECT a.*, c.rule_id, c.opportunity_level_id, (c.origin_known OR EXISTS (SELECT 1 FROM character_spell_qualification q WHERE q.acquisition_id=a.id AND q.rule_id=c.rule_id)) AS origin_known, s.level AS spell_level, s.name AS spell_name FROM character_spell_acquisition a LEFT JOIN character_spell_choice c ON c.acquisition_id=a.id JOIN spell_definition s ON s.id=a.spell_id WHERE a.character_id=? AND a.policy_definition_id=? AND a.retirement_id IS NULL ORDER BY a.id',[$character->getId(),$policy->getId()]);
+        return $this->em->getConnection()->fetchAllAssociative('SELECT a.*, c.rule_id, c.opportunity_level_id, (c.origin_known OR EXISTS (SELECT 1 FROM character_spell_qualification q WHERE q.acquisition_id=a.id AND q.rule_id=c.rule_id)) AS origin_known, s.level AS spell_level, s.name AS spell_name FROM character_spell_acquisition a LEFT JOIN character_spell_choice c ON c.acquisition_id=a.id JOIN spell_definition s ON s.id=a.spell_id WHERE a.character_id=? AND a.policy_definition_id IN (?,?) AND a.retirement_id IS NULL ORDER BY a.id',[$character->getId(),...CharacterSpellAcquisitions::policyScope($policy)]);
     }
 
     private function eligible(SpellPolicyChoiceRule $rule,array $spell,int $level,bool $replacement,User $owner,array $extensions=[],array $additionalLists=[]): bool
