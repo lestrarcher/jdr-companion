@@ -642,3 +642,13 @@
 
 
 }
+
+.post-rest-active-states {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 0.85rem;
+  margin-top: 0.45rem;
+  color: #d6b168;
+  font-size: 0.85rem;
+  strong { font-weight: 600; }
+}

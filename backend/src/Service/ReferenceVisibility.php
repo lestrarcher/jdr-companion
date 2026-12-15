@@ -61,6 +61,7 @@ final class ReferenceVisibility
                 $reference->getCharacterRace(), $reference->getCharacterClass(),
                 $reference->getCharacterSubclass(), $reference->getFeat(),
                 $reference->getCharacterBackground(),
+                $reference->isRenewableAfterLongRest() ? $reference->getCharacterFeatureDefinition() : null,
                 ...$reference->getOptions()->toArray(),
             ],
             $reference instanceof CharacterSubclass => [$reference->getCharacterClass()],

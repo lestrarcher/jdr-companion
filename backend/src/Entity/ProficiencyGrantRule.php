@@ -101,6 +101,21 @@ class ProficiencyGrantRule
     #[ORM\Column(options: ['default' => 0])]
     private int $choiceCount = 0;
 
+    #[ORM\Column(options: ['default' => false])]
+    private bool $renewableAfterLongRest = false;
+
+    public function isRenewableAfterLongRest(): bool
+    {
+        return $this->renewableAfterLongRest;
+    }
+
+    public function setRenewableAfterLongRest(bool $renewable): static
+    {
+        $this->renewableAfterLongRest = $renewable;
+        return $this;
+    }
+
+
     #[ORM\Column(length: 20, enumType: ProficiencyAcquisitionMode::class, options: ['default' => 'ANY'])]
     private ProficiencyAcquisitionMode $acquisitionMode = ProficiencyAcquisitionMode::Any;
 
@@ -364,6 +379,11 @@ class ProficiencyGrantRule
                     throw new \LogicException('Cet octroi exige des maîtrises de sauvegarde associées à une caractéristique.');
                 }
             }
+        }
+
+        if ($this->renewableAfterLongRest && ($this->characterFeatureDefinition === null
+            || $this->choiceCount < 1 || $this->matchFeatChosenAbility)) {
+            throw new \LogicException('Un choix renouvelable exige une capacité source et un nombre de choix positif.');
         }
 
         if ($this->options->isEmpty()) {

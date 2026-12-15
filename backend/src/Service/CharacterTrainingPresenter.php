@@ -57,7 +57,7 @@ final readonly class CharacterTrainingPresenter
             ];
         }
         $substitutions = [];
-        foreach ($this->proficiencies->resolveBase($character) as $entry) {
+        foreach ($this->proficiencies->resolveBase($character, includeRenewable: false) as $entry) {
             $definition = $entry['definition'];
             if (count($entry['grants']) < 2 || !in_array($definition->getType()->value, ['SKILL','TOOL'], true)) continue;
             foreach ($entry['grants'] as $rule) if ($rule->getCharacterBackground()) {
@@ -148,7 +148,7 @@ final readonly class CharacterTrainingPresenter
         }
         return ['ruleId' => $rule->getId(), 'key' => $rule->getImportKey(), 'label' => $rule->getLabel(),
             'sourceType' => $type, 'sourceId' => $source?->getId(), 'unlockLevel' => $rule->getUnlockLevel(),
-            'choiceCount' => $rule->getChoiceCount(), 'acquisitionMode' => $rule->getAcquisitionMode()->value,
+            'choiceCount' => $rule->getChoiceCount(), ...($rule->isRenewableAfterLongRest() ? ['renewableAfterLongRest' => true] : []), 'acquisitionMode' => $rule->getAcquisitionMode()->value,
             'optionIds' => array_values(array_map(static fn ($d) => $d->getId(), $options))];
     }
 }

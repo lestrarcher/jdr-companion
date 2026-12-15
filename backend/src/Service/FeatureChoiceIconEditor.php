@@ -27,7 +27,16 @@ final readonly class FeatureChoiceIconEditor
         $options = $this->db->fetchAllAssociative("SELECT o.key, f.name, g.name AS \"groupName\", g.key AS \"groupKey\" FROM feature_choice_option o JOIN feature_choice_group g ON g.key=o.group_key JOIN character_feature_definition f ON f.id=o.feature_id WHERE (g.owner_id IS NULL OR g.owner_id=:owner) AND ((f.origin='OFFICIAL' AND f.owner_id IS NULL) OR (f.origin='CUSTOM' AND f.owner_id=:owner)) ORDER BY g.name,f.name,o.key", ['owner'=>$feature['origin'] === 'OFFICIAL' ? null : $actor->getId()]);
         $rows = $this->db->fetchAllAssociative('SELECT option_key, icon_id FROM feature_choice_icon WHERE feature_id=? ORDER BY option_key', [$featureId]);
         $icons = $this->icons->many(array_column($rows, 'icon_id'));
-        return ['options'=>$options, 'mappings'=>array_map(static fn ($row) => [
+        $definitions = $this->db->fetchAllAssociative('SELECT choice_key,label,options FROM post_rest_choice_definition WHERE feature_id=? ORDER BY choice_key', [$featureId]);
+        $postRestIcons = $this->icons->postRestOptions(array_column($definitions, 'choice_key'));
+        $postRestGroups = array_map(static function (array $definition) use ($postRestIcons): array {
+            $key = $definition['choice_key'];
+            return ['key'=>$key, 'label'=>$definition['label'], 'options'=>array_map(static function (array $option) use ($postRestIcons, $key): array {
+                $icon = $postRestIcons[$key][$option['key']] ?? null;
+                return $option + ['iconId'=>$icon['id'] ?? null, 'icon'=>$icon];
+            }, json_decode($definition['options'], true, 512, JSON_THROW_ON_ERROR))];
+        }, $definitions);
+        return ['postRestGroups'=>$postRestGroups, 'options'=>$options, 'mappings'=>array_map(static fn ($row) => [
             'optionKey'=>$row['option_key'], 'iconId'=>(int)$row['icon_id'], 'icon'=>$icons[$row['icon_id']] ?? null,
         ], $rows)];
     }
@@ -37,8 +46,22 @@ final readonly class FeatureChoiceIconEditor
     {
         return $this->db->transactional(function () use ($featureId, $actor, $data): array {
             $this->feature($featureId, $actor, true);
-            if (array_diff(array_keys($data), ['optionKey','iconId']) || !is_string($data['optionKey'] ?? null) || !array_key_exists('iconId', $data)) {
+            if (array_diff(array_keys($data), ['optionKey','iconId','choiceKey']) || !is_string($data['optionKey'] ?? null) || !array_key_exists('iconId', $data)) {
                 throw new BadRequestHttpException('optionKey et iconId requis.');
+            }
+            if (array_key_exists('choiceKey', $data)) {
+                if (!is_string($data['choiceKey'])) throw new BadRequestHttpException('Clé de choix post-repos invalide.');
+                $definition = $this->db->fetchAssociative('SELECT options FROM post_rest_choice_definition WHERE feature_id=? AND choice_key=? FOR SHARE', [$featureId, $data['choiceKey']]);
+                if (!$definition || !in_array($data['optionKey'], array_column(json_decode($definition['options'], true, 512, JSON_THROW_ON_ERROR), 'key'), true)) {
+                    throw new BadRequestHttpException('Option post-repos inaccessible ou inconnue.');
+                }
+                $iconId = $this->icons->validate($data['iconId']);
+                if ($iconId === null) {
+                    $this->db->delete('post_rest_choice_icon', ['choice_key'=>$data['choiceKey'], 'option_key'=>$data['optionKey']]);
+                } else {
+                    $this->db->executeStatement('INSERT INTO post_rest_choice_icon (choice_key,option_key,icon_id) VALUES (?,?,?) ON CONFLICT (choice_key,option_key) DO UPDATE SET icon_id=EXCLUDED.icon_id', [$data['choiceKey'],$data['optionKey'],$iconId]);
+                }
+                return $this->get($featureId, $actor);
             }
             $view = $this->get($featureId, $actor);
             if (!in_array($data['optionKey'], array_column($view['options'], 'key'), true)) throw new BadRequestHttpException('Option inaccessible ou inconnue.');

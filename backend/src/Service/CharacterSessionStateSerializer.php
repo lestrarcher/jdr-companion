@@ -19,6 +19,7 @@ final readonly class CharacterSessionStateSerializer
         private CharacterAbilityCalculator $abilityCalculator,
         private CharacterTemporaryEffectActivation $effectActivation,
         private CharacterFeatureResolver $featureResolver,
+        private CharacterPostRestChoices $postRestChoices,
     ) {
     }
 
@@ -101,6 +102,7 @@ final readonly class CharacterSessionStateSerializer
 
         $sessionState['hitPoints']['effectiveMaximum'] = $this->hitPointStateService->effectiveMaximum($character, $sessionState);
 
+        $postRest = $dashboard ? null : $this->postRestChoices->summary($character, $progressions);
         $data = [
             'id' => $state->getId(),
             'revision' => $state->getRevision(),
@@ -117,6 +119,7 @@ final readonly class CharacterSessionStateSerializer
             ...($dashboard ? [] : ['spells' => $this->spellDirectory->forCharacter($character, $sessionState)]),
             ...$effectProjection,
             'concentration' => CharacterConcentration::summary($character),
+            ...($postRest === null ? [] : ['postRestChoicesPending' => $postRest['pending'], 'postRestStates' => $postRest['states']]),
             'participating' => $state->isParticipating(),
             'levelUpAllowed' => $state->isLevelUpAllowed(),
             'state' => $sessionState,

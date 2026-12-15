@@ -6,7 +6,9 @@ import { DestroyRef } from '@angular/core';
 
 interface ChoiceOption { key: string; name: string; groupName: string; groupKey: string }
 interface Mapping { optionKey: string; iconId: number; icon: ReferenceIcon | null }
-interface ChoiceIcons { options: ChoiceOption[]; mappings: Mapping[] }
+interface PostRestOption { key: string; label: string; iconId: number | null; icon: ReferenceIcon | null }
+interface PostRestGroup { key: string; label: string; options: PostRestOption[] }
+interface ChoiceIcons { options: ChoiceOption[]; mappings: Mapping[]; postRestGroups?: PostRestGroup[] }
 
 @Component({
   selector: 'app-feature-choice-icons',
@@ -85,12 +87,19 @@ export class FeatureChoiceIcons {
     if (!icon && !window.confirm('Retirer cette association conditionnelle ?')) return;
     this.save(key, icon?.id ?? null);
   }
-  private save(key: string, iconId: number | null, adding = false) {
+  changePostRest(choiceKey: string, optionKey: string, icon: ReferenceIcon | null) {
+    if (this.readOnly() || this.saving()) return;
+    const option = this.data()?.postRestGroups?.find(g => g.key === choiceKey)?.options.find(o => o.key === optionKey);
+    if (!option || option.iconId === (icon?.id ?? null)) return;
+    if (!icon && !window.confirm('Retirer cette association post-repos ?')) return;
+    this.save(optionKey, icon?.id ?? null, false, choiceKey);
+  }
+  private save(key: string, iconId: number | null, adding = false, choiceKey?: string) {
     const id = this.featureId();
     if (id === null || this.readOnly() || this.loading() || this.saving() || !this.data()) return;
     const generation = this.generation;
     this.saving.set(true); this.error.set('');
-    this.http.put<ChoiceIcons>(this.url(id), {optionKey: key, iconId}).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.http.put<ChoiceIcons>(this.url(id), {optionKey: key, iconId, ...(choiceKey === undefined ? {} : {choiceKey})}).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: data => {
         if (generation !== this.generation || id !== this.featureId()) return;
         this.data.set(data); this.saving.set(false);

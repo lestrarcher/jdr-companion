@@ -20,7 +20,7 @@ class CharacterTrainingReferences
             $query = ReferenceVisibility::scope($this->em->createQueryBuilder()->select('r')->from($class, 'r'), 'r', $owner);
             $result[$key] = array_values(array_filter($query->getQuery()->getResult(), static fn ($r) => ReferenceVisibility::allows($r, $owner)));
         }
-        if ($includeProficiencies) $result['proficiencyRules'] = array_values(array_filter($this->rules->findVisibleForOwner($owner), static fn ($r) => ReferenceVisibility::allows($r, $owner)));
+        if ($includeProficiencies) $result['proficiencyRules'] = array_values(array_filter($this->rules->findVisibleForOwner($owner), static fn ($r) => !$r->isRenewableAfterLongRest() && ReferenceVisibility::allows($r, $owner)));
         return $result;
     }
 }

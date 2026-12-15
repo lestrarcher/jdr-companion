@@ -113,7 +113,50 @@ export interface PlayerSpell {
 
 export interface ActiveConcentration { id: string; spellId: number; name: string; }
 
+export interface PostRestActiveState {
+  key: string;
+  featureKey: string;
+  label: string;
+  optionKey: string;
+  optionLabel: string;
+}
+
+export interface PostRestProficiencyOption {
+  id: number;
+  slug: string;
+  name: string;
+  type: string;
+}
+
+export interface PostRestChoicesView {
+  pending: boolean;
+  token: string | null;
+  states: Array<{
+    key: string;
+    label: string;
+    featureKey: string;
+    selected: string | null;
+    options: Array<{ key: string; label: string; iconUrl?: string }>;
+  }>;
+  proficiencies: Array<{
+    ruleId: number;
+    label: string;
+    featureKey: string;
+    choiceCount: number;
+    selectedIds: number[];
+    options: PostRestProficiencyOption[];
+  }>;
+}
+
+export interface PostRestChoicesConfirmation {
+  token: string;
+  states: Array<{ key: string; optionKey: string }>;
+  proficiencies: Array<{ ruleId: number; proficiencyIds: number[] }>;
+}
+
 export interface CharacterSessionStateApiResponse {
+  postRestChoicesPending?: boolean;
+  postRestStates?: PostRestActiveState[];
   concentration?: ActiveConcentration | null;
   spells: PlayerSpell[];
   id: number;
@@ -214,6 +257,14 @@ export class CharacterSessionStateApiService {
     return this.http.post<CharacterSessionStateApiResponse>(`/api/public/characters/${encodeURIComponent(accessToken)}/temporary-effects/${encodeURIComponent(key)}`, {
       revision, ...(targetCharacterId === undefined ? {} : { targetCharacterId, checksConfirmed }),
     });
+  }
+
+  getPostRestChoices(accessToken: string): Observable<PostRestChoicesView> {
+    return this.http.get<PostRestChoicesView>(`${this.apiUrl}/public/characters/${encodeURIComponent(accessToken)}/post-rest-choices`);
+  }
+
+  confirmPostRestChoices(accessToken: string, confirmation: PostRestChoicesConfirmation): Observable<PostRestChoicesView> {
+    return this.http.post<PostRestChoicesView>(`${this.apiUrl}/public/characters/${encodeURIComponent(accessToken)}/post-rest-choices`, confirmation);
   }
 
   getByAccessToken(

@@ -14,7 +14,7 @@ final readonly class FeatureProficiencyEditorService
     public function get(int $featureId, User $owner): array
     {
         $this->assertFeature($featureId, $owner);
-        $rules = $this->db->fetchAllAssociative('SELECT id, label, choice_count AS "choiceCount" FROM proficiency_grant_rule WHERE character_feature_definition_id=? AND owner_id=? ORDER BY id', [$featureId, $owner->getId()]);
+        $rules = $this->db->fetchAllAssociative('SELECT id, label, choice_count AS "choiceCount" FROM proficiency_grant_rule WHERE character_feature_definition_id=? AND owner_id=? AND NOT renewable_after_long_rest ORDER BY id', [$featureId, $owner->getId()]);
         foreach ($rules as &$rule) {
             $rule['id'] = (int) $rule['id'];
             $rule['choiceCount'] = (int) $rule['choiceCount'];
@@ -45,7 +45,7 @@ final readonly class FeatureProficiencyEditorService
             $visible = (int) $this->db->fetchOne("SELECT count(*) FROM proficiency_definition WHERE id IN (".implode(',',array_fill(0,count($options),'?')).") AND ((origin='OFFICIAL' AND owner_id IS NULL) OR (origin='CUSTOM' AND owner_id=?))", [...$options,$owner->getId()]);
             if ($visible!==count($options)) throw new BadRequestHttpException('Maîtrise inaccessible.');
             if ($id !== null) {
-                $row = $this->db->fetchAssociative('SELECT id FROM proficiency_grant_rule WHERE id=? AND character_feature_definition_id=? AND owner_id=? FOR UPDATE', [$id,$featureId,$owner->getId()]);
+                $row = $this->db->fetchAssociative('SELECT id FROM proficiency_grant_rule WHERE id=? AND character_feature_definition_id=? AND owner_id=? AND NOT renewable_after_long_rest FOR UPDATE', [$id,$featureId,$owner->getId()]);
                 if (!$row) throw new NotFoundHttpException('Règle introuvable.');
                 if ($this->db->fetchOne('SELECT 1 FROM character_proficiency_choice WHERE grant_rule_id=? LIMIT 1', [$id])) throw new ConflictHttpException('Des personnages ont déjà choisi cette maîtrise : modification bloquée.');
                 $this->db->update('proficiency_grant_rule', ['label'=>trim($label),'choice_count'=>$count], ['id'=>$id]);
@@ -65,7 +65,7 @@ final readonly class FeatureProficiencyEditorService
     {
         $this->assertFeature($featureId, $owner);
         $this->db->transactional(function () use ($featureId, $ruleId, $owner): void {
-            $row = $this->db->fetchAssociative('SELECT id FROM proficiency_grant_rule WHERE id=? AND character_feature_definition_id=? AND owner_id=? FOR UPDATE', [$ruleId, $featureId, $owner->getId()]);
+            $row = $this->db->fetchAssociative('SELECT id FROM proficiency_grant_rule WHERE id=? AND character_feature_definition_id=? AND owner_id=? AND NOT renewable_after_long_rest FOR UPDATE', [$ruleId, $featureId, $owner->getId()]);
             if (!$row) throw new NotFoundHttpException('Règle introuvable.');
             if ($this->db->fetchOne('SELECT 1 FROM character_proficiency_choice WHERE grant_rule_id=? LIMIT 1', [$ruleId])) {
                 throw new ConflictHttpException('Des personnages utilisent cette règle : suppression bloquée.');

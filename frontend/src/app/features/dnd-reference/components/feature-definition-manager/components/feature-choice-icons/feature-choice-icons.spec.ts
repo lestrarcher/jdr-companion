@@ -68,6 +68,42 @@ describe('FeatureChoiceIcons', () => {
     expect(groups[2].textContent).toContain('unknown');
     expect(fixture.nativeElement.querySelectorAll('.current--compact').length).toBe(4);
   });
+  it('renders post-rest options as individual cards and saves scoped associations independently', () => {
+    const {http, fixture, editor} = setup();
+    const groups = [{key: 'season', label: 'Saison', options: [
+      {key: 'a', label: 'Printemps', iconId: null, icon: null},
+      {key: 'b', label: 'Hiver', iconId: 7, icon},
+    ]}];
+    const supplied = {...empty, postRestGroups: groups};
+    http.expectOne(url()).flush(supplied);
+    fixture.detectChanges();
+    const cards = fixture.nativeElement.querySelectorAll('.post-rest-group .mapping');
+    expect(cards.length).toBe(2);
+    expect(cards[0].textContent).toContain('Printemps');
+    expect(cards[1].textContent).toContain('Hiver');
+    editor.changePostRest('unknown', 'a', other);
+    http.expectNone(url());
+    editor.changePostRest('season', 'a', other);
+    const req = http.expectOne(url());
+    expect(req.request.body).toEqual({choiceKey: 'season', optionKey: 'a', iconId: 8});
+    const updated = {...supplied, postRestGroups: [{...groups[0], options: [
+      {...groups[0].options[0], iconId: 8, icon: other}, groups[0].options[1],
+    ]}]};
+    req.flush(updated);
+    expect(editor.data()).toEqual(updated);
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    editor.changePostRest('season', 'b', null);
+    const remove = http.expectOne(url());
+    expect(remove.request.body).toEqual({choiceKey: 'season', optionKey: 'b', iconId: null});
+    remove.flush(supplied);
+  });
+  it('does not save post-rest icons in read-only mode', () => {
+    const {http, editor} = setup(1, true);
+    http.expectOne(url()).flush({...empty, postRestGroups: [{key: 'season', label: 'Saison',
+      options: [{key: 'a', label: 'Printemps', iconId: null, icon: null}]}]});
+    editor.changePostRest('season', 'a', other);
+    http.expectNone(url());
+  });
   it('adds once and uses the authoritative response', () => {
     const {http, editor} = setup();
     http.expectOne(url()).flush(empty);

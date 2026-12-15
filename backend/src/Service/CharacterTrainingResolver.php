@@ -76,7 +76,7 @@ final readonly class CharacterTrainingResolver
     {
         // ProficiencyResolver loads its own rules; these two catalogues are editor-only here.
         $refs ??= $this->references->load($character, includeProficiencies: false);
-        $proficiencies = $this->proficiencies->resolve($character, $progressionValues, $featureContext);
+        $proficiencies = $this->proficiencies->resolve($character, $progressionValues, $featureContext, includeRenewable: !$forAcquisition);
         $languages = $expertises = [];
         foreach ($this->languageRequirements($character, $refs, $progressionValues, $featureContext, forAcquisition: $forAcquisition) as $key => $requirement) {
             $selected = $requirement['automatic'];

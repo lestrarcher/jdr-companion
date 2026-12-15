@@ -19,11 +19,18 @@
   } @else if (character(); as portalCharacter) {
     @if (characterState(); as currentCharacter) {
       <section class="character-dashboard">
-        <div class="dashboard-content" [attr.inert]="canEdit() && (pendingRestRequest() || preparationPending()) ? '' : null">
+        <div class="dashboard-content" [attr.inert]="canEdit() && (pendingRestRequest() || preparationPending() || postRestChoicesPending()) ? '' : null">
           <header class="character-header">
             <div>
               <span class="eyebrow">{{ campaign()?.name ?? 'JDR Companion' }}</span>
               <h1>{{ currentCharacter.name }}</h1>
+              @if (postRestStates().length) {
+                <div class="post-rest-active-states">
+                  @for (state of postRestStates(); track state.key) {
+                    <span><strong>{{ state.label }} :</strong> {{ state.optionLabel }}</span>
+                  }
+                </div>
+              }
             </div>
 
             <div class="session-indicators">
@@ -312,7 +319,7 @@
                 [resources]="characterState()?.resources ?? []"
                 [panelVisible]="activeTab() === 'spells'"
                 [quickCombat]="activeTab() === 'player-turn'" [quickSelection]="quickSpellSelection()" [lunarQuickRequest]="lunarQuickRequest()" [levelFilter]="spellLevelFilter()"
-                [readonly]="!canEdit()" [prioritizePreparation]="activeTab() === 'spells'"
+                [readonly]="!canEdit()" [prioritizePreparation]="activeTab() === 'spells' && !postRestChoicesPending()"
                 [wildShapeActive]="!!activeBeast()" [moonDruid]="isMoonDruid()" [castingBlocked]="!!activeBeast() || saveStatus() === 'saving' || saveStatus() === 'error' || !!pendingRestRequest() || preparationPending()"
                 (casting)="spellCasting.set($event)" (castCompleted)="adoptSpellCast($event)" (changed)="refreshWildShapeSession()">
                 @if (activeTab() === 'spells') {
@@ -332,7 +339,9 @@
     </section>
   }
 
-  @if (canEdit() && preparationPending()) {
+  @if (canEdit() && postRestChoicesPending() && !pendingRestRequest() && saveStatus() !== 'saving') {
+    <app-post-rest-choices-modal [accessToken]="accessToken" (refreshed)="refreshSpells()" />
+  } @else if (canEdit() && preparationPending()) {
     <app-action-preparation-modal
       [actions]="preparationActions()"
       [prepared]="characterActions()?.prepared ?? []"
@@ -342,7 +351,7 @@
     />
   }
 
-  @if (canEdit() && activeAction()?.handlerType === 'flexible-casting') {
+  @if (canEdit() && !postRestChoicesPending() && activeAction()?.handlerType === 'flexible-casting') {
     <app-flexible-casting-action-modal
       [resources]="characterState()?.resources ?? []"
       [saving]="flexibleCastingSaving() || saveStatus() === 'saving'"
@@ -352,7 +361,7 @@
     />
   }
 
-  @if (canEdit() && activeAction()?.handlerType === 'arcane-recovery') {
+  @if (canEdit() && !postRestChoicesPending() && activeAction()?.handlerType === 'arcane-recovery') {
     <app-arcane-recovery-action-modal
       [resources]="characterState()?.resources ?? []"
       [budget]="activeAction()?.budget ?? 0"
@@ -363,12 +372,16 @@
     />
   }
   @if (selectedSlotResource(); as resource) {
+    @if (!postRestChoicesPending()) {
     <app-resource-slot-dialog [resource]="resource" [resources]="character()?.resources ?? []" [blocked]="resourceSlotBlocked()" (closed)="selectedSlotResource.set(null)" (confirmed)="confirmResourceSlot($event)" />
+    }
   }
 </main>
 @if (pendingEffectGrant(); as activation) {
+  @if (!postRestChoicesPending()) {
   <app-temporary-effect-grant-dialog [activation]="activation" [accessToken]="accessToken"
     [blocked]="!canEdit() || saveStatus() === 'saving' || saveStatus() === 'error' || !!pendingRestRequest() || preparationPending()"
     [error]="effectRemovalError()" (closed)="pendingEffectGrant.set(null)"
     (confirmed)="activateTemporaryEffect(activation.key, $event)" />
+  }
 }

@@ -1,0 +1,72 @@
+<div class="post-rest-backdrop">
+  <section class="post-rest-dialog" role="dialog" aria-modal="true" aria-labelledby="post-rest-title">
+    <header>
+      <span class="eyebrow">Repos long</span>
+      <h2 id="post-rest-title">Choix de repos</h2>
+      <p>Conserve tes choix précédents ou modifie-les avant de valider.</p>
+    </header>
+    @if (loading()) {
+      <p role="status">Chargement…</p>
+    } @else if (view(); as data) {
+      @if (data.pending) {
+        @for (group of data.states; track group.key) {
+          <fieldset [disabled]="saving()">
+            <legend>{{ group.label }}</legend>
+            <div class="state-options">
+              @for (option of group.options; track option.key) {
+                <label class="state-option" [class.selected]="states()[group.key] === option.key">
+                  <input type="radio" [name]="group.key" [checked]="states()[group.key] === option.key"
+                    (change)="selectState(group.key, option.key)" />
+                  @if (option.iconUrl) { <img [src]="option.iconUrl" alt="" /> }
+                  <span>{{ option.label }}</span>
+                </label>
+              }
+            </div>
+          </fieldset>
+        }
+        @for (rule of data.proficiencies; track rule.ruleId) {
+          <fieldset [disabled]="saving()">
+            <legend>{{ rule.label }}</legend>
+            <div class="mastery-options">
+              @for (selected of masteries()[rule.ruleId]; track $index; let index = $index) {
+                <label>
+                  <span>Maîtrise {{ index + 1 }}</span>
+                  <select (change)="selectMastery(rule.ruleId, index, $event)">
+                    <option value="" [selected]="selected === null">Choisir une maîtrise</option>
+                    @for (group of optionGroups(rule); track group.label) {
+                      <optgroup [label]="group.label">
+                        @for (option of group.options; track option.id) {
+                          <option [value]="option.id" [selected]="selected === option.id" [disabled]="isUsedElsewhere(option.id, rule.ruleId, index)">{{ option.name }}</option>
+                        }
+                      </optgroup>
+                    }
+                  </select>
+                </label>
+              }
+            </div>
+            @if (rule.options.length < rule.choiceCount) {
+              <p class="post-rest-error" role="alert">Il n’y a pas assez de maîtrises disponibles. Demande à ton MJ de vérifier le référentiel.</p>
+            }
+          </fieldset>
+        }
+      } @else {
+        <p role="status">Les choix sont enregistrés. Actualisation de la fiche…</p>
+      }
+    }
+    @if (error()) { <p class="post-rest-error" role="alert">{{ error() }}</p> }
+    <footer>
+      @if (!loading()) {
+        @if (view()?.pending) {
+          @if (error()) { <button type="button" class="secondary" [disabled]="saving()" (click)="load()">Recharger</button> }
+          <button type="button" class="confirm" [disabled]="!complete() || saving()" (click)="confirm()">
+            {{ saving() ? 'Enregistrement…' : 'Valider mes choix' }}
+          </button>
+        } @else if (view()) {
+          <button type="button" class="confirm" (click)="refreshed.emit()">Actualiser la fiche</button>
+        } @else {
+          <button type="button" class="confirm" (click)="load()">Réessayer</button>
+        }
+      }
+    </footer>
+  </section>
+</div>

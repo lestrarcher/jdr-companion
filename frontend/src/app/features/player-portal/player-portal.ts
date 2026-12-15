@@ -1,3 +1,5 @@
+import { PostRestChoicesModal } from './components/post-rest-choices-modal/post-rest-choices-modal';
+import type { CharacterSessionStateApiResponse, PostRestActiveState } from '@core/services/character-session-state-api.service';
 import { CharacterActiveEffects } from './components/character-active-effects/character-active-effects';
 import { TemporaryEffectGrantDialog } from './components/temporary-effect-grant-dialog/temporary-effect-grant-dialog';
 import type { TemporaryEffectActivation } from '@core/services/character-api.service';
@@ -83,6 +85,7 @@ type SaveStatus =
     PlayerTurn,
     RestControls,
     ActionPreparationModal,
+    PostRestChoicesModal,
     RouterLink,
     FlexibleCastingActionModal,
     CharacterFeatures,
@@ -366,7 +369,14 @@ export class PlayerPortal {
       && !/^mystic-arcanum-[6-9]-use$/.test(resource.id));
   });
   // Rest workflow
+  protected readonly postRestChoicesPending = signal(false);
+  protected readonly postRestStates = signal<PostRestActiveState[]>([]);
   protected readonly restFeedback = signal<string | null>(null);
+
+  private adoptPostRestSummary(response: Pick<CharacterSessionStateApiResponse, 'postRestChoicesPending' | 'postRestStates'>): void {
+    this.postRestChoicesPending.set(response.postRestChoicesPending === true);
+    this.postRestStates.set(response.postRestStates ?? []);
+  }
   private readonly latestRestRequest = signal<RestRequestApiResponse | null>(null);
   private readonly restRequestSubmitting = signal(false);
   private readonly handledRestRequest = signal<string | null>(null);
@@ -409,6 +419,7 @@ export class PlayerPortal {
     this.remoteSynchronization.next(null);
     this.serverRevision = response.revision;
     this.setSessionStatus(response.session.status);
+    this.adoptPostRestSummary(response);
     const character = characterProfileToCharacter(response.character, response.state);
     this.characterStateService.applyServerState(character);
     this.lastQueuedRevision = this.characterStateService.revision();
@@ -763,6 +774,7 @@ export class PlayerPortal {
 
 
           this.campaign.set(campaign);
+          this.adoptPostRestSummary(response);
           this.character.set(loadedCharacter);
           this.playerSpells.set(response.spells ?? []);
           this.abilities.set(response.character.abilities);
@@ -854,6 +866,7 @@ export class PlayerPortal {
                 this.inspiration.set(response.state.inspiration === true);
     this.exhaustionLevel.set(response.state.exhaustionLevel ?? 0);
                 if (!isCurrent()) return;
+                this.adoptPostRestSummary(response);
 
                 const character = characterProfileToCharacter(
                   response.character,
@@ -953,6 +966,7 @@ export class PlayerPortal {
 
       // Session status is independent of the character state's revision.
       this.setSessionStatus(response.session.status);
+      this.adoptPostRestSummary(response);
       this.levelUpAllowed.set(response.levelUpAllowed);
       this.playerSpells.set(response.spells ?? []);
       // Equipment, abilities and feature definitions can change without a state revision.
