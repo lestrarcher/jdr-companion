@@ -29,6 +29,7 @@ final readonly class CharacterProfileSerializer
         private CharacterRaceMetadataResolver $raceMetadataResolver,
         private CharacterMovementCalculator $movementCalculator,
         private ?ReferenceIconLibrary $icons = null,
+        private ?CharacterFeatureIcons $conditionalIcons = null,
     ) {
     }
 
@@ -113,9 +114,10 @@ final readonly class CharacterProfileSerializer
 
     private function serializeInContext(Character $character, array $progressionValues, CharacterFeatureReadContext $featureContext, array $temporaryArmorEffects = [], array $temporaryContributions = []): array
     {
-        $resources = $this->serializeResources($character, $progressionValues, $featureContext);
         $features = $featureContext->rulesFor($character, $progressionValues);
-        $featureIcons = $this->icons?->many(array_map(static fn ($rule) => $rule->getFeatureDefinition()->getIcon()?->getId(), $features)) ?? [];
+        $featureIcons = $this->conditionalIcons === null ? ($this->icons?->many(array_map(static fn ($rule) => $rule->getFeatureDefinition()->getIcon()?->getId(), $features)) ?? []) : [];
+        $effectiveIcons = $this->conditionalIcons?->resolve($character, $features, $progressionValues) ?? [];
+        $resources = $this->serializeResources($character, $progressionValues, $featureContext, $effectiveIcons);
         $rollAbilities = [];
         foreach ($features as $rule) foreach ($rule->getFeatureDefinition()->getRollModifiers() as $modifier) {
             if (isset($modifier['ability']) && !isset($rollAbilities[$modifier['ability']])) {
@@ -183,7 +185,7 @@ final readonly class CharacterProfileSerializer
             ),
             'progressions' => $this->serializeProgressions($character),
             'features' => array_values(array_map(
-                fn ($rule) => $this->serializeFeature($rule, $featureIcons),
+                fn ($rule) => $this->serializeFeature($rule, $featureIcons, $effectiveIcons),
                 $features,
             )),
             'actions' => array_values(array_map(
@@ -285,15 +287,17 @@ final readonly class CharacterProfileSerializer
     /**
      * @return array<string, mixed>
      */
-    private function serializeFeature(CharacterFeatureRule $rule, array $icons = []): array
+    private function serializeFeature(CharacterFeatureRule $rule, array $icons = [], array $effectiveIcons = []): array
     {
         $feature = $rule->getFeatureDefinition();
         $resource = $feature->getResourceDefinition();
 
         return [
             'id' => $feature->getId(),
-            'iconId' => $feature->getIcon()?->getId(),
-            'iconUrl' => $icons[$feature->getIcon()?->getId()]['url'] ?? ReferenceIconLibrary::GENERIC_URL,
+            ...($effectiveIcons[$feature->getSlug()] ?? [
+                'iconId' => $feature->getIcon()?->getId(),
+                'iconUrl' => $icons[$feature->getIcon()?->getId()]['url'] ?? ReferenceIconLibrary::GENERIC_URL,
+            ]),
             'slug' => $feature->getSlug(),
             'name' => $feature->getName(),
             'description' => $feature->getDescription(),
@@ -333,11 +337,24 @@ final readonly class CharacterProfileSerializer
         Character $character,
         array $progressionValues,
         CharacterFeatureReadContext $featureContext,
+        ?array $effectiveIcons = null,
     ): array {
         $resources = [];
+        $features = $featureContext->rulesFor($character, $progressionValues) ?? [];
+        $effectiveIcons ??= $this->conditionalIcons?->resolve($character, $features, $progressionValues) ?? [];
+        $resourceIcons = [];
+        foreach ($features as $rule) {
+            $feature = $rule->getFeatureDefinition();
+            $slug = $feature->getResourceDefinition()?->getSlug();
+            $icon = $effectiveIcons[$feature->getSlug()] ?? null;
+            if ($feature->isVisible() && $slug !== null && ($icon['iconId'] ?? null) !== null) {
+                $resourceIcons[$slug][$icon['iconId']] = $icon;
+            }
+        }
 
         foreach ($this->resourceResolver->resolve($character, $progressionValues, $featureContext) as $resource) {
             $resources[$resource->getSlug()] = [
+                ...(count($resourceIcons[$resource->getSlug()] ?? []) === 1 ? reset($resourceIcons[$resource->getSlug()]) : ['iconId'=>null, 'iconUrl'=>ReferenceIconLibrary::GENERIC_URL]),
                 'slug' => $resource->getSlug(),
                 'name' => $resource->getName(),
                 'maximum' => $resource->getMaximum(),

@@ -35,7 +35,7 @@ final class CustomFeatureEffectsTest extends TestCase
         foreach ((new \Doctrine\ORM\Tools\SchemaTool($this->em))->getCreateSchemaSql($metadata) as $sql) {
             $this->db->executeStatement(preg_replace(['/^CREATE TABLE /', '/^CREATE SEQUENCE /'], ['CREATE TEMP TABLE ', 'CREATE TEMP SEQUENCE '], $sql));
         }
-        foreach (['Version20261108020000', 'Version20261108030000'] as $version) {
+        foreach (['Version20261108020000', 'Version20261108030000', 'Version20261215010000'] as $version) {
             require_once dirname(__DIR__, 2).'/migrations/'.$version.'.php';
             $class = 'DoctrineMigrations\\'.$version;
             foreach ($class::statements() as $sql) $this->db->executeStatement(preg_replace('/^CREATE TABLE /', 'CREATE TEMP TABLE ', $sql));

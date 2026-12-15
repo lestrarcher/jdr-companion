@@ -186,6 +186,8 @@ export interface CharacterFeatureSummary {
 }
 
 export interface CharacterResourceSummary {
+  iconId?: number | null;
+  iconUrl?: string;
   slug: string;
   name: string;
   maximum: number | null;

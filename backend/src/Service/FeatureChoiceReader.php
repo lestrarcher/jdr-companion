@@ -149,6 +149,12 @@ final readonly class FeatureChoiceReader
         return $baseRules;
     }
 
+    /** Same runtime validity as selectedRules, without building the editor catalogue. */
+    public function selectedOptionKeys(Character $character, array $baseRules): array
+    {
+        return array_values(array_unique(array_column($this->evaluateChoices($character, $baseRules, null, true)['valid'], 'key')));
+    }
+
     /** Small explicit prerequisite vocabulary; unsupported data fails closed. */
     public function reasons(Character $character, array $requirements, array $known): array
     {

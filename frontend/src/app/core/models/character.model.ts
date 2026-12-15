@@ -70,6 +70,8 @@ export interface ResourceUnlockCondition {
 }
 
 export interface CharacterResource {
+  iconId?: number | null;
+  iconUrl?: string;
   consumptionType?: 'counter' | 'unlimited' | 'spell-slot';
   presentationType?: 'reserve' | 'power';
   description?: string | null;
