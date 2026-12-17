@@ -97,6 +97,9 @@ export interface CharacterAbilityAdjustment {
 export type AbilityAdjustmentPayload = Pick<CharacterAbilityAdjustment, 'ability' | 'value' | 'label' | 'description'>;
 
 export interface CharacterFeatSummary {
+  iconId?: number | null;
+  iconUrl?: string | null;
+  iconName?: string | null;
   id: number;
   featId: number;
   slug: string;

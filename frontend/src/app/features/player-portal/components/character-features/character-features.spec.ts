@@ -88,11 +88,13 @@ describe('Character feature unlock levels', () => {
       chosenAbility: null, abilityIncrease: 0, acquiredAtLevel,
     });
     fixture.componentRef.setInput('features', []);
-    fixture.componentRef.setInput('feats', [feat(1, 4), feat(2, null)]);
+    fixture.componentRef.setInput('feats', [{...feat(1, 4), iconUrl: '/api/reference/icons/image/feat.png'}, feat(2, null)]);
     fixture.detectChanges();
 
     const cards = Array.from(fixture.nativeElement.querySelectorAll('.character-feature')) as HTMLElement[];
     expect(cards.every(card => !card.textContent?.includes('Niveau'))).toBe(true);
+    expect(cards[0].querySelector('img')?.getAttribute('src')).toBe('/api/reference/icons/image/feat.png');
+    expect(cards[1].querySelector('img')?.getAttribute('src')).toBe('/assets/icons/reference-generic.svg');
     cards[0].click();
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.features-reader__eyebrow').textContent).toContain('Niveau 4');

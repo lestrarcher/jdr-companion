@@ -39,6 +39,7 @@ final class ReferenceVisibility
         }
         $query = self::scope($em->createQueryBuilder()->select('r')->from($type, 'r'), 'r', $owner)
             ->orderBy('r.name', 'ASC')->addOrderBy('r.id', 'ASC');
+        if ($type === Feat::class) $query->leftJoin('r.icon','icon')->addSelect('icon');
         foreach ($criteria as $field => $value) {
             if ($field !== 'characterClass' || $type !== CharacterSubclass::class) throw new \LogicException('Unsupported choice criterion.');
             $query->andWhere('r.characterClass = :class')->setParameter('class', $value);

@@ -491,3 +491,11 @@ textarea {
     margin-left: 0;
   }
 }
+
+.feature-card__name {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+}
+.feat-icon { object-fit: contain; flex-shrink: 0; }
+.feat-icon-field { margin-bottom: 1rem; }

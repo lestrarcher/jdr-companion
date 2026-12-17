@@ -140,6 +140,8 @@ final readonly class CharacterProfileSerializer
             $armorEffects[] = ['identity' => 'feature:'.$feature->getSlug(), 'source' => $feature->getName(), 'effects' => $feature->getArmorClassEffects()];
         }
 
+        $characterFeats = $character->getFeats()->toArray();
+        $featIcons = $this->icons?->many(array_map(static fn (CharacterFeat $owned) => $owned->getFeat()->getIcon()?->getId(), $characterFeats));
         $training = $this->trainingPresenter->resolved($character, includeManualGrantDetails: false, progressionValues: $progressionValues, featureContext: $featureContext);
         return [
             'id' => $character->getId(),
@@ -189,8 +191,8 @@ final readonly class CharacterProfileSerializer
                 Ability::cases(),
             ),
             'feats' => array_map(
-                $this->serializeFeat(...),
-                $character->getFeats()->toArray(),
+                fn (CharacterFeat $feat) => $this->serializeFeat($feat, $featIcons),
+                $characterFeats,
             ),
             'progressions' => $this->serializeProgressions($character),
             'features' => array_values(array_map(
@@ -277,7 +279,7 @@ final readonly class CharacterProfileSerializer
     /**
      * @return array<string, mixed>
      */
-    private function serializeFeat(CharacterFeat $characterFeat): array
+    private function serializeFeat(CharacterFeat $characterFeat, ?array $icons = null): array
     {
         $feat = $characterFeat->getFeat();
 
@@ -290,7 +292,7 @@ final readonly class CharacterProfileSerializer
             'chosenAbility' => $characterFeat->getChosenAbility()?->value,
             'abilityIncrease' => $characterFeat->getAbilityIncrease(),
             'acquiredAtLevel' => $characterFeat->getAcquiredAtLevel(),
-        ];
+        ] + ReferenceIconLibrary::visual($feat->getIcon(), $icons);
     }
 
     private static function appendDescription(?string $base, string $appendix): ?string

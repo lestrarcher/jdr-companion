@@ -126,6 +126,9 @@ export interface SubclassReference {
 }
 
 export interface FeatReference {
+  iconId?: number | null;
+  iconUrl?: string | null;
+  iconName?: string | null;
   id: number;
   slug: string;
   name: string;

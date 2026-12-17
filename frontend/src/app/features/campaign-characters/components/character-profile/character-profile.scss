@@ -484,3 +484,6 @@ button:not(:disabled):hover {
     grid-template-columns: 1fr;
   }
 }
+
+.feat-name { display: flex; align-items: center; gap: .5rem; }
+.feat-name img { object-fit: contain; flex-shrink: 0; }

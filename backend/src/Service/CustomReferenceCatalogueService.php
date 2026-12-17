@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Service;
 
-use App\Entity\{CharacterClass, CharacterSubclass, CharacterRace, RaceAbilityModifier, Feat, ProgressionDefinition, User};
+use App\Entity\{CharacterClass, CharacterSubclass, CharacterRace, RaceAbilityModifier, Feat, ProgressionDefinition, ReferenceIcon, User};
 use App\Enum\{ReferenceOrigin, SpellcastingProgressionType};
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpKernel\Exception\{BadRequestHttpException, ConflictHttpException, NotFoundHttpException};
@@ -28,6 +28,7 @@ final readonly class CustomReferenceCatalogueService
         if ($official) $this->requireReferenceAdmin($actor);
         $query=$this->em->getRepository(self::TYPES[$category])->createQueryBuilder('r')->where('r.origin = :official')->setParameter('official',ReferenceOrigin::Official);
         if (!$official) $query->orWhere('r.origin = :custom AND r.owner = :actor')->setParameter('custom',ReferenceOrigin::Custom)->setParameter('actor',$actor);
+        if ($category==='feats') $query->leftJoin('r.icon','icon')->addSelect('icon');
         $rows=[];
         foreach ($query->orderBy('r.name','ASC')->addOrderBy('r.id','ASC')->getQuery()->getResult() as $item) {
             if ($item instanceof CharacterSubclass && !$this->subclassVisible($item,$actor)) continue;
@@ -73,7 +74,7 @@ final readonly class CustomReferenceCatalogueService
                 if (array_key_exists('characterClassId',$data)) throw new ConflictHttpException('Classe parente immuable.');
                 if ($this->hasReferences($item)) {
                     $current=$this->serialize($item);
-                    $editable = $item instanceof ProgressionDefinition ? ['name','description','defaultCastingAbility','irreversible'] : ['name','description'];
+                    $editable = $item instanceof ProgressionDefinition ? ['name','description','defaultCastingAbility','irreversible'] : ($item instanceof Feat ? ['name','description','iconId'] : ['name','description']);
                     foreach ($data as $field=>$value) if (!in_array($field,$editable,true) && ($current[$field]??null)!==$value) throw new ConflictHttpException('Mécaniques verrouillées : cette référence est utilisée.');
                 }
             }
@@ -284,7 +285,12 @@ final readonly class CustomReferenceCatalogueService
     public function list(string $category, User $owner): array
     {
         $type = self::TYPES[$category];
-        $items = $this->em->getRepository($type)->findBy(['origin' => ReferenceOrigin::Custom, 'owner' => $owner], ['name' => 'ASC']);
+        $repository = $this->em->getRepository($type);
+        $items = $category === 'feats'
+            ? $repository->createQueryBuilder('r')->leftJoin('r.icon','icon')->addSelect('icon')
+                ->where('r.origin = :origin AND r.owner = :owner')->setParameter('origin', ReferenceOrigin::Custom)
+                ->setParameter('owner', $owner)->orderBy('r.name', 'ASC')->getQuery()->getResult()
+            : $repository->findBy(['origin' => ReferenceOrigin::Custom, 'owner' => $owner], ['name' => 'ASC']);
         return array_map(fn (object $item) => $this->serialize($item), $items);
     }
 
@@ -358,7 +364,7 @@ final readonly class CustomReferenceCatalogueService
             'classes' => ['hitDie', 'subclassSelectionLevel', 'spellcastingProgression'],
             'subclasses' => ['characterClassId', 'spellcastingProgression'],
             'races' => ['parentRaceId', 'selectable', 'sizeOptions', 'walkingSpeed', 'movementSpeeds', 'languages', 'languageChoiceCount', 'senses', 'damageResistances', 'damageImmunities', 'conditionImmunities', 'featChoiceCount', ...($creating?['abilityModifiers']:[])],
-            'feats' => ['repeatable', 'requiresAbilityChoice', 'chosenAbilityIncrease', 'allowedAbilities'],
+            'feats' => ['repeatable', 'requiresAbilityChoice', 'chosenAbilityIncrease', 'allowedAbilities', 'iconId'],
             'progressions' => ['minimumValue', 'maximumValue', 'accentColor', 'gainLabel', 'spendLabel', 'bulkAdjustmentEnabled', 'defaultCastingAbility', 'irreversible'],
         };
         $allowed = array_merge($common, $specific, $creating ? ['slug'] : []);
@@ -417,6 +423,10 @@ final readonly class CustomReferenceCatalogueService
             if (array_key_exists('featChoiceCount', $data)) $item->setFeatChoiceCount($this->integer($data, 'featChoiceCount'));
         }
         if ($category === 'feats') {
+            if (array_key_exists('iconId', $data)) {
+                $id = (new ReferenceIconLibrary($this->em->getConnection()))->validate($data['iconId']);
+                $item->setIcon($id === null ? null : $this->em->getReference(ReferenceIcon::class, $id));
+            }
             if (array_key_exists('requiresAbilityChoice',$data)) {
                 if (!is_bool($data['requiresAbilityChoice'])) throw new BadRequestHttpException('Booléen attendu : requiresAbilityChoice');
                 $item->setRequiresAbilityChoice($data['requiresAbilityChoice']);
@@ -491,7 +501,7 @@ final readonly class CustomReferenceCatalogueService
         if ($item instanceof CharacterClass) $out += ['hitDie'=>$item->getHitDie(), 'subclassSelectionLevel'=>$item->getSubclassSelectionLevel(), 'spellcastingProgression'=>$item->getSpellcastingProgression()->value];
         if ($item instanceof CharacterSubclass) $out += ['characterClassId'=>$item->getCharacterClass()->getId(), 'spellcastingProgression'=>$item->getSpellcastingProgression()?->value];
         if ($item instanceof CharacterRace) $out += ['parentRaceId'=>$item->getParentRace()?->getId(), 'selectable'=>$item->isSelectable(), 'featChoiceCount'=>$item->getFeatChoiceCount(), 'sizeOptions'=>$item->getSizeOptions(), 'walkingSpeed'=>$item->getWalkingSpeed(), 'movementSpeeds'=>$item->getMovementSpeeds(), 'languages'=>$item->getLanguages(), 'languageChoiceCount'=>$item->getLanguageChoiceCount(), 'senses'=>$item->getSenses(), 'damageResistances'=>$item->getDamageResistances(), 'damageImmunities'=>$item->getDamageImmunities(), 'conditionImmunities'=>$item->getConditionImmunities()];
-        if ($item instanceof Feat) $out += ['repeatable'=>$item->isRepeatable(), 'requiresAbilityChoice'=>$item->requiresAbilityChoice(), 'chosenAbilityIncrease'=>$item->getChosenAbilityIncrease(), 'allowedAbilities'=>array_map(static fn($a)=>$a->value,$item->getAllowedAbilities())];
+        if ($item instanceof Feat) $out += ['repeatable'=>$item->isRepeatable(), 'requiresAbilityChoice'=>$item->requiresAbilityChoice(), 'chosenAbilityIncrease'=>$item->getChosenAbilityIncrease(), 'allowedAbilities'=>array_map(static fn($a)=>$a->value,$item->getAllowedAbilities())] + ReferenceIconLibrary::visual($item->getIcon());
         if ($item instanceof ProgressionDefinition) $out += ['irreversible'=>$item->isIrreversible(), 'defaultCastingAbility'=>$item->getDefaultCastingAbility()?->value, 'minimumValue'=>$item->getMinimumValue(), 'maximumValue'=>$item->getMaximumValue(), 'accentColor'=>$item->getAccentColor(), 'gainLabel'=>$item->getGainLabel(), 'spendLabel'=>$item->getSpendLabel(), 'bulkAdjustmentEnabled'=>$item->isBulkAdjustmentEnabled(),
             'stages'=>array_map(static fn($s)=>['id'=>$s->getId(),'label'=>$s->getLabel(),'description'=>$s->getDescription(),'minimumValue'=>$s->getMinimumValue(),'maximumValue'=>$s->getMaximumValue(),'iconUrl'=>$s->getIconUrl(),'displayOrder'=>$s->getDisplayOrder()],$item->getStages()->toArray()),
             'adjustmentRules'=>array_map(static fn($r)=>['id'=>$r->getId(),'direction'=>$r->getDirection()->value,'triggerType'=>$r->getTriggerType(),'description'=>$r->getDescription(),'adjustmentLabel'=>$r->getAdjustmentLabel(),'visibleToPlayer'=>$r->isVisibleToPlayer(),'displayOrder'=>$r->getDisplayOrder()],$item->getAdjustmentRules()->toArray())];

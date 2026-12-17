@@ -41,7 +41,7 @@ final readonly class CharacterLevelUpOptionsService
                 'repeatable' => $feat->isRepeatable(), 'requiresAbilityChoice' => $feat->requiresAbilityChoice(),
                 'chosenAbilityIncrease' => $feat->getChosenAbilityIncrease(),
                 'allowedAbilities' => array_map(static fn ($ability) => $ability->value, $feat->getAllowedAbilities()),
-            ], $feats),
+            ] + ReferenceIconLibrary::visual($feat->getIcon()), $feats),
             'canLevelUp' => $character->getTotalLevel() < 20,
             'currentTotalLevel' => $character->getTotalLevel(),
             'nextTotalLevel' => min(20, $character->getTotalLevel() + 1),

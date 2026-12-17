@@ -163,6 +163,7 @@ export class CharacterFeatures implements OnInit, OnChanges {
     })),
     ...this.feats().map(feat => ({
       key: `feat:${feat.id}`,
+      iconUrl: feat.iconUrl ?? undefined,
       name: feat.name,
       description: feat.description,
       sourceName: 'Don',

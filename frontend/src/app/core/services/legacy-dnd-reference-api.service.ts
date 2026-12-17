@@ -118,6 +118,9 @@ export interface SubclassReference {
 }
 
 export interface FeatReference {
+  iconId?: number | null;
+  iconUrl?: string | null;
+  iconName?: string | null;
   editable?: boolean;
   deletable?: boolean;
   id: number;
@@ -246,6 +249,7 @@ export interface FeatListResponse {
 }
 
 export interface SaveFeatPayload {
+  iconId?: number | null;
   slug: string;
   name: string;
   description: string | null;

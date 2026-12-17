@@ -106,7 +106,7 @@ final class DndReferenceController extends AbstractController
                             $ability->value,
                         $feat->getAllowedAbilities(),
                     ),
-                ],
+                ] + \App\Service\ReferenceIconLibrary::visual($feat->getIcon()),
                 $feats,
             ),
         ]);
