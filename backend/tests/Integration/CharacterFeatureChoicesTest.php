@@ -249,6 +249,102 @@ final class CharacterFeatureChoicesTest extends TestCase
         self::assertSame(0, $library->usages($ids['winter'], $this->owner)['total']);
     }
 
+    public function testPostRestDescriptionsFollowConfirmedChoiceAndTotalLevelWithoutAnIcon(): void
+    {
+        $library = new \App\Service\ReferenceIconLibrary($this->db);
+        $editor = new \App\Service\FeatureChoiceIconEditor($this->db, $library);
+        $presenter = new \App\Service\CharacterFeatureIcons($this->db, $library, $this->resolver, new FeatureChoiceReader($this->em));
+        $feature = $this->features['source'];
+        $feature->setDescription('Téléportation de base.');
+        $resource = new \App\Entity\TrackableResourceDefinition('rest-description-resource', 'Fixture resource', \App\Enum\ResourceRechargeType::LongRest, \App\Enum\ResourceMaximumType::ProficiencyBonus, 0);
+        $feature->setResourceDefinition($resource);
+        $definition = new \App\Entity\PostRestChoiceDefinition('season-description-fixture', $feature, 'Saison', [
+            ['key'=>'a','label'=>'Printemps','description'=>'Effet printanier.','minimumCharacterLevel'=>3],
+            ['key'=>'b','label'=>'Hiver','description'=>'Effet hivernal.','minimumCharacterLevel'=>3],
+        ]);
+        foreach ([$resource,$definition] as $entity) $this->em->persist($entity);
+        $this->em->flush();
+        $container = $this->kernel->getContainer()->get('test.service_container');
+        $service = $container->get(\App\Service\CharacterPostRestChoices::class);
+        $serializer = $container->get(\App\Service\CharacterProfileSerializer::class);
+        $serializeFeature = new \ReflectionMethod($serializer, 'serializeFeature');
+        $read = function () use ($presenter, $serializeFeature, $serializer): array {
+            $rules = $this->resolver->resolve($this->character);
+            $resolved = $presenter->resolve($this->character, $rules);
+            $feature = $serializeFeature->invoke($serializer, $rules['source'], [], $resolved);
+            $resource = array_values(array_filter($serializer->serializeForDashboard($this->character)['resources'],
+                static fn ($row) => $row['slug'] === 'rest-description-resource'))[0];
+            return [$feature, $resource];
+        };
+        $body = ['choiceKey'=>'season-description-fixture','optionKey'=>'b','description'=>'Texte édité.','minimumCharacterLevel'=>3];
+        try { $editor->save($feature->getId(), $this->owner, $body); self::fail('Official changes require an administrator.'); }
+        catch (\Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException) {}
+        $this->owner->setRoles(['ROLE_USER',\App\Service\SpellCatalogue::ADMIN_ROLE]);
+        foreach ([['choiceKey'=>'missing'], ['optionKey'=>'missing'], ['minimumCharacterLevel'=>0], ['minimumCharacterLevel'=>21],
+            ['minimumCharacterLevel'=>'3'], ['iconId'=>null], ['description'=>str_repeat('x',4001)]] as $bad) {
+            try { $editor->save($feature->getId(), $this->owner, array_replace($body, $bad)); self::fail('Invalid presentation accepted.'); }
+            catch (\Symfony\Component\HttpKernel\Exception\BadRequestHttpException) {}
+        }
+        $view = $editor->save($feature->getId(), $this->owner, $body);
+        self::assertSame('Texte édité.', $view['postRestGroups'][0]['options'][1]['description']);
+        self::assertNull($view['postRestGroups'][0]['options'][1]['iconId']);
+        self::assertSame('Effet printanier.', $view['postRestGroups'][0]['options'][0]['description']);
+        $this->em->refresh($definition);
+
+        self::assertSame('Téléportation de base.', $read()[0]['description']);
+        $service->afterLongRest($this->character);
+        $this->em->flush();
+        $window = $service->view($this->character);
+        self::assertFalse($window['states'][0]['options'][1]['descriptionUnlocked']);
+        self::assertSame('Texte édité.', $window['states'][0]['options'][1]['description']);
+        $service->confirm($this->character, $window['token'], [['key'=>'season-description-fixture','optionKey'=>'b']], []);
+        $this->em->flush();
+        [$projectedFeature, $projectedResource] = $read();
+        self::assertSame('Téléportation de base.', $projectedFeature['description']);
+        self::assertSame('Téléportation de base.', $projectedResource['description']);
+        self::assertSame(2, $projectedResource['maximum']);
+        $otherClass = new CharacterClass('fixture-secondary-class', 'Secondary', 8, 3);
+        $this->em->persist($otherClass);
+        $this->em->flush();
+        $this->addLevel($otherClass);
+        self::assertSame('Téléportation de base.', $read()[0]['description']);
+        $this->addLevel($otherClass);
+        self::assertSame(1, $this->character->getLevelInClass($this->class));
+        self::assertTrue($service->view($this->character)['states'][0]['options'][1]['descriptionUnlocked']);
+        $expected = "Téléportation de base.\n\nHiver — Texte édité.";
+        [$projectedFeature, $projectedResource] = $read();
+        self::assertSame($expected, $projectedFeature['description']);
+        self::assertSame($expected, $projectedResource['description']);
+        self::assertSame(2, $projectedResource['maximum']);
+        self::assertSame(\App\Service\ReferenceIconLibrary::GENERIC_URL, $projectedFeature['iconUrl']);
+        self::assertArrayNotHasKey('descriptionAppendix', $projectedFeature);
+
+        $service->afterLongRest($this->character);
+        $this->em->flush();
+        $window = $service->view($this->character);
+        self::assertSame('b', $window['states'][0]['selected']);
+        self::assertSame($expected, $read()[0]['description']);
+        $service->confirm($this->character, $window['token'], [['key'=>'season-description-fixture','optionKey'=>'a']], []);
+        $this->em->flush();
+        self::assertSame("Téléportation de base.\n\nPrintemps — Effet printanier.", $read()[0]['description']);
+        self::assertSame('Téléportation de base.', $feature->getDescription());
+        self::assertNull($resource->getDescription());
+        $resource->setDescription('Réserve dédiée.');
+        $this->em->flush();
+        self::assertSame("Réserve dédiée.\n\nPrintemps — Effet printanier.", $read()[1]['description']);
+        $shared = $this->features['c'];
+        $shared->setResourceDefinition($resource);
+        $this->em->persist(CharacterFeatureRule::forClass($shared, $this->class, 1));
+        $this->em->flush();
+        self::assertSame('Réserve dédiée.', $read()[1]['description']);
+
+        // Remove the descriptive supplement without altering the selected state.
+        $editor->save($feature->getId(), $this->owner, array_replace($body, ['optionKey'=>'a','description'=>'']));
+        $this->em->refresh($definition);
+        self::assertSame('Téléportation de base.', $read()[0]['description']);
+        self::assertSame('a', $service->summary($this->character)['states'][0]['optionKey']);
+    }
+
     public function testConditionalIconOptionsExposeStableGroupKeysForHomonymousGroups(): void
     {
         $editor = new \App\Service\FeatureChoiceIconEditor($this->db, new \App\Service\ReferenceIconLibrary($this->db));

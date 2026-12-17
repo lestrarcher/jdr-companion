@@ -97,6 +97,43 @@ describe('FeatureChoiceIcons', () => {
     expect(remove.request.body).toEqual({choiceKey: 'season', optionKey: 'b', iconId: null});
     remove.flush(supplied);
   });
+  it('saves a named option description and level separately from the icon', () => {
+    const {http, fixture, editor} = setup();
+    const groups = [{key: 'season', label: 'Saison', options: [
+      {key: 'a', label: 'Printemps', iconId: 7, icon, description: 'Ancien texte', minimumCharacterLevel: 3},
+    ]}];
+    const supplied = {...empty, postRestGroups: groups};
+    http.expectOne(url()).flush(supplied);
+    fixture.detectChanges();
+    const card = fixture.nativeElement.querySelector('.post-rest-group .mapping');
+    const description = card.querySelector('textarea') as HTMLTextAreaElement;
+    const level = card.querySelector('input[type=number]') as HTMLInputElement;
+    expect(description.value).toBe('Ancien texte');
+    expect(level.valueAsNumber).toBe(3);
+    editor.changePostRestDescription('season', 'a', 'Nouveau texte', 21);
+    http.expectNone(url());
+    expect(editor.error()).toContain('1 à 20');
+    description.value = 'Nouveau texte';
+    level.value = '4';
+    card.querySelector('.save-post-rest-description').click();
+    const request = http.expectOne(url());
+    expect(request.request.body).toEqual({choiceKey:'season', optionKey:'a', description:'Nouveau texte', minimumCharacterLevel:4});
+    const updated = {...supplied, postRestGroups: [{...groups[0], options: [
+      {...groups[0].options[0], description:'Nouveau texte', minimumCharacterLevel:4},
+    ]}]};
+    request.flush(updated);
+    expect(editor.data()).toEqual(updated);
+    expect(editor.saving()).toBe(false);
+  });
+  it('blocks description writes in read-only mode', () => {
+    const {http, fixture, editor} = setup(1, true);
+    http.expectOne(url()).flush({...empty, postRestGroups: [{key:'season', label:'Saison',
+      options:[{key:'a', label:'Printemps', iconId:7, icon, description:'Texte', minimumCharacterLevel:3}]}]});
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.post-rest-description textarea').disabled).toBe(true);
+    editor.changePostRestDescription('season', 'a', 'Autre', 3);
+    http.expectNone(url());
+  });
   it('does not save post-rest icons in read-only mode', () => {
     const {http, editor} = setup(1, true);
     http.expectOne(url()).flush({...empty, postRestGroups: [{key: 'season', label: 'Saison',

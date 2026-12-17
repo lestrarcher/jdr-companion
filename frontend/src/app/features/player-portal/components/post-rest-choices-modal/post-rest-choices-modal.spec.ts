@@ -47,6 +47,26 @@ describe('Post-rest choices', () => {
     http.verify();
   });
 
+  it('shows all configured effects and the character-level condition without restricting season selection', () => {
+    const initial = view();
+    Object.assign(initial.states[0].options[0], {description:'Téléporter un allié.', minimumCharacterLevel:3, descriptionUnlocked:false});
+    Object.assign(initial.states[0].options[1], {description:'Effrayer une créature.', minimumCharacterLevel:3, descriptionUnlocked:false});
+    const {fixture, element, http} = setup(initial);
+    const previews = element.querySelectorAll('.state-option-description');
+    expect(previews.length).toBe(2);
+    expect(previews[0].textContent).toContain('Téléporter un allié.');
+    expect(previews[1].textContent).toContain('Disponible au niveau 3');
+    const radios = element.querySelectorAll<HTMLInputElement>('input[type=radio]');
+    radios[0].click();
+    fixture.detectChanges();
+    expect(radios[0].checked).toBe(true);
+    element.querySelector<HTMLButtonElement>('.confirm')!.click();
+    const request = http.expectOne({method:'POST',url});
+    expect(request.request.body.states).toEqual([{key:'season',optionKey:'spring'}]);
+    request.flush({...initial,pending:false,token:null});
+    http.verify();
+  });
+
   it('preselects the previous season and both masteries, and confirms unchanged in one request', () => {
     const initial = view();
     const { fixture, http, refreshed, element } = setup(initial);

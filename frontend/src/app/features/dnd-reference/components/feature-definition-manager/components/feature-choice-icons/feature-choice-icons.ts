@@ -6,7 +6,7 @@ import { DestroyRef } from '@angular/core';
 
 interface ChoiceOption { key: string; name: string; groupName: string; groupKey: string }
 interface Mapping { optionKey: string; iconId: number; icon: ReferenceIcon | null }
-interface PostRestOption { key: string; label: string; iconId: number | null; icon: ReferenceIcon | null }
+interface PostRestOption { key: string; label: string; iconId: number | null; icon: ReferenceIcon | null; description?: string; minimumCharacterLevel?: number }
 interface PostRestGroup { key: string; label: string; options: PostRestOption[] }
 interface ChoiceIcons { options: ChoiceOption[]; mappings: Mapping[]; postRestGroups?: PostRestGroup[] }
 
@@ -94,12 +94,27 @@ export class FeatureChoiceIcons {
     if (!icon && !window.confirm('Retirer cette association post-repos ?')) return;
     this.save(optionKey, icon?.id ?? null, false, choiceKey);
   }
+  changePostRestDescription(choiceKey: string, optionKey: string, description: string, minimumCharacterLevel: number) {
+    if (this.readOnly() || this.saving()) return;
+    const option = this.data()?.postRestGroups?.find(g => g.key === choiceKey)?.options.find(o => o.key === optionKey);
+    if (!option) return;
+    description = description.trim();
+    if (!Number.isInteger(minimumCharacterLevel) || minimumCharacterLevel < 1 || minimumCharacterLevel > 20 || description.length > 4000) {
+      this.error.set('Description de 4000 caractères maximum et niveau de personnage entier de 1 à 20 requis.');
+      return;
+    }
+    if (option.description === description && option.minimumCharacterLevel === minimumCharacterLevel) return;
+    this.savePayload({choiceKey, optionKey, description, minimumCharacterLevel});
+  }
   private save(key: string, iconId: number | null, adding = false, choiceKey?: string) {
+    this.savePayload({optionKey: key, iconId, ...(choiceKey === undefined ? {} : {choiceKey})}, adding);
+  }
+  private savePayload(payload: {optionKey: string; iconId?: number | null; choiceKey?: string; description?: string; minimumCharacterLevel?: number}, adding = false) {
     const id = this.featureId();
     if (id === null || this.readOnly() || this.loading() || this.saving() || !this.data()) return;
     const generation = this.generation;
     this.saving.set(true); this.error.set('');
-    this.http.put<ChoiceIcons>(this.url(id), {optionKey: key, iconId, ...(choiceKey === undefined ? {} : {choiceKey})}).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.http.put<ChoiceIcons>(this.url(id), payload).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: data => {
         if (generation !== this.generation || id !== this.featureId()) return;
         this.data.set(data); this.saving.set(false);

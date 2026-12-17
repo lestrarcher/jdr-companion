@@ -8,19 +8,27 @@
       "options": [
         {
           "key": "spring",
-          "label": "Printemps"
+          "label": "Printemps",
+          "description": "Vous pouvez téléporter à votre place une créature consentante que vous touchez à 1,50 m de vous. Choisissez pour elle une case libre visible à 9 m maximum de vous.",
+          "minimumCharacterLevel": 3
         },
         {
           "key": "summer",
-          "label": "Été"
+          "label": "Été",
+          "description": "Après votre téléportation, les créatures visibles de votre choix situées à 1,50 m de vous ou moins subissent chacune des dégâts de feu égaux à votre bonus de maîtrise.",
+          "minimumCharacterLevel": 3
         },
         {
           "key": "autumn",
-          "label": "Automne"
+          "label": "Automne",
+          "description": "Après votre téléportation, choisissez jusqu'à deux créatures visibles à 3 m de vous ou moins. En cas d'échec à un JdS de Sagesse, elles sont charmées par vous pendant 1 minute ; les dégâts que vous ou vos alliés leur infligez mettent fin au charme sur la cible concernée. DD = 8 + bonus de maîtrise + modificateur d'INT, SAG ou CHA choisi à la création.",
+          "minimumCharacterLevel": 3
         },
         {
           "key": "winter",
-          "label": "Hiver"
+          "label": "Hiver",
+          "description": "Avant de vous téléporter, choisissez une créature visible à 1,50 m de vous ou moins. Si elle rate son JdS de Sagesse, elle est effrayée par vous jusqu'à la fin de votre prochain tour. DD = 8 + bonus de maîtrise + modificateur d'INT, SAG ou CHA choisi à la création.",
+          "minimumCharacterLevel": 3
         }
       ]
     }

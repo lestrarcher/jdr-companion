@@ -19,6 +19,18 @@
               <div class="mapping">
                 <strong>{{option.label}}</strong>
                 <app-reference-icon-picker category="feature" [compact]="true" [value]="option.iconId" [previewUrl]="option.icon?.url ?? '/assets/icons/reference-generic.svg'" [iconName]="option.icon?.name ?? ''" [disabled]="readOnly() || saving()" (selection)="changePostRest(group.key, option.key, $event)" />
+                <details class="post-rest-description">
+                  <summary>Description complémentaire @if (option.description) { <small>· Niv. {{option.minimumCharacterLevel}}</small> }</summary>
+                  <label class="field"><span>À partir du niveau de personnage</span>
+                    <input #minimum type="number" min="1" max="20" step="1" [value]="option.minimumCharacterLevel ?? 1" [disabled]="readOnly() || saving()" />
+                  </label>
+                  <label class="field"><span>Effet de l'option</span>
+                    <textarea #description rows="5" maxlength="4000" [value]="option.description ?? ''" [disabled]="readOnly() || saving()" placeholder="Aucun effet supplémentaire"></textarea>
+                  </label>
+                  @if (!readOnly()) {
+                    <button type="button" class="secondary-button save-post-rest-description" [disabled]="saving()" (click)="changePostRestDescription(group.key, option.key, description.value, minimum.valueAsNumber)">Enregistrer la description</button>
+                  }
+                </details>
               </div>
             }
           </div>

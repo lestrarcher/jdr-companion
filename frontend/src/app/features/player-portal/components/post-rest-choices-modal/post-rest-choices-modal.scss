@@ -18,6 +18,7 @@
 .post-rest-dialog {
   box-sizing: border-box;
   width: min(36rem, 100%);
+  &.wide { width: min(48rem, 100%); }
   max-height: 92dvh;
   overflow: auto;
   padding: clamp(1rem, 4vw, 2rem);
@@ -60,6 +61,25 @@ fieldset {
   &.selected { border-color: #d6b168; background: #393020; }
   input { accent-color: #d6b168; }
   img { width: 2rem; height: 2rem; object-fit: contain; }
+}
+
+/* Keep short, icon-only groups compact; longer effects get two readable columns. */
+.state-option-heading { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: .45rem; }
+.state-options.with-descriptions {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  .state-option { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; padding: .8rem; }
+  .state-option-heading { justify-content: flex-start; font-weight: 650; }
+}
+.state-option-description {
+  display: grid;
+  gap: .3rem;
+  font-size: .85rem;
+  line-height: 1.4;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: #d3cdc1;
+  &.locked { color: #b7ad9c; }
+  strong { color: #dcc38f; font-size: .8rem; }
 }
 
 .mastery-options {

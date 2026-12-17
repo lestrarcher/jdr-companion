@@ -5,7 +5,7 @@ namespace App\Service;
 use App\Entity\Character;
 use Doctrine\DBAL\{ArrayParameterType, Connection};
 
-/** Read-only visual projection. Never changes definitions, resources or selections. */
+/** Read-only presentation projection. Never changes definitions, mechanics, resources or selections. */
 final readonly class CharacterFeatureIcons
 {
     public function __construct(
@@ -32,16 +32,26 @@ final readonly class CharacterFeatureIcons
         // A post-rest selection remains active until the next successful confirmation.
         // Match only the currently applicable feature and a still-defined option.
         $postRest = $ids === [] || $character->getId() === null ? [] : $this->db->fetchAllAssociative(
-            "SELECT d.feature_id, c.icon_id
+            "SELECT d.feature_id, c.icon_id, o.value AS selected_option
              FROM character_post_rest_choice_state s
              JOIN post_rest_choice_definition d ON d.feature_id IN (?)
-             JOIN post_rest_choice_icon c ON c.choice_key=d.choice_key AND c.option_key=(s.selections->>d.choice_key)
-             WHERE s.character_id=? AND EXISTS (
-                 SELECT 1 FROM json_array_elements(d.options) o WHERE o->>'key'=c.option_key
-             )",
+             JOIN LATERAL json_array_elements(d.options) o(value) ON o.value->>'key' = (s.selections->>d.choice_key)
+             LEFT JOIN post_rest_choice_icon c ON c.choice_key=d.choice_key AND c.option_key=o.value->>'key'
+             WHERE s.character_id=?
+             ORDER BY d.choice_key",
             [$ids, $character->getId()], [ArrayParameterType::INTEGER, \Doctrine\DBAL\ParameterType::INTEGER]);
+        $appendices = [];
         foreach ($postRest as $mapping) {
-            $conditional[$mapping['feature_id']][(int)$mapping['icon_id']] = true;
+            $id = $mapping['feature_id'];
+            if ($mapping['icon_id'] !== null) $conditional[$id][(int)$mapping['icon_id']] = true;
+            $option = json_decode($mapping['selected_option'], true, 512, JSON_THROW_ON_ERROR);
+            // Presentation is independent of the icon. The selected season may exist at level 1,
+            // while its mechanical description is only unlocked at a later total character level.
+            if (!is_string($option['description'] ?? null) || !is_int($option['minimumCharacterLevel'] ?? null)) continue;
+            $appendices[$id] ??= [];
+            if (trim($option['description']) !== '' && $character->getTotalLevel() >= $option['minimumCharacterLevel']) {
+                $appendices[$id][] = $option['label']." — ".$option['description'];
+            }
         }
         $icons = $this->icons->many([...array_column($mappings, 'icon_id'), ...array_column($postRest, 'icon_id'), ...array_map(static fn ($r) => $r->getFeatureDefinition()->getIcon()?->getId(), $rules)]);
         $result = [];
@@ -55,6 +65,9 @@ final readonly class CharacterFeatureIcons
                 'iconId' => $icon['id'] ?? null,
                 'iconUrl' => $icon['url'] ?? ReferenceIconLibrary::GENERIC_URL,
                 'iconSource' => $icon === null ? 'generic' : ($conditionalId === $icon['id'] ? 'choice' : 'feature'),
+                ...(array_key_exists($feature->getId(), $appendices) ? [
+                    'descriptionAppendix' => implode("\n\n", $appendices[$feature->getId()]),
+                ] : []),
             ];
         }
         return $result;

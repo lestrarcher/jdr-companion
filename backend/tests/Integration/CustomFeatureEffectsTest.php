@@ -85,12 +85,35 @@ final class CustomFeatureEffectsTest extends TestCase
         $this->em->flush();
         self::assertSame($allowed, $catalogue['proficiencyRules'][0]['options']);
         $installer = $this->service(\App\Service\Catalogue\PostRestChoiceInstaller::class);
-        $dryRun = $installer->install($catalogue);
+        $legacy = $catalogue;
+        $legacy['states'][0]['options'] = array_map(static fn ($option) => ['key'=>$option['key'],'label'=>$option['label']], $legacy['states'][0]['options']);
+        $dryRun = $installer->install($legacy);
         self::assertSame(['create','create'], array_column($dryRun,'action'));
         self::assertSame([4,74], array_column($dryRun,'optionCount'));
         self::assertSame(0, (int) $this->db->fetchOne('SELECT COUNT(*) FROM post_rest_choice_definition'));
-        self::assertSame($dryRun, $installer->install($catalogue, true));
+        self::assertSame($dryRun, $installer->install($legacy, true));
+        // Existing season selections, icons and custom text survive a presentation-only upgrade.
+        $state = new \App\Entity\CharacterPostRestChoiceState($this->character);
+        $state->open();
+        $state->confirm($state->getPendingToken(), ['eladrin-mpmm-season'=>'winter']);
+        $this->em->persist($state);
+        $choice = $this->em->find(\App\Entity\PostRestChoiceDefinition::class, 'eladrin-mpmm-season');
+        $choice->updatePresentation('spring', '', 3);
+        $this->em->flush();
+        $iconId = (int)$this->db->fetchOne('INSERT INTO reference_icon(name,category,filename,sha256) VALUES (?,?,?,?) RETURNING id',
+            ['fixture','feature','fixture.png',hash('sha256','fixture')]);
+        $this->db->insert('post_rest_choice_icon',['choice_key'=>'eladrin-mpmm-season','option_key'=>'winter','icon_id'=>$iconId]);
+        $before = $choice->getOptions();
+        self::assertSame(['update','unchanged'], array_column($installer->install($catalogue),'action'));
+        self::assertSame($before, $choice->getOptions());
+        self::assertSame(['update','unchanged'], array_column($installer->install($catalogue, true),'action'));
         self::assertSame(['unchanged','unchanged'], array_column($installer->install($catalogue, true),'action'));
+        $options = array_column($choice->getOptions(), null, 'key');
+        self::assertSame('', $options['spring']['description']);
+        self::assertSame($catalogue['states'][0]['options'][3]['description'], $options['winter']['description']);
+        self::assertSame(3, $options['winter']['minimumCharacterLevel']);
+        self::assertSame(['eladrin-mpmm-season'=>'winter'], $state->getSelections());
+        self::assertSame($iconId, (int)$this->db->fetchOne("SELECT icon_id FROM post_rest_choice_icon WHERE choice_key='eladrin-mpmm-season' AND option_key='winter'"));
         $rule = $this->em->getRepository(ProficiencyGrantRule::class)->findOneBy(['importKey'=>'dnd-2014-post-rest-eladrin-mpmm-trance']);
         self::assertTrue($rule->isRenewableAfterLongRest());
         self::assertSame(2, $rule->getChoiceCount());
