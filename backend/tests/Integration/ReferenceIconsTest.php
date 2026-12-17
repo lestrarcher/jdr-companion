@@ -112,6 +112,78 @@ final class ReferenceIconsTest extends TestCase
         self::assertNull($service->saveEditor($feature['id'], ['iconId'=>null], $this->admin, true)['iconId']);
     }
 
+    public function testFeatIconsAllowVisualEditsOnUsedFeatsAndProtectPrivateUsages(): void
+    {
+        $this->db->executeStatement('ALTER TABLE feat DROP COLUMN icon_id CASCADE');
+        require_once __DIR__.'/../../migrations/Version20261217210000.php';
+        $migration = new \DoctrineMigrations\Version20261217210000($this->db, new \Psr\Log\NullLogger());
+        $migration->up(new \Doctrine\DBAL\Schema\Schema());
+        foreach ($migration->getSql() as $query) $this->db->executeStatement($query->getStatement());
+
+        $icon = $this->import()[1]['item'];
+        $service = $this->service(\App\Service\CustomReferenceCatalogueService::class);
+        $official = $service->saveEditor('feats', null, ['slug'=>'fixture-feat-icon','name'=>'Fixture feat','iconId'=>$icon['id']], $this->admin, true);
+        self::assertSame($icon['url'], $official['iconUrl']);
+        self::assertSame($icon['name'], $official['iconName']);
+        $feat = $this->em->find(\App\Entity\Feat::class, $official['id']);
+        $feature = new \App\Entity\CharacterFeatureDefinition('fixture-feat-rule', 'Fixture rule');
+        $this->em->persist($feature);
+        $this->em->persist(\App\Entity\CharacterFeatureRule::forFeat($feature, $feat));
+        $this->em->flush();
+
+        self::assertSame($icon['id'], $service->saveEditor('feats', $official['id'], ['name'=>'Renamed feat'], $this->admin, true)['iconId']);
+        $cleared = $service->saveEditor('feats', $official['id'], ['iconId'=>null], $this->admin, true);
+        self::assertNull($cleared['iconId']);
+        self::assertSame(ReferenceIconLibrary::GENERIC_URL, $cleared['iconUrl']);
+        $service->saveEditor('feats', $official['id'], ['iconId'=>$icon['id']], $this->admin, true);
+        $listed = $service->editorList('feats', $this->admin, true)['feats'][0];
+        self::assertSame($icon['url'], $listed['iconUrl']);
+        $choices = \App\Service\ReferenceVisibility::choices($this->em, \App\Entity\Feat::class, null);
+        self::assertSame($icon['id'], $choices[0]->getIcon()->getId());
+
+        $private = $service->saveEditor('feats', null, ['slug'=>'private-feat-icon','name'=>'Secret feat','iconId'=>$icon['id']], $this->gm, false);
+        self::assertSame($icon['id'], $service->saveEditor('feats', $private['id'], ['name'=>'Secret renamed'], $this->gm, false)['iconId']);
+        $library = new ReferenceIconLibrary($this->db);
+        $usage = $library->usages($icon['id'], $this->admin);
+        self::assertSame(2, $usage['total']);
+        self::assertSame(1, $usage['hiddenCount']);
+        self::assertSame('feat', $usage['items'][0]['type']);
+        self::assertStringNotContainsString('Secret', json_encode($usage));
+        self::assertSame(0, $library->usages($icon['id'], $this->gm)['hiddenCount']);
+
+        $campaign = new \App\Entity\Campaign($this->gm, 'fixture-campaign', 'Fixture');
+        $character = new \App\Entity\Character($campaign, 'fixture-character', 'Fixture', \App\Entity\Character::TYPE_PLAYER);
+        $owned = new \App\Entity\CharacterFeat($character, $feat);
+        $serializer = $this->service(\App\Service\CharacterProfileSerializer::class);
+        $method = new \ReflectionMethod($serializer, 'serializeFeat');
+        $view = $method->invoke($serializer, $owned, $library->many([$icon['id']]));
+        self::assertSame($icon['url'], $view['iconUrl']);
+
+        $this->db->beginTransaction();
+        self::assertSame(409, $this->service(ReferenceIconController::class)->delete($icon['id'], $this->db)->getStatusCode());
+        $this->db->rollBack();
+        // An editorial icon change must not unlock a feat's mechanics.
+        $this->expectException(\Symfony\Component\HttpKernel\Exception\ConflictHttpException::class);
+        $service->saveEditor('feats', $official['id'], ['repeatable'=>true], $this->admin, true);
+    }
+
+    public function testFeatIconRejectsUnknownReference(): void
+    {
+        $service = $this->service(\App\Service\CustomReferenceCatalogueService::class);
+        $feat = $service->saveEditor('feats', null, ['slug'=>'fixture-feat','name'=>'Fixture'], $this->gm, false);
+        self::assertSame(ReferenceIconLibrary::GENERIC_URL, $feat['iconUrl']);
+        $this->expectException(\Symfony\Component\HttpKernel\Exception\BadRequestHttpException::class);
+        $service->saveEditor('feats', $feat['id'], ['iconId'=>999999], $this->gm, false);
+    }
+
+    public function testGmCannotChangeAnOfficialFeatIcon(): void
+    {
+        $service = $this->service(\App\Service\CustomReferenceCatalogueService::class);
+        $feat = $service->saveEditor('feats', null, ['slug'=>'official-feat','name'=>'Official'], $this->admin, true);
+        $this->expectException(\Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException::class);
+        $service->saveEditor('feats', $feat['id'], ['iconId'=>null], $this->gm, false);
+    }
+
     public function testFeatureManifestImportIsDryByDefaultDeduplicatedAndPreservesManualAssociations(): void
     {
         foreach (['fixture-one','fixture-two'] as $slug) $this->em->persist(new \App\Entity\CharacterFeatureDefinition($slug, $slug));

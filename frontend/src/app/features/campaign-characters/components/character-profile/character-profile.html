@@ -165,7 +165,7 @@
       @for (feat of currentCharacter.feats; track feat.id) {
         <article class="summary-card">
           <div class="summary-content">
-            <strong>{{ feat.name }}</strong>
+            <strong class="feat-name"><img [src]="feat.iconUrl || '/assets/icons/reference-generic.svg'" width="32" height="32" loading="lazy" alt="" />{{ feat.name }}</strong>
 
             @if (abilityLabel(currentCharacter, feat.chosenAbility); as chosenAbility) {
               <span>+{{ feat.abilityIncrease }} {{ chosenAbility }}</span>

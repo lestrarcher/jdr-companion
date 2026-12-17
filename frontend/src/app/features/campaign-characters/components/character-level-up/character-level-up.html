@@ -407,6 +407,7 @@
               </label>
 
               @if (selectedFeat(); as feat) {
+                  <div class="feat-preview"><img [src]="feat.iconUrl || '/assets/icons/reference-generic.svg'" width="40" height="40" alt="" loading="lazy" /><strong>{{ feat.name }}</strong></div>
                 @if (feat.description) {
                   <p class="feat-description">{{ feat.description }}</p>
                 }

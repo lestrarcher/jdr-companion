@@ -50,6 +50,7 @@
             </span>
 
             <span class="feature-card__name">
+              <img class="feat-icon" [src]="feat.iconUrl || '/assets/icons/reference-generic.svg'" alt="" width="32" height="32" loading="lazy" />
               {{ feat.name }}
             </span>
 
@@ -89,6 +90,12 @@
     <form class="feature-form" (ngSubmit)="save()">
       @if (readOnly()) { <p>Référence officielle en consultation.</p> }
       <fieldset [disabled]="readOnly() || submitting()" style="border:0;padding:0;margin:0;min-width:0">
+      <div class="field feat-icon-field">
+        <span>Icône</span>
+        <app-reference-icon-picker category="feature" [value]="form.iconId"
+          [previewUrl]="form.iconUrl" [iconName]="form.iconName" [disabled]="readOnly() || submitting()"
+          (selection)="selectIcon($event)" />
+      </div>
       <div class="form-grid">
         <label class="field">
           <span>Nom</span>

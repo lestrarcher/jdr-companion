@@ -7,6 +7,7 @@ import {
   signal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { ReferenceIcon, ReferenceIconPicker } from '../../../../shared/components/reference-icon-picker/reference-icon-picker';
 import {
   AbilityKey,
   AbilityReference,
@@ -16,6 +17,9 @@ import {
 } from '../../../../core/services/legacy-dnd-reference-api.service';
 
 interface FeatForm {
+  iconId: number | null;
+  iconUrl: string;
+  iconName: string;
   slug: string;
   name: string;
   description: string;
@@ -29,7 +33,7 @@ interface FeatForm {
 @Component({
   selector: 'app-feat-manager',
   standalone: true,
-  imports: [FormsModule],
+  imports: [FormsModule, ReferenceIconPicker],
   providers: [ReferenceCatalogueEditorApiService],
   templateUrl: './feat-manager.html',
   styleUrl: './feat-manager.scss',
@@ -99,6 +103,9 @@ export class FeatManager {
     this.selectedFeatId.set(feat.id);
 
     this.form = {
+      iconId: feat.iconId ?? null,
+      iconUrl: feat.iconUrl ?? '/assets/icons/reference-generic.svg',
+      iconName: feat.iconName ?? '',
       slug: feat.slug,
       name: feat.name,
       description: feat.description ?? '',
@@ -113,6 +120,13 @@ export class FeatManager {
     };
 
     this.clearMessages();
+  }
+
+  protected selectIcon(icon: ReferenceIcon | null): void {
+    if (this.readOnly() || this.submitting()) return;
+    this.form.iconId = icon?.id ?? null;
+    this.form.iconUrl = icon?.url ?? '/assets/icons/reference-generic.svg';
+    this.form.iconName = icon?.name ?? '';
   }
 
   protected startCreation(): void {
@@ -137,6 +151,7 @@ export class FeatManager {
     }
 
     const payload: SaveFeatPayload = {
+      iconId: this.form.iconId,
       slug: this.form.slug.trim(),
       name: this.form.name.trim(),
       description:
@@ -360,6 +375,9 @@ export class FeatManager {
 
   private emptyForm(): FeatForm {
     return {
+      iconId: null,
+      iconUrl: '/assets/icons/reference-generic.svg',
+      iconName: '',
       slug: '',
       name: '',
       description: '',

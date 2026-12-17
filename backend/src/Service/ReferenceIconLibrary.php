@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Service;
 
 use Doctrine\DBAL\Connection;
-use App\Entity\User;
+use App\Entity\{ReferenceIcon, User};
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
 final readonly class ReferenceIconLibrary
@@ -18,6 +18,18 @@ final readonly class ReferenceIconLibrary
     public static function serialize(array $row): array
     {
         return ['id' => (int)$row['id'], 'name' => $row['name'], 'category' => $row['category'], 'url' => '/api/reference/icons/image/'.$row['filename']];
+    }
+
+    /** Project shared icon metadata; a supplied batch avoids lazy queries in character reads. */
+    public static function visual(?ReferenceIcon $icon, ?array $batch = null): array
+    {
+        if ($icon === null) return ['iconId' => null, 'iconUrl' => self::GENERIC_URL, 'iconName' => null];
+        $id = $icon->getId();
+        if ($batch !== null) {
+            $row = $batch[$id] ?? null;
+            return ['iconId' => $row['id'] ?? null, 'iconUrl' => $row['url'] ?? self::GENERIC_URL, 'iconName' => $row['name'] ?? null];
+        }
+        return ['iconId' => $id, 'iconUrl' => '/api/reference/icons/image/'.$icon->getFilename(), 'iconName' => $icon->getName()];
     }
 
     public function validate(mixed $id): ?int
@@ -53,6 +65,12 @@ final readonly class ReferenceIconLibrary
                 $hidden['spell:'.$row['id']] = true; continue;
             }
             $items[] = ['type'=>'spell', 'name'=>$row['name'], 'origin'=>$row['origin'], 'inherited'=>false, 'versions'=>[]];
+        }
+        foreach ($this->db->fetchAllAssociative('SELECT id,name,origin,owner_id FROM feat WHERE icon_id=? ORDER BY name,id', [$id]) as $row) {
+            if (!(($row['origin'] === 'OFFICIAL' && $row['owner_id'] === null) || ($row['origin'] === 'CUSTOM' && (int)$row['owner_id'] === $actor->getId()))) {
+                $hidden['feat:'.$row['id']] = true; continue;
+            }
+            $items[] = ['type'=>'feat', 'name'=>$row['name'], 'origin'=>$row['origin'], 'inherited'=>false, 'versions'=>[]];
         }
         $effects = [];
         $rows = $this->db->fetchAllAssociative("SELECT e.effect_key,e.version,e.payload->>'name' AS name, identity.icon_id,

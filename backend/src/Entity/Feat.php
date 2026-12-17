@@ -19,9 +19,26 @@ use Doctrine\ORM\Mapping as ORM;
     columns: ['slug'],
 )]
 #[ORM\Index(name: 'idx_feat_owner', columns: ['owner_id'])]
+#[ORM\Index(name: 'idx_feat_icon', columns: ['icon_id'])]
 #[ORM\HasLifecycleCallbacks]
 class Feat
 {
+    #[ORM\ManyToOne(targetEntity: ReferenceIcon::class)]
+    #[ORM\JoinColumn(nullable: true, onDelete: 'RESTRICT')]
+    private ?ReferenceIcon $icon = null;
+
+    public function getIcon(): ?ReferenceIcon
+    {
+        return $this->icon;
+    }
+
+    public function setIcon(?ReferenceIcon $icon): static
+    {
+        $this->icon = $icon;
+        $this->touch();
+        return $this;
+    }
+
     // Existing constructors and factories create official references only.
     #[ORM\Column(length: 8, enumType: ReferenceOrigin::class, options: ['default' => 'OFFICIAL'])]
     private ReferenceOrigin $origin = ReferenceOrigin::Official;

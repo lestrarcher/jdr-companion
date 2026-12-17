@@ -359,3 +359,6 @@ button:not(:disabled):hover {
 .profile-progressions .feature-card p { color: #c7bbb0; }
 @media (max-width: 800px) { .profile-columns { grid-template-columns: 1fr; } .identity-summary { grid-template-columns: repeat(2,minmax(0,1fr)); } }
 @media (max-width: 520px) { .identity-summary { grid-template-columns: 1fr; } .identity-summary > div + div { border-left: 0; border-top: 1px solid rgba(216,180,93,.18); } }
+
+.feat-name { display: flex; align-items: center; gap: .5rem; }
+.feat-name img { object-fit: contain; flex-shrink: 0; }
