@@ -1,0 +1,6 @@
+:host { display: block; color: #f5efe4; }
+fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.actions { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 1rem; }
+button { color: #f5efe4; background: #16151e; border: 1px solid #806c42; padding: .6rem; font: inherit; cursor: pointer; }
+button:disabled { opacity: .5; cursor: default; }
+.notice { color: #d5b66e; }

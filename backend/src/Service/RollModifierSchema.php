@@ -23,6 +23,14 @@ final class RollModifierSchema
         return $skills;
     }
 
+    public static function scopes(): array
+    {
+        return [
+            'skills' => array_values(array_map(static fn ($s) => ['value' => $s['slug'], 'label' => $s['name']], self::skills())),
+            'abilities' => array_map(static fn (Ability $a) => ['value' => $a->value, 'label' => $a->label()], Ability::cases()),
+        ];
+    }
+
     /** Validates definitions, not resolved contributions carrying provenance metadata. */
     public static function validate(mixed $rows): array
     {

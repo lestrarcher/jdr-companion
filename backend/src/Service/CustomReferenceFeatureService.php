@@ -24,10 +24,7 @@ final class CustomReferenceFeatureService
         $resources=(new CustomReferenceResourceService($this->db))->editorList($actor,$official)['resources'];
         $indexed=[]; foreach($resources as $r) $indexed[$r['id']]=$r;
         return ['features'=>array_map(function($r) use($official,$indexed) { $view=$this->editorView($r,$official); $view['resourceDefinition']=$r['linked_id']===null?null:($indexed[$r['linked_id']]??null); return $view; },$rows), 'resources'=>$resources,
-            'rollModifierScopes' => [
-                'skills' => array_values(array_map(static fn ($s) => ['value' => $s['slug'], 'label' => $s['name']], RollModifierSchema::skills())),
-                'abilities' => array_map(static fn ($a) => ['value' => $a->value, 'label' => $a->label()], \App\Enum\Ability::cases()),
-            ],
+            'rollModifierScopes' => RollModifierSchema::scopes(),
             'activationTypes'=>array_map(static fn($a)=>['value'=>$a->value,'label'=>$a->label()],FeatureActivationType::cases())];
     }
 

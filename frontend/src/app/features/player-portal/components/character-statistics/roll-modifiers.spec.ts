@@ -44,6 +44,22 @@ describe('Source-independent roll modifiers', () => {
     const specific = modifier('saving-throw-bonus', 'constitution:concentration', 4);
     expect(resolveRollModifiers([a, {...a}, b, specific], {category: 'saving-throw', scopes: ['constitution', 'constitution:concentration', 'constitution']}).bonus).toBe(8);
   });
+  it('applies protection to all six saves and concentration only once, then removes the bonus', () => {
+    const fixture = TestBed.createComponent(CharacterStatistics);
+    const abilities = ['strength','dexterity','constitution','intelligence','wisdom','charisma'].map(ability => ({ability, modifier:2, effectiveValue:14}));
+    fixture.componentRef.setInput('abilities', abilities);
+    const cape = abilities.map(a => ({...modifier('saving-throw-bonus', a.ability, 1, 'Cape de protection'), identity:'item:42'}));
+    fixture.componentRef.setInput('conditionalModifiers', cape);
+    fixture.detectChanges();
+    expect(fixture.componentInstance.saves().map(s => s.bonus)).toEqual([3,3,3,3,3,3]);
+    expect(fixture.componentInstance.concentrationBonus()).toBe(3);
+    expect(fixture.componentInstance.concentrationSources()).toContain('Cape de protection : +1');
+    fixture.componentRef.setInput('conditionalModifiers', []);
+    fixture.detectChanges();
+    expect(fixture.componentInstance.saves().map(s => s.bonus)).toEqual([2,2,2,2,2,2]);
+    expect(fixture.componentInstance.concentrationBonus()).toBe(2);
+    fixture.destroy(); TestBed.resetTestingModule(); localStorage.clear();
+  });
   it.each(['alphabetical', 'ability'] as const)('updates effective totals and sources in %s mode without changing scores', ordering => {
     const f = TestBed.createComponent(CharacterStatistics);
     const abilities = [{ability: 'constitution', modifier: 2, effectiveValue: 14}, {ability: 'strength', modifier: 1, effectiveValue: 12}, {ability: 'wisdom', modifier: 0, effectiveValue: 10}];

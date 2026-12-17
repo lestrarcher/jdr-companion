@@ -206,6 +206,62 @@ final class CustomInventoryItemTest extends TestCase
         self::assertSame($possessions, $this->db->fetchAllAssociative('SELECT * FROM character_magic_item ORDER BY id'));
     }
 
+    public function testRollModifierConfigurationRoundTripAndCampaignAccess(): void
+    {
+        [, , $owned] = $this->fixture();
+        $definition = $owned->getMagicItem();
+        $id = $definition->getId();
+        $campaign = $definition->getCampaign();
+        $other = new Campaign($campaign->getOwner(), 'other-roll-campaign', 'Other');
+        $this->em->persist($other);
+        $this->em->flush();
+        $before = $this->db->fetchAllAssociative('SELECT * FROM character_magic_item ORDER BY id');
+        $modifiers = [['key'=>'protection', 'type'=>'saving-throw-bonus', 'scope'=>'wisdom', 'value'=>1]];
+        $authorization = $this->createMock(\Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface::class);
+        $authorization->method('isGranted')->willReturn(true);
+        $container = new Container();
+        $container->set('security.authorization_checker', $authorization);
+        $controller = new \App\Controller\MagicItemRollModifierController();
+        $controller->setContainer($container);
+        $repository = $this->em->getRepository(Campaign::class);
+        $request = Request::create('/', 'PUT', content: json_encode(['rollModifiers'=>$modifiers]));
+        self::assertSame(200, $controller->campaign($campaign->getId(), $id, $request, $repository, $this->em)->getStatusCode());
+        self::assertSame($before, $this->db->fetchAllAssociative('SELECT * FROM character_magic_item ORDER BY id'));
+        $this->em->clear();
+        $saved = $this->em->find(MagicItem::class, $id);
+        self::assertSame($modifiers, $saved->getRollModifiers());
+        self::assertSame($modifiers, (new ItemCatalogue($this->em))->present($saved->getCampaign(), $saved, false)['rollModifiers']);
+        try {
+            $controller->campaign($other->getId(), $id, $request, $repository, $this->em);
+            self::fail('Cross-campaign configuration accepted');
+        } catch (\Symfony\Component\HttpKernel\Exception\NotFoundHttpException) {}
+        self::assertSame($modifiers, $saved->getRollModifiers());
+        self::assertSame(200, $controller->campaign($campaign->getId(), $id,
+            Request::create('/', 'PUT', content: '{"rollModifiers":[]}'), $repository, $this->em)->getStatusCode());
+        $this->em->clear();
+        self::assertSame([], $this->em->find(MagicItem::class, $id)->getRollModifiers());
+    }
+
+    public function testRollModifierMigrationPreservesDefinitionsAndPossessions(): void
+    {
+        $this->fixture();
+        $this->db->executeStatement('ALTER TABLE magic_item DROP COLUMN roll_modifiers');
+        $before = $this->db->fetchAllAssociative('SELECT * FROM magic_item ORDER BY id');
+        $possessions = $this->db->fetchAllAssociative('SELECT * FROM character_magic_item ORDER BY id');
+        require_once __DIR__.'/../../migrations/Version20261217010000.php';
+        $migration = new \DoctrineMigrations\Version20261217010000($this->db, new \Psr\Log\NullLogger());
+        $migration->up(new \Doctrine\DBAL\Schema\Schema());
+        foreach ($migration->getSql() as $query) $this->db->executeStatement($query->getStatement());
+        $after = $this->db->fetchAllAssociative('SELECT * FROM magic_item ORDER BY id');
+        foreach ($after as &$row) {
+            self::assertSame([], json_decode($row['roll_modifiers'], true, 512, JSON_THROW_ON_ERROR));
+            unset($row['roll_modifiers']);
+        }
+        unset($row);
+        self::assertSame($before, $after);
+        self::assertSame($possessions, $this->db->fetchAllAssociative('SELECT * FROM character_magic_item ORDER BY id'));
+    }
+
     private function access(): PlayerCharacterAccess
     {
         return new PlayerCharacterAccess($this->em->getRepository(CharacterSessionState::class));

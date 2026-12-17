@@ -89,6 +89,10 @@
         @for (current of [item]; track current.id) {
           <app-item-spellbook [itemId]="current.id" [campaignId]="item.campaignId" />
         }
+      } @else if (tab() === 'Bonus') {
+        @for (current of [item]; track current.id) {
+          <app-item-roll-modifiers [item]="current" [modifiers]="current.rollModifiers ?? []" [scopes]="rollModifierScopes()" (saved)="updateRollModifiers($event)" />
+        }
       } @else if (tab() === 'Affinités') {
         @for (current of [item]; track current.id) {
           <app-item-affinities [itemId]="current.id" [campaignId]="current.campaignId ?? null" [affinities]="current.damageAffinities ?? []" (saved)="updateAffinities($event)" />

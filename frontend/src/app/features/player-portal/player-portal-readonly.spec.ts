@@ -129,6 +129,25 @@ describe('One player sheet, read-only outside LIVE',()=> {
     fixture.destroy(); http.verify({ignoreCancelled:true});
   });
 
+  it('refreshes item saving throw bonuses after equipping, attuning or removing an item', async () => {
+    const {fixture,http,component} = await setup('live', false);
+    vi.spyOn(component, 'refreshCharacterIfChanged').mockImplementation(() => {});
+    for (const request of http.match('/api/public/characters/test')) request.flush(snapshot('live', false));
+    const cape = ['strength','dexterity','constitution','intelligence','wisdom','charisma'].map(scope => ({
+      key:'protection-'+scope,type:'saving-throw-bonus',scope,value:1,identity:'item:42',source:'Cape de protection',
+    }));
+    for (const modifiers of [[],cape,[],cape]) {
+      component.refreshSpells();
+      const response = snapshot('live', false);
+      response.character.conditionalModifiers = modifiers;
+      http.expectOne('/api/public/characters/test').flush(response);
+      await fixture.whenStable();
+      expect(component.conditionalModifiers()).toEqual(modifiers);
+    }
+    flushWildShapeRequests(http);
+    fixture.destroy(); http.verify({ignoreCancelled:true});
+  });
+
   it('adopts recalculated HP and Constitution from the progression save response', async () => {
     const {fixture,http,component} = await setup('live', false);
     for (const request of http.match('/api/public/characters/test')) request.flush(snapshot('live', false));
