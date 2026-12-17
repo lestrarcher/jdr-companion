@@ -5,17 +5,26 @@ namespace App\Service;
 /** Common projection boundary. Future providers pass resolved, explicitly sourced contributions here. */
 final class CharacterRollModifierCollector
 {
-    public static function fromEquipment(\App\Entity\Character $character): array
+    public static function fromEquipment(\App\Entity\Character $character, array $abilityModifiers = []): array
     {
         $contributions = [];
         foreach ($character->getMagicItems() as $owned) {
+            $definition = $owned->getMagicItem();
+            if ($definition === null) continue;
+            $identity = $owned->getId() ?? spl_object_id($owned);
             // Physical armor restriction: no attunement or inferred armor category/name.
-            if (!$owned->isEquipped() || $owned->getMagicItem()?->getArmorStealthDisadvantage() !== true) continue;
-            $contributions[] = [
-                'key' => 'armor-stealth', 'type' => 'skill-disadvantage', 'scope' => 'stealth',
-                'identity' => 'equipment:'.($owned->getId() ?? spl_object_id($owned)),
-                'source' => $owned->getDisplayName(),
-            ];
+            if ($owned->isEquipped() && $definition->getArmorStealthDisadvantage() === true) {
+                $contributions[] = [
+                    'key' => 'armor-stealth', 'type' => 'skill-disadvantage', 'scope' => 'stealth',
+                    'identity' => 'equipment:'.$identity, 'source' => $owned->getDisplayName(),
+                ];
+            }
+            if (!$owned->isEffectActive()) continue;
+            foreach ($definition->getRollModifiers() as $modifier) {
+                $contributions[] = RollModifierSchema::resolve($modifier, $abilityModifiers) + [
+                    'identity' => 'item:'.$identity, 'source' => $owned->getDisplayName(),
+                ];
+            }
         }
         return self::collect($contributions);
     }

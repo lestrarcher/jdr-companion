@@ -75,6 +75,7 @@ final class MagicItemController
             'englishName' => $item->getEnglishName(),
             'armorClassEffects' => $item->getArmorClassEffects(),
             'damageAffinities' => $item->getDamageAffinities(),
+            'rollModifiers' => $item->getRollModifiers(),
             'spellGrants' => self::presentSpellGrants($item),
             'weaponProfile' => $item->getWeaponProfile(),
             'armorProfile' => $item->getArmorProfile(),
@@ -83,7 +84,7 @@ final class MagicItemController
             'rarity' => $item->getRarity()?->value,
             'priceCopper' => $item->getPriceCopper(),
             'weightGrams' => $item->getWeightGrams(),
-        ], $items)]);
+        ], $items), 'rollModifierScopes' => \App\Service\RollModifierSchema::scopes()]);
     }
 
     #[Route('/dnd/custom-items', name: 'api_custom_item_reference', methods: ['GET'])]
@@ -92,7 +93,7 @@ final class MagicItemController
         $user = $this->getUser();
         if (!$user instanceof User) throw $this->createAccessDeniedException();
         $items = $em->getRepository(MagicItem::class)->findBy(['owner' => $user, 'origin' => \App\Enum\ReferenceOrigin::Custom], ['name' => 'ASC']);
-        return $this->json(['items' => array_map(fn (MagicItem $item) => $this->editorItem($item), $items)]);
+        return $this->json(['items' => array_map(fn (MagicItem $item) => $this->editorItem($item), $items), 'rollModifierScopes' => \App\Service\RollModifierSchema::scopes()]);
     }
 
     private function editorItem(MagicItem $item): array
@@ -729,6 +730,7 @@ final class MagicItemController
             'baseArmorClass' => $item->getBaseArmorClass(),
             'armorClassEffects' => $item->getArmorClassEffects(),
             'damageAffinities' => $item->getDamageAffinities(),
+            'rollModifiers' => $item->getRollModifiers(),
             'weaponProfile' => $item->getWeaponProfile(),
             'armorProfile' => $item->getArmorProfile(),
             'quantityMode' => $item->getQuantityMode(),

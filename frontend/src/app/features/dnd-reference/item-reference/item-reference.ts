@@ -1,3 +1,5 @@
+import { ItemRollModifiers } from './components/item-roll-modifiers/item-roll-modifiers';
+import type { RollModifierDefinition, RollModifierScopes } from '@core/services/legacy-character-feature-api.service';
 import { ItemSpellbook } from './components/item-spellbook/item-spellbook';
 import { Component, computed, inject, signal, input, OnInit } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
@@ -17,11 +19,12 @@ interface Item extends ItemConfiguration {
   id: number; name: string; englishName: string | null; description: string | null;
   spellGrants?: MagicItemSpellGrantResponse[];
   damageAffinities?: ItemDamageAffinity[];
+  rollModifiers?: RollModifierDefinition[];
   category: string; rarity: string | null; priceCopper: number | null; weightGrams: number | null;
 }
 @Component({
   selector: 'app-item-reference', standalone: true,
-  imports: [CommonModule, FormsModule, ItemAffinities, ItemEquipment, ItemCharges, ItemSpells, ItemSpellbook],
+  imports: [CommonModule, FormsModule, ItemAffinities, ItemEquipment, ItemCharges, ItemSpells, ItemSpellbook, ItemRollModifiers],
   templateUrl: './item-reference.html', styleUrl: './item-reference.scss',
 })
 export class ItemReference implements OnInit {
@@ -44,6 +47,7 @@ export class ItemReference implements OnInit {
   }
   private readonly http = inject(HttpClient);
   readonly items = signal<Item[]>([]);
+  readonly rollModifierScopes = signal<RollModifierScopes>({skills: [], abilities: []});
   readonly loading = signal(true);
   readonly error = signal('');
   readonly query = signal('');
@@ -67,6 +71,11 @@ export class ItemReference implements OnInit {
     const selected = this.selected();
     if (selected?.id === result.id) this.selected.set({...selected, damageAffinities: result.damageAffinities});
   }
+  updateRollModifiers(result: {id: number; rollModifiers: RollModifierDefinition[]}): void {
+    this.items.update(items => items.map(item => item.id === result.id ? {...item, rollModifiers: result.rollModifiers} : item));
+    const selected = this.selected();
+    if (selected?.id === result.id) this.selected.set({...selected, rollModifiers: result.rollModifiers});
+  }
   readonly filtered = computed(() => {
     const q = this.query().trim().toLocaleLowerCase();
     return this.items().filter(item =>
@@ -80,8 +89,8 @@ export class ItemReference implements OnInit {
   }
   private load(): void {
     this.loading.set(true); this.error.set('');
-    this.http.get<{items: Item[]}>(this.official() ? '/api/dnd/items' : '/api/dnd/custom-items').subscribe({
-      next: res => { this.items.set(res.items); this.loading.set(false); },
+    this.http.get<{items: Item[]; rollModifierScopes?: RollModifierScopes}>(this.official() ? '/api/dnd/items' : '/api/dnd/custom-items').subscribe({
+      next: res => { this.items.set(res.items); this.rollModifierScopes.set(res.rollModifierScopes ?? {skills: [], abilities: []}); this.loading.set(false); },
       error: () => { this.error.set('Impossible de charger le référentiel.'); this.loading.set(false); },
     });
   }

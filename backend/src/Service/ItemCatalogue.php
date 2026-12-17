@@ -67,6 +67,7 @@ final readonly class ItemCatalogue
             'weaponBaseOptions'=>$player ? [] : SpecialWeaponProfiles::choices($item),
             'armorClassEffects'=>$item->getArmorClassEffects(),
             'damageAffinities'=>$item->getDamageAffinities(),
+            'rollModifiers'=>$item->getRollModifiers(),
             'requiresAttunement'=>$item->requiresAttunement(), 'maximumCharges'=>$item->getMaximumCharges(),
             'rechargeType'=>$item->getRechargeType()->value, 'rechargeFormula'=>$item->getRechargeFormula(),
             'edition'=>$item->getEdition(), 'sourceReference'=>$item->getSourceReference(),

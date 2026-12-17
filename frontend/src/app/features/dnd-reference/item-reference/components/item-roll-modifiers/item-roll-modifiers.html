@@ -1,0 +1,17 @@
+@if (!item().equippable) {
+  <p class="notice">Cet objet ne peut pas être équipé. Ses modificateurs ne s’appliqueront pas tant que l’équipement n’est pas autorisé.</p>
+}
+@if (editor; as draft) {
+  <fieldset [disabled]="busy()">
+    <app-feature-modifiers [editor]="draft" [itemMode]="true" />
+  </fieldset>
+  <div class="actions">
+    <button type="button" [disabled]="busy()" (click)="cancel()">Annuler</button>
+    <button type="button" [disabled]="busy() || !draft.rollModifiersEdited" (click)="save()">Enregistrer les bonus</button>
+  </div>
+} @else {
+  <app-feature-modifiers [editor]="savedEditor()" [itemMode]="true" [readOnly]="true" />
+  <button type="button" [disabled]="scopes().abilities.length === 0" (click)="begin()">Gérer les bonus</button>
+}
+@if (error()) { <p role="alert">{{ error() }}</p> }
+@if (message()) { <p role="status">{{ message() }}</p> }

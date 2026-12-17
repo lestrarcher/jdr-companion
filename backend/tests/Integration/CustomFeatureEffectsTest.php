@@ -337,6 +337,61 @@ final class CustomFeatureEffectsTest extends TestCase
         }
     }
 
+    public function testItemRollModifiersFollowEquipmentAndAttunementOnTheProfile(): void
+    {
+        $character = $this->character;
+        $character->getAbilityScore(\App\Enum\Ability::Intelligence)->setBaseValue(16);
+        $cape = new \App\Entity\MagicItem(null, 'Cape de protection', null, null, \App\Enum\ReferenceOrigin::Official);
+        $cape->setRequiresAttunement(true);
+        $cape->configureArmorClassEffects([['key'=>'protection','label'=>'Protection','type'=>'bonus','value'=>1]]);
+        $scopes = array_column(\App\Enum\Ability::cases(), 'value');
+        $cape->configureRollModifiers(array_map(static fn ($scope) => [
+            'key'=>'save-'.$scope, 'type'=>'saving-throw-bonus', 'scope'=>$scope, 'value'=>1,
+        ], $scopes));
+        $ring = new \App\Entity\MagicItem($character->getCampaign(), 'Anneau de test', null);
+        $ring->configureRollModifiers([
+            ['key'=>'save-wisdom','type'=>'saving-throw-bonus','scope'=>'wisdom','value'=>2],
+            ['key'=>'focus','type'=>'saving-throw-bonus','scope'=>'constitution:concentration','ability'=>'intelligence','minimum'=>1],
+        ]);
+        $owned = new \App\Entity\CharacterMagicItem($character, $cape);
+        $other = new \App\Entity\CharacterMagicItem($character, $ring);
+        foreach ([$owned, $other] as $entry) $character->addMagicItem($entry);
+        foreach ([$cape, $ring, $owned, $other] as $entity) $this->em->persist($entity);
+        $this->em->flush();
+        $serializer = $this->service(CharacterProfileSerializer::class);
+        $base = $serializer->serialize($character);
+        self::assertSame([], $base['conditionalModifiers']);
+        $baseAc = $base['armorClass']['value'];
+        foreach ([[true,false], [true,true], [false,true], [true,true], [true,false], [false,false]] as [$equipped,$attuned]) {
+            $owned->setEquipped($equipped)->setAttuned($attuned);
+            $this->em->flush();
+            $profile = $serializer->serialize($character);
+            $rows = $profile['conditionalModifiers'];
+            if ($equipped && $attuned) {
+                self::assertSame($scopes, array_column($rows, 'scope'));
+                self::assertSame(array_fill(0, 6, 1), array_column($rows, 'value'));
+                self::assertSame(array_fill(0, 6, 'Cape de protection'), array_column($rows, 'source'));
+                self::assertSame(array_fill(0, 6, 'item:'.$owned->getId()), array_column($rows, 'identity'));
+                self::assertSame($rows, \App\Service\CharacterRollModifierCollector::collect($rows, $rows));
+                self::assertSame($baseAc + 1, $profile['armorClass']['value']);
+            } else {
+                self::assertSame([], $rows);
+                self::assertSame($baseAc, $profile['armorClass']['value']);
+            }
+        }
+        $owned->setEquipped(true)->setAttuned(true);
+        $other->setEquipped(true);
+        $this->em->flush();
+        $rows = $serializer->serialize($character)['conditionalModifiers'];
+        self::assertCount(8, $rows);
+        self::assertSame(3, array_sum(array_column(array_filter($rows, static fn ($row) => $row['scope'] === 'wisdom'), 'value')));
+        self::assertSame(3, array_values(array_filter($rows, static fn ($row) => $row['scope'] === 'constitution:concentration'))[0]['value']);
+        $id = $character->getId();
+        $this->em->clear();
+        $reloaded = $this->em->find(Character::class, $id);
+        self::assertEqualsCanonicalizing($rows, $serializer->serialize($reloaded)['conditionalModifiers']);
+    }
+
     public function testFeatureLanguagesKeepChoicesAcrossProgressionThresholdsAndMergeSources(): void
     {
         $owner = $this->character->getCampaign()->getOwner();

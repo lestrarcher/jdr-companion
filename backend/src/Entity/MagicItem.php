@@ -84,6 +84,17 @@ class MagicItem
     #[ORM\Column(type: 'json', options: ['default' => '[]'])]
     private array $damageAffinities = [];
 
+    #[ORM\Column(type: 'json', options: ['default' => '[]'])]
+    private array $rollModifiers = [];
+
+    public function getRollModifiers(): array { return $this->rollModifiers; }
+
+    public function configureRollModifiers(array $rows): void
+    {
+        $this->rollModifiers = \App\Service\RollModifierSchema::validate($rows);
+        $this->touch();
+    }
+
     public function getDamageAffinities(): array { return $this->damageAffinities; }
 
     public function configureDamageAffinities(array $rows): void

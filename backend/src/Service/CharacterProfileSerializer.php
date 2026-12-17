@@ -119,7 +119,16 @@ final readonly class CharacterProfileSerializer
         $effectiveIcons = $this->conditionalIcons?->resolve($character, $features, $progressionValues) ?? [];
         $resources = $this->serializeResources($character, $progressionValues, $featureContext, $effectiveIcons);
         $rollAbilities = [];
-        foreach ($features as $rule) foreach ($rule->getFeatureDefinition()->getRollModifiers() as $modifier) {
+        $rollDefinitions = [];
+        foreach ($features as $rule) {
+            $rollDefinitions = [...$rollDefinitions, ...$rule->getFeatureDefinition()->getRollModifiers()];
+        }
+        foreach ($character->getMagicItems() as $owned) {
+            if ($owned->isEffectActive()) {
+                $rollDefinitions = [...$rollDefinitions, ...$owned->getMagicItem()->getRollModifiers()];
+            }
+        }
+        foreach ($rollDefinitions as $modifier) {
             if (isset($modifier['ability']) && !isset($rollAbilities[$modifier['ability']])) {
                 $rollAbilities[$modifier['ability']] = $this->abilityCalculator->calculate($character, Ability::from($modifier['ability']), progressionValues: $progressionValues, featureContext: $featureContext)->modifier();
             }
@@ -153,7 +162,7 @@ final readonly class CharacterProfileSerializer
                 $features,
             ), $temporaryContributions),
             'armorClass' => $this->armorClassCalculator->calculate($character, $armorEffects),
-            'conditionalModifiers' => CharacterRollModifierCollector::collect(CharacterRollModifierCollector::fromFeatures($features, $rollAbilities, $character->getProficiencyBonus()), CharacterRollModifierCollector::fromEquipment($character), $temporaryContributions),
+            'conditionalModifiers' => CharacterRollModifierCollector::collect(CharacterRollModifierCollector::fromFeatures($features, $rollAbilities, $character->getProficiencyBonus()), CharacterRollModifierCollector::fromEquipment($character, $rollAbilities), $temporaryContributions),
             'training' => $training,
             'weapons' => $this->weaponCalculator->calculate($character, $training, $this->infusionArmorEffects->itemProperties($character, true), $features, $temporaryContributions),
             'damageAffinities' => CharacterDamageAffinityCollector::collect($character->getRace(), $features, $temporaryContributions, $character->getMagicItems()),

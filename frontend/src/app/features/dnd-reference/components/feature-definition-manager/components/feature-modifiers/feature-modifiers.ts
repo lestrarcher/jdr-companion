@@ -10,13 +10,21 @@ type Operation = 'advantage' | 'disadvantage' | 'bonus';
 })
 export class FeatureModifiers {
   readonly editor = input.required<{rollModifiers: RollModifierDefinition[]; rollModifiersEdited: boolean; rollModifierScopes: RollModifierScopes}>();
+  readonly itemMode = input(false);
+  readonly readOnly = input(false);
+  readonly allSavesScope = '__all_saves__';
   draft: RollModifierDefinition | null = null;
   category: Category = 'skill';
   operation: Operation = 'advantage';
   dynamic = false;
   index = -1;
   error = '';
-  get targets() { return this.category === 'skill' ? this.editor().rollModifierScopes.skills : this.editor().rollModifierScopes.abilities; }
+  get targets() {
+    if (this.category === 'skill') return this.editor().rollModifierScopes.skills;
+    const abilities = this.editor().rollModifierScopes.abilities;
+    return this.itemMode() && this.category === 'saving-throw' && this.index < 0 && abilities.length === 6
+      ? [{value: this.allSavesScope, label: 'Tous les jets de sauvegarde'}, ...abilities] : abilities;
+  }
   summary(row: RollModifierDefinition): string {
     const scope = row.scope === 'constitution:concentration' ? 'Concentration'
       : [...this.editor().rollModifierScopes.skills, ...this.editor().rollModifierScopes.abilities].find(s => s.value === row.scope)?.label ?? row.scope;
@@ -50,8 +58,23 @@ export class FeatureModifiers {
         row.value = this.draft.value;
       }
     }
-    if (this.index < 0 && this.editor().rollModifiers.length >= 20) { this.error = 'Maximum de 20 modificateurs.'; return; }
-    if (this.index < 0) this.editor().rollModifiers.push(row); else this.editor().rollModifiers[this.index] = row;
+    if (this.index < 0) {
+      const rows = this.editor().rollModifiers;
+      // Bulk entry is an editor convenience; the stored schema still uses the six explicit scopes.
+      const scopes = row.scope === this.allSavesScope ? this.editor().rollModifierScopes.abilities.map(a => a.value) : [row.scope];
+      if (rows.length + scopes.length > 20) { this.error = 'Maximum de 20 modificateurs.'; return; }
+      if (row.scope === this.allSavesScope && rows.some(existing => existing.type === row.type && scopes.includes(existing.scope))) {
+        this.error = 'Certains jets ont déjà ce type de modificateur. Modifiez ou supprimez les lignes existantes avant un ajout groupé.'; return;
+      }
+      const keys = new Set(rows.map(existing => existing.key));
+      let next = 1;
+      for (const scope of scopes) {
+        while (keys.has(`roll-${next}`)) next++;
+        const key = `roll-${next++}`;
+        keys.add(key);
+        rows.push({...row, key, scope});
+      }
+    } else this.editor().rollModifiers[this.index] = row;
     this.editor().rollModifiersEdited = true; this.cancel(dialog);
   }
 }
