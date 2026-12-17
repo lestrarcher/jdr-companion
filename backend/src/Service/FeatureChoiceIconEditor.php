@@ -2,7 +2,7 @@
 declare(strict_types=1);
 namespace App\Service;
 
-use App\Entity\User;
+use App\Entity\{PostRestChoiceDefinition, User};
 use Doctrine\DBAL\Connection;
 use Symfony\Component\HttpKernel\Exception\{AccessDeniedHttpException, BadRequestHttpException, NotFoundHttpException};
 
@@ -46,6 +46,24 @@ final readonly class FeatureChoiceIconEditor
     {
         return $this->db->transactional(function () use ($featureId, $actor, $data): array {
             $this->feature($featureId, $actor, true);
+            if (array_key_exists('description', $data) || array_key_exists('minimumCharacterLevel', $data)) {
+                if (array_diff(array_keys($data), ['choiceKey','optionKey','description','minimumCharacterLevel'])
+                    || !is_string($data['choiceKey'] ?? null) || !is_string($data['optionKey'] ?? null)
+                    || !is_string($data['description'] ?? null) || !is_int($data['minimumCharacterLevel'] ?? null)) {
+                    throw new BadRequestHttpException('Clés de choix, description et niveau de personnage requis.');
+                }
+                $definition = $this->db->fetchAssociative('SELECT options FROM post_rest_choice_definition WHERE feature_id=? AND choice_key=? FOR UPDATE', [$featureId, $data['choiceKey']]);
+                if (!$definition) throw new BadRequestHttpException('Choix post-repos inaccessible ou inconnu.');
+                try {
+                    $options = PostRestChoiceDefinition::withPresentation(
+                        json_decode($definition['options'], true, 512, JSON_THROW_ON_ERROR),
+                        $data['optionKey'], $data['description'], $data['minimumCharacterLevel']);
+                } catch (\InvalidArgumentException $error) {
+                    throw new BadRequestHttpException($error->getMessage(), $error);
+                }
+                $this->db->update('post_rest_choice_definition', ['options'=>json_encode($options, JSON_THROW_ON_ERROR)], ['choice_key'=>$data['choiceKey']]);
+                return $this->get($featureId, $actor);
+            }
             if (array_diff(array_keys($data), ['optionKey','iconId','choiceKey']) || !is_string($data['optionKey'] ?? null) || !array_key_exists('iconId', $data)) {
                 throw new BadRequestHttpException('optionKey et iconId requis.');
             }

@@ -88,3 +88,32 @@ référencée ne peut pas être supprimée de la bibliothèque.
 
 Le catalogue reste installé par manifeste ; l'éditeur complet des groupes
 et règles post-repos est distinct de cet éditeur d'icônes.
+
+
+## Descriptions conditionnelles selon le niveau du personnage
+
+Les options d'état peuvent comporter `description` (texte complémentaire, chaîne
+vide pour ne rien afficher) et `minimumCharacterLevel` (niveau total, de 1 à 20).
+Ces deux champs sont facultatifs ensemble : les définitions historiques restent
+valides. La sélection est possible quel que soit le niveau ; c'est uniquement le
+texte de l'effet qui est conditionné au seuil. L'icône reste indépendante.
+
+Dans le référentiel, chaque carte de saison permet de développer et enregistrer
+sa **Description complémentaire** séparément de son icône. Les permissions sont
+les mêmes que pour les icônes. Le texte de la capacité reste la base commune ; le
+complément de l'option confirmée est ajouté sur la fiche. Une ressource associée
+à une seule capacité visible reçoit également ce complément (avec sa description
+propre, ou celle de la capacité si elle n'en a pas). Les réserves partagées ne
+reçoivent pas arbitrairement la description de l'un de leurs pouvoirs.
+
+La fenêtre post-repos montre les textes de toutes les options à titre de
+comparaison et précise lorsqu'un effet n'est pas encore débloqué. La description
+n'automatise ni les jets de sauvegarde, ni les dégâts, ni les états ; elle n'ajoute
+aucun bonus de jeu.
+
+Le manifeste contient les résumés des effets saisonniers MPMM (niveau 3).
+Sur une installation existante, relancer `app:dnd:import-post-rest-choices`
+puis `--apply`. L'action `update` complète uniquement les présentations
+absentes, sans modifier les clés, les choix confirmés, les icônes ni les textes
+déjà personnalisés (une chaîne vide est aussi un choix explicite).
+Aucune migration supplémentaire n'est nécessaire.

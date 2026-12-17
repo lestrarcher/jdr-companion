@@ -75,6 +75,7 @@ final readonly class CharacterPostRestChoices
         $state = $this->state($character);
         [$definitions, $rules] = $this->applicable($character, $progressionValues);
         $named = [];
+        $level = $character->getTotalLevel();
         $optionIcons = $this->icons->postRestOptions(array_keys($definitions));
         foreach ($definitions as $key => $definition) {
             $current = $state?->getSelections()[$key] ?? null;
@@ -82,7 +83,10 @@ final readonly class CharacterPostRestChoices
                 'key' => $key,
                 'label' => $definition->getLabel(),
                 'featureKey' => $definition->getFeature()->getSlug(),
-                'options' => array_map(static function (array $option) use ($optionIcons, $key): array {
+                'options' => array_map(static function (array $option) use ($optionIcons, $key, $level): array {
+                    if (isset($option['description'], $option['minimumCharacterLevel'])) {
+                        $option['descriptionUnlocked'] = $level >= $option['minimumCharacterLevel'];
+                    }
                     $icon = $optionIcons[$key][$option['key']] ?? null;
                     return $icon === null ? $option : $option + ['iconUrl' => $icon['url']];
                 }, $definition->getOptions()),

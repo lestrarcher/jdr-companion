@@ -284,6 +284,12 @@ final readonly class CharacterProfileSerializer
         ];
     }
 
+    private static function appendDescription(?string $base, string $appendix): ?string
+    {
+        if ($appendix === '') return $base;
+        return trim($base ?? '') === '' ? $appendix : rtrim($base)."\n\n".$appendix;
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -291,16 +297,17 @@ final readonly class CharacterProfileSerializer
     {
         $feature = $rule->getFeatureDefinition();
         $resource = $feature->getResourceDefinition();
+        $presentation = $effectiveIcons[$feature->getSlug()] ?? [
+            'iconId' => $feature->getIcon()?->getId(),
+            'iconUrl' => $icons[$feature->getIcon()?->getId()]['url'] ?? ReferenceIconLibrary::GENERIC_URL,
+        ];
 
         return [
             'id' => $feature->getId(),
-            ...($effectiveIcons[$feature->getSlug()] ?? [
-                'iconId' => $feature->getIcon()?->getId(),
-                'iconUrl' => $icons[$feature->getIcon()?->getId()]['url'] ?? ReferenceIconLibrary::GENERIC_URL,
-            ]),
+            ...array_diff_key($presentation, ['descriptionAppendix'=>true]),
             'slug' => $feature->getSlug(),
             'name' => $feature->getName(),
-            'description' => $feature->getDescription(),
+            'description' => self::appendDescription($feature->getDescription(), $presentation['descriptionAppendix'] ?? ''),
             'activationType' => $feature->getActivationType()->value,
             'visible' => $feature->isVisible(),
             'custom' => $feature->isCustom(),
@@ -343,16 +350,30 @@ final readonly class CharacterProfileSerializer
         $features = $featureContext->rulesFor($character, $progressionValues) ?? [];
         $effectiveIcons ??= $this->conditionalIcons?->resolve($character, $features, $progressionValues) ?? [];
         $resourceIcons = [];
+        $resourceFeatures = [];
         foreach ($features as $rule) {
             $feature = $rule->getFeatureDefinition();
             $slug = $feature->getResourceDefinition()?->getSlug();
             $icon = $effectiveIcons[$feature->getSlug()] ?? null;
-            if ($feature->isVisible() && $slug !== null && ($icon['iconId'] ?? null) !== null) {
-                $resourceIcons[$slug][$icon['iconId']] = $icon;
+            if (!$feature->isVisible() || $slug === null) continue;
+            $resourceFeatures[$slug][$feature->getSlug()] = $feature;
+            if (($icon['iconId'] ?? null) !== null) {
+                $resourceIcons[$slug][$icon['iconId']] = array_diff_key($icon, ['descriptionAppendix'=>true]);
             }
         }
 
         foreach ($this->resourceResolver->resolve($character, $progressionValues, $featureContext) as $resource) {
+            $description = $resource->getDefinition()->getDescription();
+            $linkedFeatures = $resourceFeatures[$resource->getSlug()] ?? [];
+            // A shared pool has its own description; do not arbitrarily pick the effect of one of its powers.
+            if (count($linkedFeatures) === 1) {
+                $feature = reset($linkedFeatures);
+                $presentation = $effectiveIcons[$feature->getSlug()] ?? [];
+                if (array_key_exists('descriptionAppendix', $presentation)) {
+                    $base = trim($description ?? '') !== '' ? $description : $feature->getDescription();
+                    $description = self::appendDescription($base, $presentation['descriptionAppendix']);
+                }
+            }
             $resources[$resource->getSlug()] = [
                 ...(count($resourceIcons[$resource->getSlug()] ?? []) === 1 ? reset($resourceIcons[$resource->getSlug()]) : ['iconId'=>null, 'iconUrl'=>ReferenceIconLibrary::GENERIC_URL]),
                 'slug' => $resource->getSlug(),
@@ -360,7 +381,7 @@ final readonly class CharacterProfileSerializer
                 'maximum' => $resource->getMaximum(),
                 'rechargeType' => $resource->getRechargeType()->value,
                 'hiddenFromTracker' => $resource->getDefinition()->isHiddenFromTracker(),
-                'description' => $resource->getDefinition()->getDescription(),
+                'description' => $description,
                 'consumptionType' => $resource->getDefinition()->getConsumptionType(),
                 'presentationType' => $resource->getDefinition()->getPresentationType(),
             ];

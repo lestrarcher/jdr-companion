@@ -24,6 +24,8 @@ export class PostRestChoicesModal implements OnInit {
   protected readonly states = signal<Record<string, string>>({});
   protected readonly masteries = signal<Record<number, (number | null)[]>>({});
 
+  protected readonly showDescriptions = computed(() => this.view()?.states.some(group => this.hasDescriptions(group)) ?? false);
+
   protected readonly complete = computed(() => {
     const view = this.view();
     if (!view?.pending || !view.token) return false;
@@ -76,6 +78,10 @@ export class PostRestChoicesModal implements OnInit {
     this.states.set(states);
     this.masteries.set(masteries);
     this.view.set(view);
+  }
+
+  protected hasDescriptions(group: PostRestChoicesView['states'][number]): boolean {
+    return group.options.some(option => !!option.description);
   }
 
   protected selectState(key: string, optionKey: string): void {

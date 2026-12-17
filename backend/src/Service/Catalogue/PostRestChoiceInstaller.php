@@ -37,11 +37,23 @@ final readonly class PostRestChoiceInstaller
                 $candidate = new PostRestChoiceDefinition($key, $feature, $row['label'], $row['options']);
                 $existing = $this->em->find(PostRestChoiceDefinition::class, $key);
                 if ($existing !== null && ($existing->getFeature()->getId() !== $feature->getId()
-                    || $existing->getLabel() !== $candidate->getLabel() || $existing->getOptions() !== $candidate->getOptions())) {
+                    || $existing->getLabel() !== $candidate->getLabel() || $existing->identities() !== $candidate->identities())) {
                     throw new \DomainException('Choix d’état existant différent : '.$key);
                 }
-                if ($existing === null) $new[] = $candidate;
-                $report[] = ['key'=>$key, 'action'=>$existing === null ? 'create' : 'unchanged', 'optionCount'=>count($candidate->getOptions())];
+                $action = $existing === null ? 'create' : 'unchanged';
+                if ($existing === null) {
+                    $new[] = $candidate;
+                } else {
+                    $defaults = array_column($candidate->getOptions(), null, 'key');
+                    foreach ($existing->getOptions() as $option) {
+                        $default = $defaults[$option['key']];
+                        // Only fill missing presentation. Explicit edits (including an empty description) survive reimports.
+                        if (array_key_exists('description', $option) || !array_key_exists('description', $default)) continue;
+                        $action = 'update';
+                        if ($apply) $existing->updatePresentation($option['key'], $default['description'], $default['minimumCharacterLevel']);
+                    }
+                }
+                $report[] = ['key'=>$key, 'action'=>$action, 'optionCount'=>count($candidate->getOptions())];
             }
             foreach ($catalogue['proficiencyRules'] as $row) {
                 if (!is_array($row) || !is_string($row['key'] ?? null) || isset($seen[$row['key']])

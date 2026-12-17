@@ -21,7 +21,7 @@ final class ImportPostRestChoicesCommand extends Command
 
     protected function configure(): void
     {
-        $this->addOption('apply', null, InputOption::VALUE_NONE, 'Installer les définitions absentes.');
+        $this->addOption('apply', null, InputOption::VALUE_NONE, 'Installer les définitions et présentations absentes sans écraser les personnalisations.');
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int

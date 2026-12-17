@@ -1,5 +1,5 @@
 <div class="post-rest-backdrop">
-  <section class="post-rest-dialog" role="dialog" aria-modal="true" aria-labelledby="post-rest-title">
+  <section class="post-rest-dialog" [class.wide]="showDescriptions()" role="dialog" aria-modal="true" aria-labelledby="post-rest-title">
     <header>
       <span class="eyebrow">Repos long</span>
       <h2 id="post-rest-title">Choix de repos</h2>
@@ -12,13 +12,21 @@
         @for (group of data.states; track group.key) {
           <fieldset [disabled]="saving()">
             <legend>{{ group.label }}</legend>
-            <div class="state-options">
+            <div class="state-options" [class.with-descriptions]="hasDescriptions(group)">
               @for (option of group.options; track option.key) {
                 <label class="state-option" [class.selected]="states()[group.key] === option.key">
-                  <input type="radio" [name]="group.key" [checked]="states()[group.key] === option.key"
-                    (change)="selectState(group.key, option.key)" />
-                  @if (option.iconUrl) { <img [src]="option.iconUrl" alt="" /> }
-                  <span>{{ option.label }}</span>
+                  <span class="state-option-heading">
+                    <input type="radio" [name]="group.key" [checked]="states()[group.key] === option.key"
+                      (change)="selectState(group.key, option.key)" />
+                    @if (option.iconUrl) { <img [src]="option.iconUrl" alt="" /> }
+                    <span>{{ option.label }}</span>
+                  </span>
+                  @if (option.description) {
+                    <span class="state-option-description" [class.locked]="option.descriptionUnlocked === false">
+                      @if (option.descriptionUnlocked === false) { <strong>Disponible au niveau {{ option.minimumCharacterLevel }}</strong> }
+                      {{ option.description }}
+                    </span>
+                  }
                 </label>
               }
             </div>

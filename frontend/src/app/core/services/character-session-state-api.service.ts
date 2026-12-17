@@ -136,7 +136,7 @@ export interface PostRestChoicesView {
     label: string;
     featureKey: string;
     selected: string | null;
-    options: Array<{ key: string; label: string; iconUrl?: string }>;
+    options: Array<{ key: string; label: string; iconUrl?: string; description?: string; minimumCharacterLevel?: number; descriptionUnlocked?: boolean }>;
   }>;
   proficiencies: Array<{
     ruleId: number;
