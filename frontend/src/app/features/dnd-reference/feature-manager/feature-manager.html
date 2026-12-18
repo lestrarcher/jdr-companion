@@ -24,7 +24,7 @@
   <nav class="manager-tabs" aria-label="Sections du référentiel">
     <div class="manager-tabs__catalogue">
     @for (tab of tabs; track tab.section) {
-      @if (tab.section !== 'rules') {
+      @if (tab.section !== 'rules' && (tab.section !== 'actions' || official)) {
       <button
         type="button"
         class="manager-tab"
@@ -49,6 +49,7 @@
   <main class="manager-content">
     @switch (activeSection()) {
       @case ('icons') { <app-icon-library /> }
+      @case ('actions') { <app-common-action-icon-manager [readOnly]="readOnly" /> }
       @case ('temporary-effects') {
         <app-temporary-effect-manager />
       }

@@ -46,7 +46,7 @@ p { margin: .25rem 0 .6rem; line-height: 1.5; color: var(--portal-muted, #ccc); 
 .feature-description { white-space: pre-wrap; }
 
 /* Shared card geometry, scoped to the turn panel. */
-.turn-section { --turn-card-width: 5rem; --turn-card-height: 6.4rem; --turn-card-gap: .5rem; }
+.turn-section { --turn-card-width: 5.5rem; --turn-card-height: 6.4rem; --turn-card-gap: .5rem; }
 .turn-section > summary.turn-heading { padding: .65rem .8rem; margin: 0; }
 .turn-content { padding-top: 0; gap: .5rem; }
 .turn-content h4 { margin: .25rem 0 0; }
@@ -63,3 +63,32 @@ p { margin: .25rem 0 .6rem; line-height: 1.5; color: var(--portal-muted, #ccc); 
 .turn-card .turn-slot-cell.full { background: var(--turn-color); }
 
 .turn-feature-art { width: 2.8rem; height: 2.8rem; flex: 0 0 2.8rem; object-fit: contain; }
+
+/* Same art footprint as the feature cards. The headings stay compact. */
+.turn-heading-icon { --action-icon-size: 1.25rem; --action-icon-font-size: 1rem; margin-inline-end: .15rem; }
+.turn-detail-icon { --action-icon-size: 2rem; --action-icon-font-size: 1.4rem; margin-inline-end: .25rem; }
+
+.rule-source { color: var(--turn-color); font-size: .8rem; }
+
+.granted-action-source {
+  border-top: 1px solid rgba(189, 163, 106, .28);
+  margin-top: .75rem;
+  padding-top: .55rem;
+  h3 { margin: 0 0 .4rem; }
+  small { display: block; margin-top: .4rem; }
+}
+.grant-spend {
+  padding: .5rem .8rem;
+  border: 1px solid #9a8151;
+  background: #292a35;
+  color: inherit;
+  border-radius: .35rem;
+  cursor: pointer;
+  &:disabled { opacity: .5; cursor: not-allowed; }
+}
+
+.potion-picker { display: grid; gap: .55rem; }
+.potion-choice { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: .5rem; border-top: 1px solid rgba(189, 163, 106, .28); padding: .65rem 0; }
+.potion-detail { flex: 1 1 15rem; min-width: 0; display: grid; gap: .2rem; }
+.potion-detail p { margin: .2rem 0 0; }
+.potion-buttons { display: flex; flex-wrap: wrap; gap: .4rem; }

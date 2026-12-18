@@ -141,6 +141,9 @@
         </label>
       </div>
 
+      <app-common-action-grants-editor [value]="form.commonActionGrants" [feature]="false"
+        (valueChange)="form.commonActionGrants = $event" [disabled]="readOnly() || submitting()" />
+
       <section class="form-section">
         <header>
           <span class="eyebrow">Comportement</span>

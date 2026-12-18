@@ -1,3 +1,4 @@
+import type { CommonActionGrantConfiguration } from '@core/models/common-action-grant.model';
 import { FeatureTemporaryEffects } from './components/feature-temporary-effects/feature-temporary-effects';
 import { FeatureAffinities } from './components/feature-affinities/feature-affinities';
 import { FeatureModifiers } from './components/feature-modifiers/feature-modifiers';
@@ -28,6 +29,7 @@ import {
 } from '../../../../core/services/legacy-character-feature-api.service';
 
 interface FeatureForm {
+  commonActionGrants: CommonActionGrantConfiguration | null;
   iconId: number | null;
   iconUrl: string;
   slug: string;
@@ -325,7 +327,7 @@ export class FeatureDefinitionManager {
   protected readonly activationFilter =
     signal<FeatureActivationType | 'all'>('all');
   protected readonly loading = signal(true);
-  protected readonly submitting = signal(false);
+  public readonly submitting = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly success = signal<string | null>(null);
 
@@ -540,6 +542,7 @@ export class FeatureDefinitionManager {
     this.attackEffects = structuredClone((feature as CharacterFeatureDefinition & { attackEffects?: FeatureAttackEffect[] }).attackEffects ?? []);
     this.attackEffectsEdited = false;
     this.form = {
+      commonActionGrants: structuredClone(feature.commonActionGrants ?? null),
       iconId: feature.iconId ?? null,
       iconUrl: feature.iconUrl ?? '/assets/icons/reference-generic.svg',
       slug: feature.slug,
@@ -598,6 +601,7 @@ export class FeatureDefinitionManager {
         if (!copy.profileKey) { delete copy.profileKey; delete copy.rank; }
         return copy;
       }) } : {}),
+      commonActionGrants: this.form.commonActionGrants,
       slug: this.form.slug.trim(),
       iconId: this.form.iconId,
       name: this.form.name.trim(),
@@ -721,6 +725,7 @@ export class FeatureDefinitionManager {
 
   private emptyForm(): FeatureForm {
     return {
+      commonActionGrants: null,
       iconId: null,
       iconUrl: '/assets/icons/reference-generic.svg',
       slug: '',

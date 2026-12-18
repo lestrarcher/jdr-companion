@@ -1,17 +1,31 @@
 import { ChangeDetectionStrategy, Component, computed, ElementRef, inject, input, output, signal, viewChild } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { CharacterWeapon } from '@core/models/character-weapon.model';
+import { ActionIcon } from '../action-icon/action-icon';
+import { ruleArtUrl } from '../action-icon/action-art';
 import {
   CharacterMagicItemResponse,
   PublicCharacterMagicItemApiService,
 } from '@core/services/public-character-magic-item-api.service';
 
-@Component({selector:'app-character-weapons', standalone:true, templateUrl:'./character-weapons.html', styleUrl:'./character-weapons.scss', changeDetection:ChangeDetectionStrategy.OnPush})
+@Component({selector:'app-character-weapons', standalone:true, imports:[ActionIcon], templateUrl:'./character-weapons.html', styleUrl:'./character-weapons.scss', changeDetection:ChangeDetectionStrategy.OnPush})
 export class CharacterWeapons {
   readonly weapons = input.required<CharacterWeapon[]>();
   readonly accessToken = input('');
   readonly includeManeuvers = input(false);
   protected isManeuver(id: number | string): boolean { return this.includeManeuvers() && (id === 'turn-grapple' || id === 'turn-shove'); }
+  readonly actionIconOverrides = input<Readonly<Record<string, string>>>({});
+  // Only common actions in the attack panel, not ordinary inventory weapons.
+  protected actionArt(id: number | string): {url: string | undefined; defaultUrl?: string; fallback: string} | undefined {
+    if (!this.includeManeuvers()) return undefined;
+    switch (id) {
+      case 'turn-grapple': return {url: this.actionIconOverrides()['attack-grapple'], fallback: 'bi-hand-index'};
+      case 'turn-shove': return {url: this.actionIconOverrides()['attack-shove'], defaultUrl: ruleArtUrl('shove'), fallback: 'bi-arrow-right'};
+      case 'attack:unarmed': return {url: this.actionIconOverrides()['attack-unarmed'], defaultUrl: ruleArtUrl('unarmed'), fallback: 'bi-crosshair'};
+      case 'attack:improvised': return {url: this.actionIconOverrides()['attack-improvised'], defaultUrl: ruleArtUrl('improvised'), fallback: 'bi-crosshair'};
+      default: return undefined;
+    }
+  }
   readonly naturalForm = input(false);
   readonly readonly = input(false);
   readonly refreshRevision = input(0);

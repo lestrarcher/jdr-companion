@@ -1,3 +1,4 @@
+import type { CommonActionGrantConfiguration } from '@core/models/common-action-grant.model';
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { map, Observable } from 'rxjs';
@@ -118,6 +119,7 @@ export interface SubclassReference {
 }
 
 export interface FeatReference {
+  commonActionGrants?: CommonActionGrantConfiguration | null;
   iconId?: number | null;
   iconUrl?: string | null;
   iconName?: string | null;
@@ -249,6 +251,7 @@ export interface FeatListResponse {
 }
 
 export interface SaveFeatPayload {
+  commonActionGrants?: CommonActionGrantConfiguration | null;
   iconId?: number | null;
   slug: string;
   name: string;

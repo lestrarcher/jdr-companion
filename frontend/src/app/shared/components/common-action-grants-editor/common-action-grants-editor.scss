@@ -1,0 +1,25 @@
+:host { display: block; min-width: 0; }
+.grant-editor {
+  display: grid; gap: .75rem; margin-block: 1rem; padding: 1rem;
+  border: 1px solid rgba(168, 146, 98, .35); border-radius: .45rem;
+  header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
+  h3, p { margin: 0; }
+  p, small { font-size: .85rem; }
+}
+.grant-row {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .65rem;
+  padding: .8rem; border: 1px solid rgba(168, 146, 98, .25); border-radius: .35rem;
+  label { display: grid; gap: .3rem; font-size: .82rem; min-width: 0; }
+  select, input, textarea {
+    box-sizing: border-box; width: 100%; min-width: 0; background: #171922;
+    color: inherit; border: 1px solid rgba(168,146,98,.5); border-radius: .25rem;
+    padding: .45rem; font: inherit;
+  }
+  textarea { resize: vertical; }
+  .wide { grid-column: 1 / -1; }
+}
+.grant-button { color: inherit; background: transparent; padding: .4rem .65rem; border: 1px solid #927c51; border-radius: .3rem; cursor: pointer; }
+.grant-remove { align-self: end; justify-self: start; }
+.grant-checkbox { display: flex; align-items: flex-start; gap: .5rem; font-size: .85rem; }
+.grant-error { color: #e8a3a3; }
+button:disabled, input:disabled, select:disabled, textarea:disabled { opacity: .6; cursor: not-allowed; }

@@ -1,3 +1,4 @@
+import type { CommonActionGrantConfiguration } from '@core/models/common-action-grant.model';
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
@@ -73,6 +74,7 @@ export interface DamageAffinityDefinition {
   condition: string | null;
 }
 export interface CharacterFeatureDefinition {
+  commonActionGrants?: CommonActionGrantConfiguration | null;
   iconId?: number | null;
   iconUrl?: string;
   damageAffinities?: DamageAffinityDefinition[];
@@ -127,6 +129,7 @@ export interface FeatureRuleListResponse {
 }
 
 export interface SaveFeaturePayload {
+  commonActionGrants?: CommonActionGrantConfiguration | null;
   iconId?: number | null;
   damageAffinities?: DamageAffinityDefinition[];
   rollModifiers?: RollModifierDefinition[];

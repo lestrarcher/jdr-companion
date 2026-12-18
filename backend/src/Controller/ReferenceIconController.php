@@ -25,8 +25,12 @@ final class ReferenceIconController extends AbstractController
         $category = $request->query->getString('category');
         if ($category !== '' && !in_array($category, ReferenceIconLibrary::CATEGORIES, true)) return $this->json(['message'=>'Catégorie invalide.'], 422);
         $page = max(1, min(1000000, $request->query->getInt('page', 1)));
-        $rows = $db->fetchAllAssociative("SELECT * FROM reference_icon WHERE (:q = '' OR strpos(lower(name), lower(:q)) > 0) AND (:category = '' OR category = :category) ORDER BY name, id LIMIT 61 OFFSET ".(($page - 1) * 60), ['q'=>$q, 'category'=>$category]);
-        $total = (int)$db->fetchOne("SELECT COUNT(*) FROM reference_icon WHERE (:q = '' OR strpos(lower(name), lower(:q)) > 0) AND (:category = '' OR category = :category)", ['q'=>$q, 'category'=>$category]);
+        // An icon already classified as a spell/feature can also be used for a common action.
+        // Show it in Actions without duplicating it or moving it out of its original category.
+        $filter = "(:q = '' OR strpos(lower(name), lower(:q)) > 0) AND (:category = '' OR category = :category OR (:category = 'action' AND EXISTS (SELECT 1 FROM common_action_icon a WHERE a.icon_id = reference_icon.id)))";
+        $params = ['q'=>$q, 'category'=>$category];
+        $rows = $db->fetchAllAssociative("SELECT * FROM reference_icon WHERE ".$filter." ORDER BY name, id LIMIT 61 OFFSET ".(($page - 1) * 60), $params);
+        $total = (int)$db->fetchOne("SELECT COUNT(*) FROM reference_icon WHERE ".$filter, $params);
         return $this->json(['items'=>array_map(ReferenceIconLibrary::serialize(...), array_slice($rows, 0, 60)), 'hasMore'=>count($rows)>60, 'page'=>$page, 'pageSize'=>60, 'total'=>$total, 'canUpload'=>true, 'canManage'=>$this->isGranted(SpellCatalogue::ADMIN_ROLE)]);
     }
 
@@ -77,7 +81,7 @@ final class ReferenceIconController extends AbstractController
         try {
             if ($db->executeStatement('DELETE FROM reference_icon WHERE id = ?', [$id]) === 0) throw $this->createNotFoundException();
         } catch (ForeignKeyConstraintViolationException) {
-            return $this->json(['message' => 'Cette image est encore référencée par un sort, une capacité, un don ou un effet.'], 409);
+            return $this->json(['message' => 'Cette image est encore référencée par un sort, une capacité, un don, une action ou un effet.'], 409);
         }
         // Retain the file: concurrent imports may already reuse its content hash.
         return $this->json(['deleted' => true]);

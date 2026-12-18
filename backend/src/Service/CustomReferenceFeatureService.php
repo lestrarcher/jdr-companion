@@ -13,7 +13,7 @@ use Symfony\Component\HttpKernel\Exception\{BadRequestHttpException, ConflictHtt
 /** Personal feature definitions only. Assignments and runtime remain separate. */
 final class CustomReferenceFeatureService
 {
-    private const FIELDS = ['iconId' => 'icon_id', 'name' => 'name', 'description' => 'description', 'resourceDefinitionId' => 'resource_definition_id', 'attackEffects' => 'attack_effects', 'rollModifiers' => 'roll_modifiers', 'damageAffinities' => 'damage_affinities'];
+    private const FIELDS = ['commonActionGrants' => 'common_action_grants', 'iconId' => 'icon_id', 'name' => 'name', 'description' => 'description', 'resourceDefinitionId' => 'resource_definition_id', 'attackEffects' => 'attack_effects', 'rollModifiers' => 'roll_modifiers', 'damageAffinities' => 'damage_affinities'];
 
     public function __construct(private readonly Connection $db) {}
 
@@ -58,6 +58,7 @@ final class CustomReferenceFeatureService
             if (!is_string($activation) || FeatureActivationType::tryFrom($activation)===null || !is_bool($visible)) throw new BadRequestHttpException('Activation ou visibilité invalide.');
             unset($payload['activationType'],$payload['visible']);
             $current=['name'=>$row['name']??'','description'=>$row['description']??null,'resourceDefinitionId'=>isset($row['resource_definition_id'])?(int)$row['resource_definition_id']:null];
+            $current['commonActionGrants'] = $this->commonActionGrants($row ?? []);
             $current['damageAffinities'] = $this->damageAffinities($row ?? []);
             $current['rollModifiers'] = $this->rollModifiers($row ?? []);
             $current['iconId'] = isset($row['icon_id']) ? (int)$row['icon_id'] : null;
@@ -72,8 +73,10 @@ final class CustomReferenceFeatureService
                 throw new ConflictHttpException('Cette capacité est utilisée : sa relation à une ressource est figée.');
             }
             $this->validateResource($data['resourceDefinitionId'],$actor);
+            $this->validateGrantResource($data);
             if ($official && $data['resourceDefinitionId']!==null && !$this->db->fetchOne("SELECT 1 FROM trackable_resource_definition WHERE id=? AND origin='OFFICIAL' AND owner_id IS NULL",[$data['resourceDefinitionId']])) throw new BadRequestHttpException('Une capacité officielle exige une ressource officielle.');
             $columns=['name'=>$data['name'],'description'=>$data['description'],'resource_definition_id'=>$data['resourceDefinitionId'],'activation_type'=>$activation,'visible'=>$visible?'true':'false','updated_at'=>$this->now()];
+            $columns['common_action_grants'] = $data['commonActionGrants'] === null ? null : json_encode($data['commonActionGrants'], JSON_THROW_ON_ERROR);
             $columns['damage_affinities'] = json_encode($data['damageAffinities'], JSON_THROW_ON_ERROR);
             $columns['roll_modifiers'] = json_encode($data['rollModifiers'], JSON_THROW_ON_ERROR);
             $columns['icon_id'] = $data['iconId'];
@@ -109,13 +112,14 @@ final class CustomReferenceFeatureService
             return $this->db->transactional(function () use ($data, $owner): array {
                 $this->lockUsage();
                 $this->validateResource($data['resourceDefinitionId'], $owner);
+                $this->validateGrantResource($data);
                 $id = $this->db->fetchOne(
                     'INSERT INTO character_feature_definition
-                     (slug, name, description, activation_type, visible, custom, origin, owner_id, resource_definition_id, created_at, updated_at, attack_effects, roll_modifiers, damage_affinities, icon_id)
-                     VALUES (?, ?, ?, ?, true, true, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id',
+                     (slug, name, description, activation_type, visible, custom, origin, owner_id, resource_definition_id, created_at, updated_at, attack_effects, roll_modifiers, damage_affinities, icon_id, common_action_grants)
+                     VALUES (?, ?, ?, ?, true, true, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id',
                     ['custom-'.bin2hex(random_bytes(16)), $data['name'], $data['description'],
                         FeatureActivationType::Passive->value, 'CUSTOM', $owner->getId(),
-                        $data['resourceDefinitionId'], $this->now(), $this->now(), $data['attackEffects'] === null ? null : json_encode($data['attackEffects'], JSON_THROW_ON_ERROR), json_encode($data['rollModifiers'], JSON_THROW_ON_ERROR), json_encode($data['damageAffinities'], JSON_THROW_ON_ERROR), $data['iconId']],
+                        $data['resourceDefinitionId'], $this->now(), $this->now(), $data['attackEffects'] === null ? null : json_encode($data['attackEffects'], JSON_THROW_ON_ERROR), json_encode($data['rollModifiers'], JSON_THROW_ON_ERROR), json_encode($data['damageAffinities'], JSON_THROW_ON_ERROR), $data['iconId'], $data['commonActionGrants'] === null ? null : json_encode($data['commonActionGrants'], JSON_THROW_ON_ERROR)],
                 );
                 return $this->get((int) $id, $owner);
             });
@@ -131,6 +135,7 @@ final class CustomReferenceFeatureService
             $this->lockUsage();
             $row = $this->owned($id, $owner);
             $current = [
+                'commonActionGrants' => $this->commonActionGrants($row),
                 'iconId' => isset($row['icon_id']) ? (int)$row['icon_id'] : null,
                 'name' => $row['name'], 'description' => $row['description'],
                 'attackEffects' => $this->attackEffects($row),
@@ -147,7 +152,9 @@ final class CustomReferenceFeatureService
                 throw new ConflictHttpException('Cette capacité est utilisée : sa relation à une ressource est figée.');
             }
             $this->validateResource($data['resourceDefinitionId'], $owner);
+            $this->validateGrantResource($data);
             $this->db->update('character_feature_definition', [
+                'common_action_grants' => $data['commonActionGrants'] === null ? null : json_encode($data['commonActionGrants'], JSON_THROW_ON_ERROR),
                 'icon_id' => $data['iconId'],
                 'name' => $data['name'], 'description' => $data['description'],
                 'roll_modifiers' => json_encode($data['rollModifiers'], JSON_THROW_ON_ERROR),
@@ -224,8 +231,9 @@ final class CustomReferenceFeatureService
         if (array_diff(array_keys($payload), array_keys(self::FIELDS)) !== []) {
             throw new BadRequestHttpException('Le payload contient un champ inconnu ou interdit.');
         }
-        $data = array_replace(['iconId' => null, 'attackEffects' => null, 'rollModifiers' => [], 'damageAffinities' => []], $current, $payload);
+        $data = array_replace(['commonActionGrants' => null, 'iconId' => null, 'attackEffects' => null, 'rollModifiers' => [], 'damageAffinities' => []], $current, $payload);
         try {
+            $data['commonActionGrants'] = CommonActionGrantSchema::validate($data['commonActionGrants']);
             $data['damageAffinities'] = DamageAffinitySchema::validate($data['damageAffinities']);
             $data['rollModifiers'] = RollModifierSchema::validate($data['rollModifiers']);
             if ($data['attackEffects'] !== null) $data['attackEffects'] = FeatureAttackEffectSchema::validate($data['attackEffects']);
@@ -258,6 +266,7 @@ final class CustomReferenceFeatureService
             'id' => (int) $row['id'], 'name' => $row['name'], 'description' => $row['description'], 'slug' => $row['slug'],
             'iconId' => isset($row['icon_id']) ? (int)$row['icon_id'] : null,
             'iconUrl' => isset($row['icon_filename']) ? '/api/reference/icons/image/'.$row['icon_filename'] : ReferenceIconLibrary::GENERIC_URL,
+            'commonActionGrants' => $this->commonActionGrants($row),
             'attackEffects' => $this->attackEffects($row),
             'rollModifiers' => $this->rollModifiers($row),
                 'damageAffinities' => $this->damageAffinities($row),
@@ -266,6 +275,20 @@ final class CustomReferenceFeatureService
                 'slug' => $row['linked_slug'], 'origin' => $row['linked_origin'],
             ],
         ];
+    }
+
+    private function commonActionGrants(array $row): ?array
+    {
+        return isset($row['common_action_grants']) ? json_decode($row['common_action_grants'], true, 512, JSON_THROW_ON_ERROR) : null;
+    }
+
+    private function validateGrantResource(array $data): void
+    {
+        if (!CommonActionGrantSchema::requiresCounter($data['commonActionGrants'])) return;
+        $id = $data['resourceDefinitionId'];
+        if ($id === null || $this->db->fetchOne('SELECT consumption_type FROM trackable_resource_definition WHERE id=?', [$id]) !== 'counter') {
+            throw new BadRequestHttpException('Une action payante exige une ressource liée de type compteur.');
+        }
     }
 
     private function damageAffinities(array $row): array

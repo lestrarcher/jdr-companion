@@ -1,11 +1,11 @@
 <section class="turn-panel" aria-label="À mon tour">
   <h2>À mon tour</h2>
   @if (wildShapeActive()) { <p>Forme sauvage active : vérifiez que votre forme physique permet chaque action et capacité. Vous ne pouvez parler que si la forme en est capable.</p> }
-  @for (section of sections; track section.id) {
+  @for (section of sections(); track section.id) {
     @if (section.id === 'reaction') { <h2>Hors tour</h2> }
-    @if ((section.id !== 'free' && section.id !== 'special') || featuresBySection()[section.id]?.length) {
+    @if ((section.id !== 'free' && section.id !== 'special') || featuresBySection()[section.id]?.length || section.rules.length) {
       <details class="turn-section" [attr.data-kind]="section.id" open>
-        <summary class="turn-heading"><i class="bi" [class]="section.icon" aria-hidden="true"></i> {{ section.name }}</summary>
+        <summary class="turn-heading"><app-action-icon class="turn-heading-icon" [src]="sectionIconOverride(section.id)" [defaultSrc]="sectionArtUrl(section.id)" [fallback]="section.icon" /> {{ section.name }}</summary>
         <div class="turn-content">
           @if (section.id === 'movement') {
             <div class="speed-list">
@@ -16,18 +16,18 @@
           }
           <div class="turn-cards">
             @for (rule of section.rules; track rule.id) {
-              @if (rule.id !== 'cast' && rule.id !== 'grapple' && rule.id !== 'shove' && rule.id !== 'bonus-rule' && (!wildShapeActive() || rule.id !== 'two-weapons')) {
-                <button type="button" class="turn-card" (click)="openRule(rule, section.id, detail)"><i class="bi" [class]="ruleIcon(rule.id)" aria-hidden="true"></i><span>{{ rule.name }}</span></button>
+              @if (rule.id !== 'cast' && rule.id !== 'grapple' && (rule.id !== 'shove' || section.id !== 'action' || rule.grants?.length) && rule.id !== 'bonus-rule' && (!wildShapeActive() || rule.id !== 'two-weapons')) {
+                <button type="button" class="turn-card" (click)="openRule(rule, section.id, detail)">@if (rule.grantedOnly && rule.grants?.length === 1 && rule.grants[0].cost > 0) { @if (grantResource(rule.grants[0]); as resource) { <small class="turn-counter">{{ resource.currentValue }} / {{ resource.maximumValue }}</small> } }<app-action-icon [src]="ruleIconOverride(rule.id, section.id)" [defaultSrc]="ruleArtUrl(rule.id, section.id)" [fallbackSrc]="ruleArtUrl(rule.id)" [fallback]="ruleIcon(rule.id)" /><span>{{ rule.name }}</span></button>
               }
             }
             @if (section.id === 'movement') {
-              <button type="button" class="turn-card" (click)="openRule(jumpRule, section.id, detail)"><i class="bi bi-arrow-up-right" aria-hidden="true"></i><span>Sauter</span></button>
+              <button type="button" class="turn-card" (click)="openRule(jumpRule, section.id, detail)"><app-action-icon [src]="ruleIconOverride(jumpRule.id, section.id)" [defaultSrc]="ruleArtUrl(jumpRule.id, section.id)" [fallback]="ruleIcon(jumpRule.id)" /><span>Sauter</span></button>
               @for (rule of movementRules; track rule.id) {
-                <button type="button" class="turn-card" (click)="openRule(rule, section.id, detail)"><i class="bi" [class]="ruleIcon(rule.id)" aria-hidden="true"></i><span>{{ rule.name }}</span></button>
+                <button type="button" class="turn-card" (click)="openRule(rule, section.id, detail)"><app-action-icon [src]="ruleIconOverride(rule.id, section.id)" [defaultSrc]="ruleArtUrl(rule.id, section.id)" [fallbackSrc]="ruleArtUrl(rule.id)" [fallback]="ruleIcon(rule.id)" /><span>{{ rule.name }}</span></button>
               }
             }
             @if (section.id === 'bonus' && wildShapeActive()) {
-              <button type="button" class="turn-card" (click)="openRule(revertRule, section.id, detail)"><i class="bi bi-arrow-return-left" aria-hidden="true"></i><span>{{ revertRule.name }}</span></button>
+              <button type="button" class="turn-card" (click)="openRule(revertRule, section.id, detail)"><app-action-icon [src]="ruleIconOverride(revertRule.id, section.id)" [defaultSrc]="ruleArtUrl(revertRule.id, section.id)" [fallback]="ruleIcon(revertRule.id)" /><span>{{ revertRule.name }}</span></button>
             }
             @for (feature of featuresBySection()[section.id] ?? []; track feature.id) {
               <button type="button" class="turn-card" (click)="openFeature(feature, section.id, detail)">
@@ -50,13 +50,62 @@
     }
   }
 </section>
-<dialog #detail class="turn-dialog" [attr.data-kind]="selected()?.kind" [class.attack-dialog]="selected()?.rule?.id === 'attack'" aria-labelledby="turn-detail-title" (close)="selected.set(null)" (click)="$event.target === detail && detail.close()">
+<dialog #detail class="turn-dialog" [attr.data-kind]="selected()?.kind" [class.attack-dialog]="selectedRule()?.id === 'attack' && !selectedRule()?.grantedOnly" aria-labelledby="turn-detail-title" (close)="selected.set(null)" (click)="$event.target === detail && detail.close()">
   <div class="dialog-body">
     <button type="button" class="close-button" aria-label="Fermer" (click)="detail.close()">×</button>
-    @if (selected()?.rule; as rule) {
-      <h2 id="turn-detail-title">{{ rule.name }}</h2>
-      @if (rule.id !== 'attack') { <p>{{ rule.description }}</p> }
-      @if (rule.id === 'attack') {
+    @if (selectedRule(); as rule) {
+      <h2 id="turn-detail-title"><app-action-icon class="turn-detail-icon" [src]="ruleIconOverride(rule.id, selected()?.kind ?? '')" [defaultSrc]="ruleArtUrl(rule.id, selected()?.kind)" [fallbackSrc]="ruleArtUrl(rule.id)" [fallback]="ruleIcon(rule.id)" /> {{ rule.name }}</h2>
+      @if (rule.id !== 'attack' && !(rule.grantedOnly && rule.id === 'shove')) { <p>{{ rule.description }}</p> }
+      @if (rule.id === 'drink-potion') {
+        <section class="potion-picker">
+          @if (potionsLoading()) { <p role="status">Chargement des potions…</p> }
+          @else {
+            @if (potionError()) {
+              <p role="alert">{{ potionError() }}</p>
+              <button type="button" class="grant-spend" [disabled]="potionBusy()" (click)="loadPotions()">Actualiser l’inventaire</button>
+            } @else {
+              @if (potionSuccess()) { <p role="status">{{ potionSuccess() }}</p> }
+              @if (wildShapeActive()) { <p>En forme sauvage, vérifiez que votre forme peut boire et que la potion est accessible.</p> }
+              @for (potion of potions(); track potion.id) {
+                <div class="potion-choice">
+                  <div class="potion-detail">
+                    <strong>{{ potion.magicItem.name }}</strong>
+                    <small>Quantité : {{ potion.quantity }}</small>
+                    @if (potion.magicItem.description) { <p class="feature-description">{{ potion.magicItem.description }}</p> }
+                  </div>
+                  @if (potionPending() === potion.id) {
+                    <div class="potion-buttons">
+                      <button type="button" class="grant-spend" [disabled]="!canConsumePotion()" (click)="confirmPotion()">Confirmer (−1)</button>
+                      <button type="button" class="grant-spend" (click)="potionPending.set(null)">Annuler</button>
+                    </div>
+                  } @else {
+                    <button type="button" class="grant-spend" [disabled]="!canConsumePotion()" (click)="askPotion(potion.id)">Boire</button>
+                  }
+                </div>
+              } @empty { <p>Aucune potion dans l’inventaire.</p> }
+              @if (potionBusy()) { <p role="status">Consommation en cours…</p> }
+            }
+          }
+        </section>
+      }
+      @if (rule.id === 'shove' && selected()?.kind === 'bonus') {
+        <p>Bonus d’Athlétisme : <strong>{{ athleticsLabel() }}</strong></p>
+      }
+      @for (source of rule.grants ?? []; track source.key) {
+        <section class="granted-action-source">
+          <h3>Disponible grâce à {{ source.name }}</h3>
+          @if (source.condition) { <p><strong>Condition à vérifier :</strong> {{ source.condition }}</p> }
+          @if (source.effect) { <p>{{ source.effect }}</p> }
+          @if (source.cost > 0) {
+            @if (grantResource(source); as resource) {
+              <p>{{ resource.name }} : {{ resource.currentValue }} / {{ resource.maximumValue }}</p>
+              <button type="button" class="grant-spend" [disabled]="!canSpendGrant(source)" (click)="spendGrant(source.key, detail)">Dépenser {{ source.cost }} — {{ resource.name }}</button>
+              @if (!canSpendGrant(source)) { <small>Consommation indisponible (ressource insuffisante, non compatible ou lecture seule).</small> }
+            } @else { <p>Ressource liée indisponible : {{ source.resource?.name || 'non renseignée' }}.</p> }
+          }
+        </section>
+      }
+      @if (rule.id === 'attack' && !rule.grantedOnly) {
         @if (wildShapeActive()) {
           <p>Attaques de la forme : consulter les règles propres à la bête (Attaques multiples distinctes de l’action Attaquer).</p>
         } @else {
@@ -64,7 +113,7 @@
           @if (pactAttack() && attackCount() < 2) { <p>2 attaques avec l’arme de pacte (Lame assoiffée).</p> }
         }
         <h3>{{ wildShapeActive() ? 'Attaques naturelles' : 'Armes' }}</h3>
-        <app-character-weapons [weapons]="attackRows()" [includeManeuvers]="true" [naturalForm]="wildShapeActive()" [accessToken]="accessToken()" [readonly]="readonly()" (chargesChanged)="chargesChanged.emit()" />
+        <app-character-weapons [weapons]="attackRows()" [includeManeuvers]="true" [actionIconOverrides]="commonActionIconUrls()" [naturalForm]="wildShapeActive()" [accessToken]="accessToken()" [readonly]="readonly()" (chargesChanged)="chargesChanged.emit()" />
       }
       @if ((rule.id === 'opportunity' || rule.id === 'attack') && divineSmite()) {
         <h3>Châtiment divin</h3>
@@ -101,7 +150,7 @@
       @if (feature.temporaryEffect; as action) {
         <app-temporary-effect-activation [activation]="action" [readonly]="readonly() || castingDisabled()" (activated)="effectActivated.emit($event)" />
       }
-    }
+    } @else { <p>Cette action n’est plus disponible.</p> }
   </div>
 </dialog>
 

@@ -1,0 +1,30 @@
+<section class="common-action-manager" aria-label="Icônes des actions communes">
+  <header>
+    <div><h2>Actions communes</h2><p>Choisissez les icônes affichées dans « À mon tour ». Les règles et les actions disponibles ne changent pas.</p></div>
+    <button class="secondary-button" type="button" [disabled]="api.loading() || saving() !== null" (click)="api.refresh()">Actualiser</button>
+  </header>
+  @if (readOnly()) { <p>Les modifications sont réservées aux administrateurs du référentiel officiel.</p> }
+  @if (api.error()) { <p role="alert" class="message--error">{{ api.error() }}</p> }
+  @if (saveError()) { <p role="alert" class="message--error">{{ saveError() }}</p> }
+  @if (message()) { <p role="status">{{ message() }}</p> }
+  @if (api.loading()) { <p role="status">Chargement…</p> }
+  @for (group of groups(); track group.name) {
+    <section class="action-group">
+      <h3>{{ group.name }}</h3>
+      <div class="action-grid">
+        @for (entry of group.items; track entry.key) {
+          <article class="action-row">
+            <h4>{{ entry.name }}</h4>
+            <app-reference-icon-picker category="action"
+              [value]="entry.iconId"
+              [previewUrl]="entry.iconUrl || defaultArt(entry.key) || '/assets/icons/reference-generic.svg'"
+              [previewFallbackUrl]="fallbackArt(entry.key) || '/assets/icons/reference-generic.svg'"
+              [iconName]="entry.iconName || 'Icône par défaut'"
+              [disabled]="readOnly() || api.loading() || saving() !== null"
+              (selection)="choose(entry, $event)" />
+          </article>
+        }
+      </div>
+    </section>
+  }
+</section>

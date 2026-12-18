@@ -1,3 +1,4 @@
+import type { CommonActionGrantConfiguration } from '@core/models/common-action-grant.model';
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable, map } from 'rxjs';
@@ -97,6 +98,7 @@ export interface CharacterAbilityAdjustment {
 export type AbilityAdjustmentPayload = Pick<CharacterAbilityAdjustment, 'ability' | 'value' | 'label' | 'description'>;
 
 export interface CharacterFeatSummary {
+  commonActionGrants?: CommonActionGrantConfiguration | null;
   iconId?: number | null;
   iconUrl?: string | null;
   iconName?: string | null;
@@ -164,6 +166,7 @@ export interface ConditionalModifier {
 }
 
 export interface CharacterFeatureSummary {
+  commonActionGrants?: CommonActionGrantConfiguration | null;
   iconId?: number | null;
   iconUrl?: string;
   temporaryEffect?: TemporaryEffectActivation;

@@ -41,6 +41,21 @@ describe('Grant casting configuration', () => {
     expect(saved.iconId).toBe(12);
     component.startCreation(); expect(component.form.iconId).toBeNull();
   });
+  it('keeps action grants in the draft and saves or removes them with the capability', () => {
+    const {component, api} = setup();
+    component.editProficiencies = vi.fn(); component.loadFeatureAssignments = vi.fn();
+    const configuration = {hideParent:true, grants:[{action:'dash', section:'bonus', cost:0, condition:'', effect:''}]};
+    const saved = {...component.features()[0], commonActionGrants:configuration};
+    component.selectFeature(saved);
+    expect(component.form.commonActionGrants).toEqual(configuration);
+    expect(component.form.commonActionGrants).not.toBe(configuration);
+    const update = vi.fn((_id, payload) => of({feature:{...saved,...payload}}));
+    (api as any).updateFeature = update;
+    component.save();
+    expect(update).toHaveBeenLastCalledWith(1, expect.objectContaining({commonActionGrants:configuration}));
+    component.form.commonActionGrants = null; component.save();
+    expect(update).toHaveBeenLastCalledWith(1, expect.objectContaining({commonActionGrants:null}));
+  });
   it('keeps modifiers in the parent draft and saves them with the feature', () => {
     const {fixture, component, api} = setup();
     const saved = {...component.features()[0], rollModifiers:[{key:'intuition',type:'skill-advantage',scope:'insight'}]};

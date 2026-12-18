@@ -286,6 +286,7 @@ final readonly class CharacterProfileSerializer
         return [
             'id' => $characterFeat->getId(),
             'featId' => $feat->getId(),
+            'commonActionGrants' => $feat->getCommonActionGrants(),
             'slug' => $feat->getSlug(),
             'name' => $feat->getName(),
             'description' => $feat->getDescription(),
@@ -320,6 +321,7 @@ final readonly class CharacterProfileSerializer
             'name' => $feature->getName(),
             'description' => self::appendDescription($feature->getDescription(), $presentation['descriptionAppendix'] ?? ''),
             'activationType' => $feature->getActivationType()->value,
+            'commonActionGrants' => $feature->getCommonActionGrants(),
             'visible' => $feature->isVisible(),
             'custom' => $feature->isCustom(),
             'sourceType' => $rule->sourceType(),

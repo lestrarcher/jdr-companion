@@ -4,7 +4,12 @@
     <tbody>
       @for (weapon of weapons(); track weapon.id) {
         <tr>
-          <th scope="row">{{ weapon.name }}</th>
+          <th scope="row">
+            @if (actionArt(weapon.id); as art) {
+              <app-action-icon class="weapon-action-icon" [src]="art.url" [defaultSrc]="art.defaultUrl" [fallback]="art.fallback" />
+            }
+            {{ weapon.name }}
+          </th>
           <td class="attack" [class.maneuver]="isManeuver(weapon.id)">{{ attackLabel(weapon.attackBonus) }}</td>
           <td class="damage">{{ weapon.damage ?? '—' }}</td>
           <td class="details-control"><button type="button" class="details-toggle" [attr.aria-label]="'Afficher les détails de ' + weapon.name" aria-haspopup="dialog" (click)="toggleDetails(weapon.id)"><span class="desktop-details" aria-hidden="true">+</span><span class="mobile-details" aria-hidden="true">Détails ›</span></button></td>
@@ -20,7 +25,12 @@
     <header>
       <div>
         <small>{{ isManeuver(weapon.id) ? 'Manœuvre' : naturalForm() ? 'Arme naturelle' : 'Arme' }} @if (itemsById().get(weapon.id); as owned) { · {{ rarityLabel(owned.magicItem.rarity) }} }</small>
-        <h2 id="weapon-dialog-title">{{ weapon.name }}</h2>
+        <h2 id="weapon-dialog-title">
+          @if (actionArt(weapon.id); as art) {
+            <app-action-icon class="weapon-action-icon" [src]="art.url" [defaultSrc]="art.defaultUrl" [fallback]="art.fallback" />
+          }
+          {{ weapon.name }}
+        </h2>
         @if (itemsById().get(weapon.id); as owned) {
           <p class="weapon-meta">{{ owned.magicItem.category }} @if (owned.magicItem.requiresAttunement) { · Harmonisation {{ owned.attuned ? 'active' : 'requise' }} }</p>
         }

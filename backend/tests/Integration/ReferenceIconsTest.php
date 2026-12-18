@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Tests\Integration;
 
-use App\Controller\{ReferenceIconController, TemporaryEffectLibraryController};
+use App\Controller\{CommonActionIconController, ReferenceIconController, TemporaryEffectLibraryController};
 use App\Entity\{SpellDefinition, User};
 use App\Enum\SpellSchool;
-use App\Service\{MediaStorageService, ReferenceIconLibrary, SpellCatalogue};
+use App\Service\{CommonActionIconCatalogue, MediaStorageService, ReferenceIconLibrary, SpellCatalogue};
 use Doctrine\ORM\Tools\SchemaTool;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\{Request, File\UploadedFile};
@@ -71,6 +71,147 @@ final class ReferenceIconsTest extends TestCase
         $request = new Request(request: ['name'=>$name, 'category'=>'spell'], files: ['file'=>$this->file($format)]);
         $response = $this->service(ReferenceIconController::class)->upload($request, $this->db, new MediaStorageService($this->root));
         return [$response->getStatusCode(), json_decode($response->getContent(), true)];
+    }
+
+    public function testCommonActionIconsArePublicButOnlyAdminsCanChangeThem(): void
+    {
+        $icon = $this->import()[1]['item'];
+        $catalogue = new CommonActionIconCatalogue($this->db, new ReferenceIconLibrary($this->db));
+        $controller = $this->service(CommonActionIconController::class);
+        $getRow = static function (array $items, string $key): array {
+            return array_values(array_filter($items, static fn (array $item): bool => $item['key'] === $key))[0];
+        };
+        $this->login(null);
+        $list = json_decode($controller->list($catalogue)->getContent(), true);
+        self::assertNull($getRow($list['items'], 'action-dash')['iconId']);
+        $this->login($this->gm);
+        try {
+            $controller->update('action-dash', $this->request(['iconId'=>$icon['id']]), $catalogue);
+            self::fail('Non-admin edited an official action');
+        } catch (\Symfony\Component\Security\Core\Exception\AccessDeniedException) {}
+        $this->login($this->admin);
+        self::assertSame(422, $controller->update('action-dash', $this->request(['iconId'=>null, 'name'=>'Not editable']), $catalogue)->getStatusCode());
+        try {
+            $catalogue->set('not-a-real-action', $icon['id']);
+            self::fail('Unknown action accepted');
+        } catch (\Symfony\Component\HttpKernel\Exception\NotFoundHttpException) {}
+        try {
+            $catalogue->set('action-dash', 999999);
+            self::fail('Unknown icon accepted');
+        } catch (\Symfony\Component\HttpKernel\Exception\BadRequestHttpException) {}
+        $saved = json_decode($controller->update('action-dash', $this->request(['iconId'=>$icon['id']]), $catalogue)->getContent(), true);
+        self::assertSame($icon['url'], $saved['item']['iconUrl']);
+        self::assertNull($getRow($catalogue->all(), 'bonus-dash')['iconId']);
+        $catalogue->set('bonus-dash', $icon['id']);
+        $uses = (new ReferenceIconLibrary($this->db))->usages($icon['id'], $this->gm);
+        self::assertCount(2, array_filter($uses['items'], static fn (array $item): bool => $item['type'] === 'action'));
+        $this->db->beginTransaction();
+        self::assertSame(409, $this->service(ReferenceIconController::class)->delete($icon['id'], $this->db)->getStatusCode());
+        $this->db->rollBack();
+        self::assertNull($catalogue->set('action-dash', null)['iconId']);
+        self::assertSame($icon['id'], $getRow($catalogue->all(), 'bonus-dash')['iconId']);
+        $catalogue->set('bonus-dash', null);
+        self::assertSame(200, $this->service(ReferenceIconController::class)->delete($icon['id'], $this->db)->getStatusCode());
+    }
+
+    public function testImportActionIconsIsRepeatableAndPreservesExistingIconMetadataAndAssociations(): void
+    {
+        $directory = $this->root.'/actions';
+        mkdir($directory);
+        $files = [
+            'attack.webp', 'dash.webp', 'disengage.webp', 'dodge.png', 'help.webp', 'hide.webp',
+            'search.webp', 'off-hand-attack.webp', 'jump.webp', 'difficult-terrain.webp',
+            'shove.webp', 'unarmed-strike.webp', 'improvised-weapon.webp', 'action.webp',
+            'bonus-action.webp', 'reaction.webp', 'movement.webp', 'bonus-dash.webp',
+        ];
+        foreach ($files as $index => $file) {
+            $image = imagecreatetruecolor(16 + $index, 16);
+            imagefill($image, 0, 0, imagecolorallocate($image, $index * 10, 0, 0));
+            str_ends_with($file, '.png') ? imagepng($image, $directory.'/'.$file) : imagewebp($image, $directory.'/'.$file);
+            imagedestroy($image);
+        }
+        $storage = new MediaStorageService($this->root);
+        $copy = $this->root.'/existing-hide.webp';
+        copy($directory.'/hide.webp', $copy);
+        $controller = $this->service(ReferenceIconController::class);
+        $response = $controller->upload(new Request(request: ['name'=>'Ruse — Se cacher', 'category'=>'feature'], files: [
+            'file'=>new UploadedFile($copy, 'hide.webp', test: true),
+        ]), $this->db, $storage);
+        $existing = json_decode($response->getContent(), true)['item'];
+        $catalogue = new CommonActionIconCatalogue($this->db, new ReferenceIconLibrary($this->db));
+        $catalogue->set('action-dash', $existing['id']);
+        $command = new \App\Command\ImportActionIconsCommand($this->db, $storage);
+        $tester = new \Symfony\Component\Console\Tester\CommandTester($command);
+        $arguments = ['directory'=>$directory, '--associate'=>true];
+
+        self::assertSame(0, $tester->execute($arguments));
+        self::assertSame(1, (int)$this->db->fetchOne('SELECT COUNT(*) FROM reference_icon'));
+        self::assertSame(1, (int)$this->db->fetchOne('SELECT COUNT(*) FROM common_action_icon'));
+        self::assertFileExists($directory.'/hide.webp');
+
+        self::assertSame(0, $tester->execute($arguments + ['--apply'=>true]));
+        self::assertSame(count($files), (int)$this->db->fetchOne('SELECT COUNT(*) FROM reference_icon'));
+        self::assertSame($existing['id'], (int)$this->db->fetchOne("SELECT icon_id FROM common_action_icon WHERE action_key='action-dash'"));
+        self::assertSame($existing['id'], (int)$this->db->fetchOne("SELECT icon_id FROM common_action_icon WHERE action_key='bonus-hide'"));
+        self::assertSame('feature', $this->db->fetchOne('SELECT category FROM reference_icon WHERE id=?', [$existing['id']]));
+        self::assertSame('Ruse — Se cacher', $this->db->fetchOne('SELECT name FROM reference_icon WHERE id=?', [$existing['id']]));
+        self::assertSame(0, (int)$this->db->fetchOne("SELECT COUNT(*) FROM common_action_icon WHERE action_key IN ('movement-stand','reaction-opportunity','bonus-disengage','bonus-drink-potion')"));
+
+        $actions = json_decode($controller->list(new Request(query: ['category'=>'action']), $this->db)->getContent(), true);
+        self::assertSame(count($files), $actions['total']);
+        self::assertContains($existing['id'], array_column($actions['items'], 'id'));
+        $features = json_decode($controller->list(new Request(query: ['category'=>'feature']), $this->db)->getContent(), true);
+        self::assertSame([$existing['id']], array_column($features['items'], 'id'));
+
+        $associations = (int)$this->db->fetchOne('SELECT COUNT(*) FROM common_action_icon');
+        self::assertSame(0, $tester->execute($arguments + ['--apply'=>true]));
+        self::assertSame(count($files), (int)$this->db->fetchOne('SELECT COUNT(*) FROM reference_icon'));
+        self::assertSame($associations, (int)$this->db->fetchOne('SELECT COUNT(*) FROM common_action_icon'));
+        foreach ($files as $file) self::assertFileExists($directory.'/'.$file);
+
+        file_put_contents($directory.'/dash.webp', 'not an image');
+        $this->expectException(\InvalidArgumentException::class);
+        $tester->execute($arguments + ['--apply'=>true]);
+    }
+
+    public function testCommonActionGrantConfigurationsPersistAndReachTheCharacterProfile(): void
+    {
+        $service = new \App\Service\CustomReferenceFeatureService($this->db);
+        $grant = ['action'=>'dash', 'section'=>'bonus', 'cost'=>0, 'condition'=>'', 'effect'=>''];
+        $configuration = ['hideParent'=>true, 'grants'=>[$grant]];
+        $created = $service->saveEditor(null, ['slug'=>'fixture-grants','name'=>'Fixture', 'commonActionGrants'=>$configuration], $this->admin, true);
+        self::assertSame($configuration, $created['commonActionGrants']);
+        self::assertSame($configuration, $service->saveEditor($created['id'], ['name'=>'Renamed'], $this->admin, true)['commonActionGrants']);
+        $entity = $this->em->find(\App\Entity\CharacterFeatureDefinition::class, $created['id']);
+        $class = new \App\Entity\CharacterClass('fixture-grants','Fixture',8,3);
+        $this->em->persist($class); $this->em->flush();
+        $view = (new \ReflectionMethod(\App\Service\CharacterProfileSerializer::class, 'serializeFeature'))
+            ->invoke($this->service(\App\Service\CharacterProfileSerializer::class), \App\Entity\CharacterFeatureRule::forClass($entity,$class,1));
+        self::assertSame($configuration, $view['commonActionGrants']);
+        try {
+            $service->saveEditor($created['id'], ['commonActionGrants'=>['hideParent'=>true,'grants'=>[array_replace($grant,['cost'=>1])]]], $this->admin, true);
+            self::fail('Paid action accepted without a counter');
+        } catch (\Symfony\Component\HttpKernel\Exception\BadRequestHttpException) {}
+        self::assertNull($service->saveEditor($created['id'], ['commonActionGrants'=>null], $this->admin, true)['commonActionGrants']);
+        $private = $service->create(['name'=>'Private grant','commonActionGrants'=>$configuration], $this->gm);
+        self::assertSame($configuration, $private['commonActionGrants']);
+        self::assertNull($service->patch($private['id'], ['commonActionGrants'=>null], $this->gm)['commonActionGrants']);
+
+        $catalogue = $this->service(\App\Service\CustomReferenceCatalogueService::class);
+        $feat = $catalogue->saveEditor('feats', null, ['slug'=>'fixture-feat-grants','name'=>'Feat'], $this->admin, true);
+        $featEntity = $this->em->find(\App\Entity\Feat::class, $feat['id']);
+        $this->em->persist(\App\Entity\CharacterFeatureRule::forFeat($entity, $featEntity));
+        $this->em->flush();
+        $featConfiguration = ['hideParent'=>false, 'grants'=>[$grant]];
+        self::assertSame($featConfiguration, $catalogue->saveEditor('feats', $feat['id'], ['commonActionGrants'=>$featConfiguration], $this->admin, true)['commonActionGrants']);
+        $campaign = new \App\Entity\Campaign($this->gm, 'grant-campaign', 'Fixture');
+        $character = new \App\Entity\Character($campaign, 'grant-character', 'Fixture', \App\Entity\Character::TYPE_PLAYER);
+        $view = (new \ReflectionMethod(\App\Service\CharacterProfileSerializer::class, 'serializeFeat'))
+            ->invoke($this->service(\App\Service\CharacterProfileSerializer::class), new \App\Entity\CharacterFeat($character, $featEntity));
+        self::assertSame($featConfiguration, $view['commonActionGrants']);
+
+        $this->expectException(\Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException::class);
+        $service->saveEditor($created['id'], ['commonActionGrants'=>$configuration], $this->gm, false);
     }
 
     public function testFeatureIconsPreservePermissionsAssociationsAndDeletionGuard(): void

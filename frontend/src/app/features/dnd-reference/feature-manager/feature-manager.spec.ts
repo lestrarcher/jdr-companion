@@ -31,7 +31,7 @@ describe('Unified reference navigation', () => {
         fixture.detectChanges();
         for (const request of http.match(() => true)) {
           expect(request.request.method).toBe('GET');
-          if (request.request.url !== '/api/reference/icons' && !request.request.url.includes('/temporary-effects/editor') && request.request.url !== '/api/campaigns' && !request.request.url.startsWith('/api/dnd/beast-features')) expect(request.request.url).toMatch(new RegExp(`^/api/reference/${scope}/`));
+          if (request.request.url !== '/api/reference/icons' && request.request.url !== '/api/public/reference/common-action-icons' && !request.request.url.includes('/temporary-effects/editor') && request.request.url !== '/api/campaigns' && !request.request.url.startsWith('/api/dnd/beast-features')) expect(request.request.url).toMatch(new RegExp(`^/api/reference/${scope}/`));
           seen.add(request.request.url);
           request.flush(request.request.url.endsWith('/classes/editor') ? { ...responses, classes: [
             { id: 10, name: 'Classe officielle test', slug: 'official-test', custom: false, origin: 'OFFICIAL', hitDie: 8, subclassSelectionLevel: 3, spellcastingProgression: 'none', editable: admin },
@@ -42,9 +42,9 @@ describe('Unified reference navigation', () => {
       }
       await flush();
       const tabs = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('.manager-tabs button'));
-      expect(tabs).toHaveLength(14);
+      expect(tabs).toHaveLength(context === 'official' ? 15 : 14);
       expect(fixture.nativeElement.querySelectorAll('.manager-tabs__assignments button')).toHaveLength(1);
-      expect(fixture.nativeElement.querySelectorAll('.manager-tabs__catalogue button')).toHaveLength(13);
+      expect(fixture.nativeElement.querySelectorAll('.manager-tabs__catalogue button')).toHaveLength(context === 'official' ? 14 : 13);
       for (const tab of tabs) {
         if (['Équipement','Bêtes'].includes(tab.querySelector('strong')?.textContent ?? '')) continue;
         tab.click(); await flush();

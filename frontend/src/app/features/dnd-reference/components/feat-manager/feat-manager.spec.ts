@@ -53,6 +53,17 @@ describe('Feat icon editor', () => {
     expect(picker.previewUrl()).toBe(feat.iconUrl);
   });
 
+  it('saves action grants from the feat form', () => {
+    const {fixture, http} = setup();
+    const configuration = {hideParent:false, grants:[{action:'shove', section:'bonus', cost:0, condition:'Bouclier', effect:'Bousculer avec le bouclier'}]};
+    (fixture.componentInstance as any).form.commonActionGrants = configuration;
+    (fixture.componentInstance as any).save();
+    const update = http.expectOne(base + '/1');
+    expect(update.request.body.commonActionGrants).toEqual(configuration);
+    update.flush({item: {...feat, commonActionGrants:configuration}});
+    expect((fixture.componentInstance as any).form.commonActionGrants).toEqual(configuration);
+  });
+
   it('keeps the picker disabled for official feats in read-only consultation', () => {
     const {fixture, http, picker} = setup(false);
     expect(picker.disabled()).toBe(true);
