@@ -23,6 +23,18 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\HasLifecycleCallbacks]
 class Feat
 {
+    #[ORM\Column(type: 'json', nullable: true)]
+    private ?array $commonActionGrants = null;
+
+    public function getCommonActionGrants(): ?array { return $this->commonActionGrants; }
+
+    public function configureCommonActionGrants(?array $configuration): static
+    {
+        $this->commonActionGrants = \App\Service\CommonActionGrantSchema::validate($configuration, false);
+        $this->touch();
+        return $this;
+    }
+
     #[ORM\ManyToOne(targetEntity: ReferenceIcon::class)]
     #[ORM\JoinColumn(nullable: true, onDelete: 'RESTRICT')]
     private ?ReferenceIcon $icon = null;

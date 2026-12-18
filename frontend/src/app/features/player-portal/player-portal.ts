@@ -997,6 +997,7 @@ export class PlayerPortal {
       this.weapons.set(response.character.weapons ?? []);
       this.proficiencyBonus.set(response.character.proficiencyBonus);
       this.classSummary.set(response.character.classSummary ?? []);      this.features.set(response.character.features);
+      this.feats.set(response.character.feats);
       this.training.set(response.character.training ?? null);
       this.proficiencyBonus.set(response.character.proficiencyBonus);
       this.actions.set(response.character.actions ?? []);

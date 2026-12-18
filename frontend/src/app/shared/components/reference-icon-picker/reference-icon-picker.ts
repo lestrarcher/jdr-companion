@@ -18,6 +18,16 @@ export class ReferenceIconPicker {
   private readonly destroyRef = inject(DestroyRef);
   readonly value = input<number | null>(null);
   readonly previewUrl = input('/assets/icons/reference-generic.svg');
+  readonly previewFallbackUrl = input('/assets/icons/reference-generic.svg');
+  private readonly failedPreviews = signal<ReadonlySet<string>>(new Set());
+  readonly visiblePreviewUrl = computed(() =>
+    [this.previewUrl(), this.previewFallbackUrl(), '/assets/icons/reference-generic.svg']
+      .find(url => !this.failedPreviews().has(url)) || '/assets/icons/reference-generic.svg',
+  );
+  previewFailed(): void {
+    const failed = this.visiblePreviewUrl();
+    this.failedPreviews.update(urls => urls.has(failed) ? urls : new Set([...urls, failed]));
+  }
   readonly disabled = input(false);
   readonly compact = input(false);
   readonly category = input('spell');
@@ -36,7 +46,7 @@ export class ReferenceIconPicker {
   readonly hasMore = signal(false);
   readonly message = signal('');
   readonly preview = signal<ReferenceIcon | null>(null);
-  readonly categories = [{id:'spell',name:'Sorts'},{id:'feature',name:'Capacités'},{id:'condition',name:'États'},{id:'item',name:'Objets'},{id:'other',name:'Divers'}];
+  readonly categories = [{id:'spell',name:'Sorts'},{id:'feature',name:'Capacités'},{id:'action',name:'Actions'},{id:'condition',name:'États'},{id:'item',name:'Objets'},{id:'other',name:'Divers'}];
   query = ''; filter = '';
   private generation = 0;
 

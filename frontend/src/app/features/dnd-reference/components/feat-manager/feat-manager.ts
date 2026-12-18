@@ -1,3 +1,5 @@
+import type { CommonActionGrantConfiguration } from '@core/models/common-action-grant.model';
+import { CommonActionGrantsEditor } from '@shared/components/common-action-grants-editor/common-action-grants-editor';
 import { REFERENCE_VIEW_ORIGIN, REFERENCE_READ_ONLY, matchesReferenceOrigin } from '@core/services/reference-editor-context';
 import { ReferenceCatalogueEditorApiService } from '@core/services/reference-catalogue-editor-api.service';
 import {
@@ -17,6 +19,7 @@ import {
 } from '../../../../core/services/legacy-dnd-reference-api.service';
 
 interface FeatForm {
+  commonActionGrants: CommonActionGrantConfiguration | null;
   iconId: number | null;
   iconUrl: string;
   iconName: string;
@@ -33,7 +36,7 @@ interface FeatForm {
 @Component({
   selector: 'app-feat-manager',
   standalone: true,
-  imports: [FormsModule, ReferenceIconPicker],
+  imports: [CommonActionGrantsEditor, FormsModule, ReferenceIconPicker],
   providers: [ReferenceCatalogueEditorApiService],
   templateUrl: './feat-manager.html',
   styleUrl: './feat-manager.scss',
@@ -103,6 +106,7 @@ export class FeatManager {
     this.selectedFeatId.set(feat.id);
 
     this.form = {
+      commonActionGrants: structuredClone(feat.commonActionGrants ?? null),
       iconId: feat.iconId ?? null,
       iconUrl: feat.iconUrl ?? '/assets/icons/reference-generic.svg',
       iconName: feat.iconName ?? '',
@@ -151,6 +155,7 @@ export class FeatManager {
     }
 
     const payload: SaveFeatPayload = {
+      commonActionGrants: this.form.commonActionGrants,
       iconId: this.form.iconId,
       slug: this.form.slug.trim(),
       name: this.form.name.trim(),
@@ -375,6 +380,7 @@ export class FeatManager {
 
   private emptyForm(): FeatForm {
     return {
+      commonActionGrants: null,
       iconId: null,
       iconUrl: '/assets/icons/reference-generic.svg',
       iconName: '',

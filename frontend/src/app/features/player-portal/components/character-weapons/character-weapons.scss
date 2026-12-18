@@ -82,3 +82,5 @@ button:focus-visible { outline: 2px solid #e5c78e; outline-offset: 3px; }
 
 .skill-label { display: block; font-size: .7rem; font-weight: 400; }
 @media (max-width: 650px) { .weapons-table .attack.maneuver::before { content: none; } }
+
+.weapon-action-icon { --action-icon-size: 1.5rem; --action-icon-font-size: 1rem; margin-inline-end: .2rem; }

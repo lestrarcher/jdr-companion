@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TemporaryEffectActivation } from './temporary-effect-activation';
 import { PlayerTurn } from '../player-turn/player-turn';
@@ -55,8 +56,9 @@ describe('Generic temporary effect activation', () => {
   });
 
   it('activates from the bonus action detail instead of adjusting a counter', () => {
-    TestBed.configureTestingModule({providers: [provideHttpClient()]});
+    TestBed.configureTestingModule({providers: [provideHttpClient(), provideHttpClientTesting()]});
     const f = TestBed.createComponent(PlayerTurn);
+    TestBed.inject(HttpTestingController).expectOne('/api/public/reference/common-action-icons').flush({items: []});
     f.componentRef.setInput('abilities', []); f.componentRef.setInput('movement', null);
     f.componentRef.setInput('features', [feature]); f.componentRef.setInput('readonly', false); f.componentRef.setInput('castingDisabled', false);
     f.detectChanges();

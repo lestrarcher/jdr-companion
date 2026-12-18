@@ -74,7 +74,7 @@ final readonly class CustomReferenceCatalogueService
                 if (array_key_exists('characterClassId',$data)) throw new ConflictHttpException('Classe parente immuable.');
                 if ($this->hasReferences($item)) {
                     $current=$this->serialize($item);
-                    $editable = $item instanceof ProgressionDefinition ? ['name','description','defaultCastingAbility','irreversible'] : ($item instanceof Feat ? ['name','description','iconId'] : ['name','description']);
+                    $editable = $item instanceof ProgressionDefinition ? ['name','description','defaultCastingAbility','irreversible'] : ($item instanceof Feat ? ['name','description','iconId','commonActionGrants'] : ['name','description']);
                     foreach ($data as $field=>$value) if (!in_array($field,$editable,true) && ($current[$field]??null)!==$value) throw new ConflictHttpException('Mécaniques verrouillées : cette référence est utilisée.');
                 }
             }
@@ -364,7 +364,7 @@ final readonly class CustomReferenceCatalogueService
             'classes' => ['hitDie', 'subclassSelectionLevel', 'spellcastingProgression'],
             'subclasses' => ['characterClassId', 'spellcastingProgression'],
             'races' => ['parentRaceId', 'selectable', 'sizeOptions', 'walkingSpeed', 'movementSpeeds', 'languages', 'languageChoiceCount', 'senses', 'damageResistances', 'damageImmunities', 'conditionImmunities', 'featChoiceCount', ...($creating?['abilityModifiers']:[])],
-            'feats' => ['repeatable', 'requiresAbilityChoice', 'chosenAbilityIncrease', 'allowedAbilities', 'iconId'],
+            'feats' => ['repeatable', 'requiresAbilityChoice', 'chosenAbilityIncrease', 'allowedAbilities', 'iconId', 'commonActionGrants'],
             'progressions' => ['minimumValue', 'maximumValue', 'accentColor', 'gainLabel', 'spendLabel', 'bulkAdjustmentEnabled', 'defaultCastingAbility', 'irreversible'],
         };
         $allowed = array_merge($common, $specific, $creating ? ['slug'] : []);
@@ -423,6 +423,9 @@ final readonly class CustomReferenceCatalogueService
             if (array_key_exists('featChoiceCount', $data)) $item->setFeatChoiceCount($this->integer($data, 'featChoiceCount'));
         }
         if ($category === 'feats') {
+            if (array_key_exists('commonActionGrants', $data)) {
+                $item->configureCommonActionGrants(CommonActionGrantSchema::validate($data['commonActionGrants'], false));
+            }
             if (array_key_exists('iconId', $data)) {
                 $id = (new ReferenceIconLibrary($this->em->getConnection()))->validate($data['iconId']);
                 $item->setIcon($id === null ? null : $this->em->getReference(ReferenceIcon::class, $id));
@@ -501,7 +504,7 @@ final readonly class CustomReferenceCatalogueService
         if ($item instanceof CharacterClass) $out += ['hitDie'=>$item->getHitDie(), 'subclassSelectionLevel'=>$item->getSubclassSelectionLevel(), 'spellcastingProgression'=>$item->getSpellcastingProgression()->value];
         if ($item instanceof CharacterSubclass) $out += ['characterClassId'=>$item->getCharacterClass()->getId(), 'spellcastingProgression'=>$item->getSpellcastingProgression()?->value];
         if ($item instanceof CharacterRace) $out += ['parentRaceId'=>$item->getParentRace()?->getId(), 'selectable'=>$item->isSelectable(), 'featChoiceCount'=>$item->getFeatChoiceCount(), 'sizeOptions'=>$item->getSizeOptions(), 'walkingSpeed'=>$item->getWalkingSpeed(), 'movementSpeeds'=>$item->getMovementSpeeds(), 'languages'=>$item->getLanguages(), 'languageChoiceCount'=>$item->getLanguageChoiceCount(), 'senses'=>$item->getSenses(), 'damageResistances'=>$item->getDamageResistances(), 'damageImmunities'=>$item->getDamageImmunities(), 'conditionImmunities'=>$item->getConditionImmunities()];
-        if ($item instanceof Feat) $out += ['repeatable'=>$item->isRepeatable(), 'requiresAbilityChoice'=>$item->requiresAbilityChoice(), 'chosenAbilityIncrease'=>$item->getChosenAbilityIncrease(), 'allowedAbilities'=>array_map(static fn($a)=>$a->value,$item->getAllowedAbilities())] + ReferenceIconLibrary::visual($item->getIcon());
+        if ($item instanceof Feat) $out += ['commonActionGrants'=>$item->getCommonActionGrants(), 'repeatable'=>$item->isRepeatable(), 'requiresAbilityChoice'=>$item->requiresAbilityChoice(), 'chosenAbilityIncrease'=>$item->getChosenAbilityIncrease(), 'allowedAbilities'=>array_map(static fn($a)=>$a->value,$item->getAllowedAbilities())] + ReferenceIconLibrary::visual($item->getIcon());
         if ($item instanceof ProgressionDefinition) $out += ['irreversible'=>$item->isIrreversible(), 'defaultCastingAbility'=>$item->getDefaultCastingAbility()?->value, 'minimumValue'=>$item->getMinimumValue(), 'maximumValue'=>$item->getMaximumValue(), 'accentColor'=>$item->getAccentColor(), 'gainLabel'=>$item->getGainLabel(), 'spendLabel'=>$item->getSpendLabel(), 'bulkAdjustmentEnabled'=>$item->isBulkAdjustmentEnabled(),
             'stages'=>array_map(static fn($s)=>['id'=>$s->getId(),'label'=>$s->getLabel(),'description'=>$s->getDescription(),'minimumValue'=>$s->getMinimumValue(),'maximumValue'=>$s->getMaximumValue(),'iconUrl'=>$s->getIconUrl(),'displayOrder'=>$s->getDisplayOrder()],$item->getStages()->toArray()),
             'adjustmentRules'=>array_map(static fn($r)=>['id'=>$r->getId(),'direction'=>$r->getDirection()->value,'triggerType'=>$r->getTriggerType(),'description'=>$r->getDescription(),'adjustmentLabel'=>$r->getAdjustmentLabel(),'visibleToPlayer'=>$r->isVisibleToPlayer(),'displayOrder'=>$r->getDisplayOrder()],$item->getAdjustmentRules()->toArray())];

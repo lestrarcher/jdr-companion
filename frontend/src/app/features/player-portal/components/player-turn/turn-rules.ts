@@ -1,4 +1,12 @@
-export interface TurnRule { id: string; name: string; description: string; }
+import type { CommonActionGrant } from '@core/models/common-action-grant.model';
+import type { CharacterFeatureSummary } from '@core/services/character-api.service';
+
+export interface GrantedActionSource extends CommonActionGrant {
+  key: string;
+  name: string;
+  resource: CharacterFeatureSummary['resource'];
+}
+export interface TurnRule { id: string; name: string; description: string; grants?: GrantedActionSource[]; grantedOnly?: boolean; }
 export interface TurnSection { id: string; name: string; icon: string; rules: TurnRule[]; }
 export const TURN_SECTIONS: TurnSection[] = [
   { id: 'action', name: 'Action', icon: 'bi-sword', rules: [
@@ -19,6 +27,8 @@ export const TURN_SECTIONS: TurnSection[] = [
     { id: 'bonus-rule', name: 'Utiliser une action bonus', description: 'Une seule par tour, uniquement si un sort, une capacité ou une règle le permet. Elle ne remplace pas une action principale.' },
     { id: 'cast', name: 'Lancer un sort', description: 'Lancer un sort dont le temps d’incantation est une action bonus. Les autres sorts lancés pendant ce tour doivent être des tours de magie dont le temps d’incantation est une action.' },
     { id: 'two-weapons', name: 'Combat à deux armes', description: 'Après une attaque avec une arme de corps à corps légère tenue dans une main lors de l’action Attaquer, attaquer avec une autre arme légère tenue dans l’autre main. Ne pas ajouter le modificateur de caractéristique aux dégâts de cette seconde attaque, sauf s’il est négatif ou si une capacité le permet.' },
+    { id: 'drink-potion', name: 'Boire une potion', description: 'Règle maison : boire soi-même une potion de son inventaire en action bonus. Appliquer ses effets selon sa description. Administrer une potion à une autre créature reste une action.' },
+    { id: 'shove', name: 'Bousculade', description: 'Règle maison : tenter de repousser de 1,5 m une créature à portée, au maximum une catégorie de taille plus grande. Faire un jet de Force (Athlétisme) opposé au choix de la cible à Force (Athlétisme) ou Dextérité (Acrobaties).' },
   ] },
   { id: 'speech', name: 'Parler', icon: 'bi-chat-dots', rules: [{ id: 'speak', name: 'Communiquer', description: 'Prononcer quelques mots ou faire de brefs gestes pendant son tour sans dépenser d’action.' }] },
   { id: 'movement', name: 'Se déplacer', icon: 'bi-signpost-split', rules: [] },

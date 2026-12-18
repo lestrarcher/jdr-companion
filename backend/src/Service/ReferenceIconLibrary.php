@@ -10,7 +10,7 @@ use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
 final readonly class ReferenceIconLibrary
 {
-    public const CATEGORIES = ['spell', 'feature', 'condition', 'item', 'other'];
+    public const CATEGORIES = ['spell', 'feature', 'action', 'condition', 'item', 'other'];
     public const GENERIC_URL = '/assets/icons/reference-generic.svg';
 
     public function __construct(private Connection $db) {}
@@ -71,6 +71,11 @@ final readonly class ReferenceIconLibrary
                 $hidden['feat:'.$row['id']] = true; continue;
             }
             $items[] = ['type'=>'feat', 'name'=>$row['name'], 'origin'=>$row['origin'], 'inherited'=>false, 'versions'=>[]];
+        }
+        foreach ($this->db->fetchAllAssociative('SELECT action_key FROM common_action_icon WHERE icon_id=? ORDER BY action_key', [$id]) as $row) {
+            $definition = CommonActionIconCatalogue::definition($row['action_key']);
+            // Include even a historic key so deletion can never hide a use.
+            $items[] = ['type'=>'action', 'name'=>$definition === null ? $row['action_key'] : $definition['group'].' — '.$definition['name'], 'origin'=>'OFFICIAL', 'inherited'=>false, 'versions'=>[]];
         }
         $effects = [];
         $rows = $this->db->fetchAllAssociative("SELECT e.effect_key,e.version,e.payload->>'name' AS name, identity.icon_id,

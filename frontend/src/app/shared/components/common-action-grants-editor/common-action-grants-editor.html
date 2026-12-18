@@ -1,0 +1,44 @@
+<section class="grant-editor">
+  <header>
+    <h3>Actions accordées</h3>
+    <button type="button" class="grant-button" [disabled]="disabled() || grants().length >= 30" (click)="add()">+ Ajouter une action</button>
+  </header>
+  <p>Les actions sont ajoutées à « À mon tour » lorsque le personnage possède cette référence.</p>
+  @for (grant of grants(); track $index; let i = $index) {
+    <div class="grant-row">
+      <label>Action
+        <select [ngModel]="grant.action" [ngModelOptions]="{standalone:true}" (ngModelChange)="update(i, {action:$event})" [disabled]="disabled()">
+          @for (action of actions; track action.id) { <option [ngValue]="action.id">{{ action.name }}</option> }
+        </select>
+      </label>
+      <label>Activation
+        <select [ngModel]="grant.section" [ngModelOptions]="{standalone:true}" (ngModelChange)="update(i, {section:$event})" [disabled]="disabled()">
+          @for (section of sections; track section.id) { <option [ngValue]="section.id">{{ section.name }}</option> }
+        </select>
+      </label>
+      @if (feature()) {
+        <label>Coût (ressource liée)
+          <input type="number" min="0" max="100" step="1" [ngModel]="grant.cost" [ngModelOptions]="{standalone:true}" (ngModelChange)="update(i, {cost:$event ?? 0})" [disabled]="disabled()" />
+        </label>
+      }
+      <button type="button" class="grant-button grant-remove" [disabled]="disabled()" (click)="remove(i)" [attr.aria-label]="'Retirer l’action ' + (i+1)">Retirer</button>
+      <label class="wide">Condition (vérification manuelle)
+        <textarea rows="2" maxlength="1000" [ngModel]="grant.condition" [ngModelOptions]="{standalone:true}" (ngModelChange)="update(i, {condition:$event})" [disabled]="disabled()" placeholder="Ex. Être en rage"></textarea>
+      </label>
+      <label class="wide">Effet supplémentaire @if (grant.action === 'attack' || grant.action === 'shove') { (obligatoire) }
+        <textarea rows="2" maxlength="1000" [ngModel]="grant.effect" [ngModelOptions]="{standalone:true}" (ngModelChange)="update(i, {effect:$event})" [disabled]="disabled()" placeholder="Ex. Distance de saut doublée pour ce tour"></textarea>
+      </label>
+    </div>
+  } @empty {
+    <p>Aucune action accordée.</p>
+  }
+  @if (duplicate()) { <p class="grant-error" role="alert">Une même action ne peut apparaître deux fois dans le même type d’activation.</p> }
+  @if (requiresResource()) { <p class="grant-error" role="alert">Sélectionnez une ressource liée de type compteur pour les actions payantes.</p> }
+  @if (feature() && grants().length) {
+    <label class="grant-checkbox">
+      <input type="checkbox" [ngModel]="value()?.hideParent ?? false" [ngModelOptions]="{standalone:true}" (ngModelChange)="toggleHide($event)" [disabled]="disabled()" />
+      Masquer la capacité parente dans « À mon tour » (elle reste sur la fiche ; les activations d’effets temporaires sont conservées).
+    </label>
+  }
+  @if (!feature() && grants().length) { <small>Pour une action payante, utilisez une capacité liée à ce don et configurez-y la ressource.</small> }
+</section>

@@ -14,12 +14,14 @@ import { RaceManager } from '../components/race-manager/race-manager';
 import { ResourceDefinitionManager } from '../components/resource-definition-manager/resource-definition-manager';
 import { SubclassManager } from '../components/subclass-manager/subclass-manager';
 import { FeatManager } from '../components/feat-manager/feat-manager';
+import { CommonActionIconManager } from '../components/common-action-icon-manager/common-action-icon-manager';
 import { ProgressionManager } from '../components/progression-manager/progression-manager';
 import { BackgroundEditor } from '../../custom-content/background-editor/background-editor';
 import { SpellEditor } from '../../custom-content/spell-editor/spell-editor';
 
 type ManagerSection =
   | 'icons'
+  | 'actions'
   | 'beasts'
   | 'items'
   | 'classes'
@@ -49,6 +51,7 @@ interface ManagerTab {
     { provide: REFERENCE_READ_ONLY, useFactory: () => inject(REFERENCE_VIEW_ORIGIN) === 'OFFICIAL' && inject(REFERENCE_EDITOR_SCOPE) !== 'official' }],
   imports: [
     IconLibrary,
+    CommonActionIconManager,
     TemporaryEffectManager,
     ClassManager,
     BeastFeatureManager,
@@ -68,8 +71,9 @@ interface ManagerTab {
 })
 export class FeatureManager {
   private readonly iconLibrary = viewChild(IconLibrary);
+  private readonly commonActions = viewChild(CommonActionIconManager);
   private readonly route = inject(ActivatedRoute);
-  canLeavePreparation(): boolean { return this.iconLibrary()?.canDiscard() ?? true; }
+  canLeavePreparation(): boolean { return (this.iconLibrary()?.canDiscard() ?? true) && (this.commonActions()?.canDiscard() ?? true); }
   private readonly backgroundEditor = viewChild(BackgroundEditor);
   private readonly spellEditor = viewChild(SpellEditor);
   protected readonly official = inject(REFERENCE_VIEW_ORIGIN) === 'OFFICIAL';
@@ -123,6 +127,7 @@ export class FeatureManager {
       label: 'Capacités',
       description: 'Actions, passifs et pouvoirs',
     },
+    { section: 'actions', label: 'Actions communes', description: 'Icônes du tour de combat' },
     { section: 'icons', label: 'Bibliothèque d’icônes', description: 'Images partagées et utilisations' },
     { section: 'temporary-effects', label: 'Effets temporaires', description: 'Effets, bénéfices et durées' },
     {
@@ -138,7 +143,7 @@ export class FeatureManager {
   ];
 
   protected selectSection(section: ManagerSection): void {
-    if (section === this.activeSection() || !(this.iconLibrary()?.canDiscard() ?? true) || !(this.backgroundEditor()?.canDiscard() ?? true) || !(this.spellEditor()?.canDiscard() ?? true)) return;
+    if (section === this.activeSection() || !(this.commonActions()?.canDiscard() ?? true) || !(this.iconLibrary()?.canDiscard() ?? true) || !(this.backgroundEditor()?.canDiscard() ?? true) || !(this.spellEditor()?.canDiscard() ?? true)) return;
     this.activeSection.set(section);
   }
 }

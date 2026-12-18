@@ -71,6 +71,10 @@
         </label>
       </div>
 
+      <app-common-action-grants-editor [value]="form.commonActionGrants"
+        (valueChange)="form.commonActionGrants = $event" [resourceLinked]="form.resourceDefinitionId !== null"
+        [disabled]="readOnly() || submitting()" />
+
       <div class="checkbox-group">
         <label class="checkbox-field">
           <input
