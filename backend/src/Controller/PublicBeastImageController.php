@@ -7,7 +7,7 @@ namespace App\Controller;
 use App\Repository\BeastRepository;
 use App\Entity\{Beast, User};
 use App\Enum\{CreatureType, ReferenceOrigin};
-use App\Service\PlayerCharacterAccess;
+use App\Service\{PlayerCharacterAccess, SpellInvocationImages};
 use App\Service\MediaStorageService;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -32,6 +32,15 @@ final class PublicBeastImageController extends AbstractController
         if (!$beast || $beast->getCreatureType() !== CreatureType::Beast || !$beast->isAccessibleTo($character->getCampaign()->getOwner())) {
             throw $this->createNotFoundException('Illustration inconnue.');
         }
+        return $this->thumbnailResponse($filename, false);
+    }
+
+    #[Route('/public/characters/{accessToken}/spells/invocation-images/{referenceId}/{expires}/{signature}/thumbnail', requirements: [
+        'accessToken' => '[a-f0-9]{64}', 'referenceId' => '\d+', 'expires' => '\d+', 'signature' => '[a-f0-9]{64}',
+    ], methods: ['GET'])]
+    public function invocationThumbnail(string $accessToken, int $referenceId, int $expires, string $signature, PlayerCharacterAccess $access, SpellInvocationImages $images): BinaryFileResponse
+    {
+        $filename = $images->filename($access->requireParticipating($accessToken), $referenceId, $expires, $signature);
         return $this->thumbnailResponse($filename, false);
     }
 

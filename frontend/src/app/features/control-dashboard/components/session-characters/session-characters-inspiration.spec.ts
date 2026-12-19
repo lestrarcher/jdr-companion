@@ -14,7 +14,7 @@ function management() {
     characterSessionStateApi: TestBed.inject(CharacterSessionStateApiService),
     sessionId: () => 2, sessionStates: signal([state]), changingInspirationId: signal(null),
     characterActionError: signal(null), characterActionFeedback: signal(null),
-    refreshingCharacters: signal(false), destroyRef: { onDestroy: () => () => {} },
+    refreshingCharacters: signal(false), creatureSummaryEpochs: new Map<number, number>(), destroyRef: { onDestroy: () => () => {} },
   });
   return { component, http: TestBed.inject(HttpTestingController), state };
 }

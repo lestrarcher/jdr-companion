@@ -1,0 +1,13 @@
+<dialog #dialog class="creatures-dialog" [attr.aria-label]="'Créatures de ' + characterName()"
+  (close)="closed.emit()" (cancel)="cancel($event)" (click)="$event.target === dialog && close()">
+  <div class="dialog-content">
+    <header class="dialog-heading">
+      <h2>{{ characterName() }}</h2>
+      <button type="button" class="close-button" aria-label="Fermer les créatures"
+        [disabled]="closingBlocked()" (click)="close()">×</button>
+    </header>
+    <app-controlled-creatures [characterId]="characterId()" [allowCreation]="false" [initialCreatureId]="creatureId()"
+      (creatureSummariesChanged)="summariesChanged.emit($event)"
+      (concentrationMayHaveChanged)="concentrationMayHaveChanged.emit()" />
+  </div>
+</dialog>

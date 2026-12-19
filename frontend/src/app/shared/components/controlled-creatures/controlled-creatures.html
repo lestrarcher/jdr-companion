@@ -3,14 +3,14 @@
     <div>
       <h2>Créatures</h2>
       @if (loaded() && !listError()) {
-        <p>{{ groups().length }} groupe{{ groups().length === 1 ? '' : 's' }} · {{ creatureCount() }} créature{{ creatureCount() === 1 ? '' : 's' }} active{{ creatureCount() === 1 ? '' : 's' }}</p>
+        <p>{{ visibleGroups().length }} groupe{{ visibleGroups().length === 1 ? '' : 's' }} · {{ visibleCreatureCount() }} créature{{ visibleCreatureCount() === 1 ? '' : 's' }} active{{ visibleCreatureCount() === 1 ? '' : 's' }}</p>
       }
     </div>
     <div class="toolbar">
       <button type="button" class="secondary" [disabled]="refreshing() || busy()" (click)="reload()">
         <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> {{ refreshing() ? 'Actualisation…' : 'Actualiser' }}
       </button>
-      @if (gm()) {
+      @if (gm() && allowCreation()) {
         <button type="button" class="primary" [disabled]="blocked() || creationOpen()" (click)="openCreation()">
           <i class="bi bi-plus-lg" aria-hidden="true"></i> Attribuer des créatures
         </button>
@@ -23,7 +23,7 @@
   @if (notice()) { <p class="notice" role="status">{{ notice() }}</p> }
   @if (busy()) { <p class="muted" role="status">Enregistrement…</p> }
 
-  @if (gm() && creationOpen()) {
+  @if (gm() && allowCreation() && creationOpen()) {
     <section class="creation-box" aria-label="Attribution manuelle">
       <header class="section-heading">
         <h3>Attribuer un groupe</h3>
@@ -113,14 +113,14 @@
 
   @if (!loaded() && refreshing()) { <p class="muted" role="status">Chargement des créatures…</p> }
   @else if (loaded() && !listError()) {
-    @if (groups().length === 0) {
+    @if (visibleGroups().length === 0) {
       <div class="empty-state"><i class="bi bi-people" aria-hidden="true"></i><p>Aucun compagnon ni invocation active.</p>
         @if (!gm()) { <small>Les créatures invoquées ou attribuées par le MJ apparaîtront ici.</small> }
       </div>
     } @else {
       <div class="creature-layout" [class.creature-layout--selected]="selectedCreature()">
         <div class="group-list">
-          @for (group of groups(); track group.id) {
+          @for (group of visibleGroups(); track group.id) {
             <article class="group-card">
               <header class="group-heading">
                 <div>
@@ -227,54 +227,62 @@
                       <div><small>{{ ability.label }}</small><strong>{{ profile.statBlock.abilities[ability.key] ?? '—' }}</strong><span>({{ abilityModifier(profile.statBlock.abilities[ability.key]) }})</span></div>
                     }
                   </div>
-                  @if ((profile.statBlock.speed | keyvalue).length) {
-                    <p><b>Déplacement :</b> @for (speed of (profile.statBlock.speed | keyvalue); track speed.key; let last = $last) { {{ speedLabels[speed.key] || speed.key }} {{ speed.value }} m{{ last ? '' : ' · ' }} }</p>
-                  }
-                  @if (profile.statBlock.senses; as senses) {
-                    @if ((senses | keyvalue).length) { <p><b>Sens :</b> @for (sense of (senses | keyvalue); track sense.key; let last = $last) { {{ senseLabels[sense.key] || sense.key }} {{ sense.value }}{{ sense.key !== 'passive_perception' && (sense.key === 'darkvision' || sense.key === 'blindsight' || sense.key === 'truesight' || sense.key === 'tremorsense') && isNumericSense(sense.value) ? ' m' : '' }}{{ last ? '' : ' · ' }} }</p> }
-                  }
-                  @for (line of statPresentation().lines; track line.label) {
-                    <p class="stat-line"><b>{{ line.label }} :</b> {{ line.text }}</p>
-                  }
-                  @if (statPresentation().affinities.length) {
-                    <app-damage-affinities [affinities]="statPresentation().affinities" />
-                  }
-                  @if (profile.naturalWeapons.length || legacyRules(profile,'actions').length) {
-                    <h4>Attaques et actions</h4>
-                    @for (weapon of profile.naturalWeapons; track $index) {
-                      <div class="rule"><strong>{{ weapon.name }}</strong>
-                        @if (weapon.attackBonus !== null) { <p>Au toucher : {{ weapon.attackBonus >= 0 ? '+' : '' }}{{ weapon.attackBonus }}</p> }
-                        @if (weapon.damageComponents.length) {
-                          <p>Dégâts : @for (part of weapon.damageComponents; track $index; let last = $last) { {{ part.dice }} {{ part.type ? damageLabel(part.type) : '' }}{{ last ? '' : ' + ' }} }</p>
-                        }
-                        @if (weapon.description) { <p class="rule-text">{{ weapon.description }}</p> }
-                      </div>
+                  <div class="profile-section profile-facts">
+                    @if ((profile.statBlock.speed | keyvalue).length) {
+                      <p class="stat-line"><b>Déplacement :</b> @for (speed of (profile.statBlock.speed | keyvalue); track speed.key; let last = $last) { {{ speedLabels[speed.key] || speed.key }} {{ speed.value }} m{{ last ? '' : ' · ' }} }</p>
                     }
-                    @for (rule of legacyRules(profile,'actions'); track $index) { <div class="rule"><strong>{{ rule.name }}</strong><p class="rule-text">{{ rule.description }}</p></div> }
+                    @if (profile.statBlock.senses; as senses) {
+                      @if ((senses | keyvalue).length) { <p class="stat-line"><b>Sens :</b> @for (sense of (senses | keyvalue); track sense.key; let last = $last) { {{ senseLabels[sense.key] || sense.key }} {{ sense.value }}{{ sense.key !== 'passive_perception' && (sense.key === 'darkvision' || sense.key === 'blindsight' || sense.key === 'truesight' || sense.key === 'tremorsense') && isNumericSense(sense.value) ? ' m' : '' }}{{ last ? '' : ' · ' }} }</p> }
+                    }
+                    @for (line of statPresentation().lines; track line.label) {
+                      <p class="stat-line"><b>{{ line.label }} :</b> {{ line.text }}</p>
+                    }
+                    @if (statPresentation().affinities.length) {
+                      <app-damage-affinities [affinities]="statPresentation().affinities" />
+                    }
+                  </div>
+                  @if (profile.naturalWeapons.length || legacyRules(profile,'actions').length) {
+                    <section class="profile-section profile-attacks">
+                      <h4>Attaques et actions</h4>
+                      @for (weapon of profile.naturalWeapons; track $index) {
+                        <div class="rule"><strong>{{ weapon.name }}</strong>
+                          @if (weapon.attackBonus !== null) { <p>Au toucher : {{ weapon.attackBonus >= 0 ? '+' : '' }}{{ weapon.attackBonus }}</p> }
+                          @if (weapon.damageComponents.length) {
+                            <p>Dégâts : @for (part of weapon.damageComponents; track $index; let last = $last) { {{ part.dice }} {{ part.type ? damageLabel(part.type) : '' }}{{ last ? '' : ' + ' }} }</p>
+                          }
+                          @if (weapon.description) { <p class="rule-text">{{ weapon.description }}</p> }
+                        </div>
+                      }
+                      @for (rule of legacyRules(profile,'actions'); track $index) { <div class="rule"><strong>{{ rule.name }}</strong><p class="rule-text">{{ rule.description }}</p></div> }
+                    </section>
                   }
                   @if (profile.features.length || legacyRules(profile,'traits').length) {
-                    <h4>Capacités</h4>
-                    @for (feature of profile.features; track feature.id) { <div class="rule"><strong>{{ feature.name }}</strong><p class="rule-text">{{ feature.description }}</p></div> }
-                    @for (rule of legacyRules(profile,'traits'); track $index) { <div class="rule"><strong>{{ rule.name }}</strong><p class="rule-text">{{ rule.description }}</p></div> }
+                    <section class="profile-section profile-traits">
+                      <h4>Capacités</h4>
+                      @for (feature of profile.features; track feature.id) { <div class="rule"><strong>{{ feature.name }}</strong><p class="rule-text">{{ feature.description }}</p></div> }
+                      @for (rule of legacyRules(profile,'traits'); track $index) { <div class="rule"><strong>{{ rule.name }}</strong><p class="rule-text">{{ rule.description }}</p></div> }
+                    </section>
                   }
                   @if (profile.spells?.length) {
-                    <h4>Sorts</h4>
-                    @for (spell of (profile.spells ?? []); track spell.grantId) {
-                      <details class="spell-rule">
-                        <summary>
-                          <strong>{{ spell.name }}</strong>
-                          <small>{{ spell.level === 0 ? 'Sort mineur' : 'Niv. ' + spell.level }} @if (spellUsage(spell); as usage) { · {{ usage }} }</small>
-                        </summary>
-                        <div class="spell-details">
-                          @if (spell.castingAbility) { <p><b>Caractéristique d’incantation :</b> {{ castingAbilityLabel(spell.castingAbility) }}</p> }
-                          <p><b>Incantation :</b> {{ spell.castingTime }}</p>
-                          <p><b>Portée :</b> {{ spell.range }}</p>
-                          <p><b>Durée :</b> {{ spell.duration }} @if (spell.concentration) { · Concentration }</p>
-                          <p class="rule-text">{{ spell.description }}</p>
-                          @if (spell.higherLevels) { <p class="rule-text"><b>À plus haut niveau :</b> {{ spell.higherLevels }}</p> }
-                        </div>
-                      </details>
-                    }
+                    <section class="profile-section profile-spells">
+                      <h4>Sorts</h4>
+                      @for (spell of (profile.spells ?? []); track spell.grantId) {
+                        <details class="spell-rule">
+                          <summary>
+                            <strong>{{ spell.name }}</strong>
+                            <small>{{ spell.level === 0 ? 'Sort mineur' : 'Niv. ' + spell.level }} @if (spellUsage(spell); as usage) { · {{ usage }} }</small>
+                          </summary>
+                          <div class="spell-details">
+                            @if (spell.castingAbility) { <p><b>Caractéristique d’incantation :</b> {{ castingAbilityLabel(spell.castingAbility) }}</p> }
+                            <p><b>Incantation :</b> {{ spell.castingTime }}</p>
+                            <p><b>Portée :</b> {{ spell.range }}</p>
+                            <p><b>Durée :</b> {{ spell.duration }} @if (spell.concentration) { · Concentration }</p>
+                            <p class="rule-text">{{ spell.description }}</p>
+                            @if (spell.higherLevels) { <p class="rule-text"><b>À plus haut niveau :</b> {{ spell.higherLevels }}</p> }
+                          </div>
+                        </details>
+                      }
+                    </section>
                   }
                 </section>
               } @else {

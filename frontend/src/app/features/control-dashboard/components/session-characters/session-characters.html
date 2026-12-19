@@ -157,6 +157,43 @@
       </div>
     </section>
 
+    @if (sessionCreatures().length > 0) {
+      <section class="participants session-creatures" aria-label="Créatures de la session">
+        <header class="section-heading">
+          <h3>Créatures</h3>
+          <span class="section-count">{{ sessionCreatures().length }}</span>
+        </header>
+        <div class="session-creature-grid">
+          @for (entry of sessionCreatures(); track entry.creature.id) {
+            <button type="button" class="session-creature-card"
+              [class.session-creature-card--independent]="entry.creature.control === 'independent'"
+              [class.session-creature-card--absent]="entry.creature.presence === 'absent'"
+              (click)="openCreatures(entry.owner, entry.creature)">
+              <img [src]="entry.creature.imageUrl || '/assets/beast-placeholder.svg'" alt="" loading="lazy"
+                (error)="creatureImageFailed($event)" />
+              <div class="session-creature-info">
+                <strong>{{ entry.creature.name }}</strong>
+                <span class="session-creature-owner">{{ entry.owner.character.name }} · {{ entry.creature.groupName }}</span>
+                <span class="session-creature-state">
+                  {{ creatureControlLabels[entry.creature.control] }}
+                  @if (entry.creature.presence === 'absent') { · Absente }
+                </span>
+                <span class="session-creature-vitals">
+                  <b>{{ entry.creature.hitPoints.current }} / {{ entry.creature.hitPoints.maximum }} PV</b>
+                  @if (entry.creature.hitPoints.temporary > 0) { <span>+{{ entry.creature.hitPoints.temporary }} temp.</span> }
+                </span>
+                <span class="session-creature-health" aria-hidden="true">
+                  <span [class.session-creature-health--critical]="creatureHealthPercentage(entry.creature) <= 25"
+                    [style.width.%]="creatureHealthPercentage(entry.creature)"></span>
+                </span>
+              </div>
+              <i class="bi bi-chevron-right" aria-hidden="true"></i>
+            </button>
+          }
+        </div>
+      </section>
+    }
+
     <app-available-characters
       [characters]="availableCharacters()"
       [changingCharacterId]="changingCharacterId()"
@@ -233,4 +270,18 @@
     (itemRemoved)="removeOwnedItem($event)"
     (closed)="closeStatistics()"
   />
+}
+
+
+@if (creaturesSelection(); as selection) {
+  @if (creaturesCharacter(); as creatureOwner) {
+    <app-character-creatures-modal
+      [characterId]="creatureOwner.character.id"
+      [characterName]="creatureOwner.character.name"
+      [creatureId]="selection.creatureId"
+      (summariesChanged)="updateCreatureSummaries(creatureOwner.character.id, $event)"
+      (concentrationMayHaveChanged)="refreshCharacters(true)"
+      (closed)="closeCreatures()"
+    />
+  }
 }

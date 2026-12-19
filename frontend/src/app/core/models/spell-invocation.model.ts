@@ -41,6 +41,7 @@ export interface InvocationReference {
   armorClass: number;
   hitPoints: number;
   hitDice: string | null;
+  imageUrl: string | null;
 }
 export interface SpellInvocationPreview {
   fingerprint: string;

@@ -53,6 +53,8 @@ import { AvailableCharacters } from './available-characters/available-characters
 import { ItemAssignmentModal } from './item-assignment-modal/item-assignment-modal';
 import { CharacterStatisticsModal } from './character-statistics-modal/character-statistics-modal';
 import { CharacterProgressionModal } from './character-progression-modal/character-progression-modal';
+import type { ControlledCreatureSummary, CreatureControl } from '../../../../core/models/controlled-creature.model';
+import { CharacterCreaturesModal } from './character-creatures-modal/character-creatures-modal';
 
 export interface RestRequestResolution {
   requestId: number;
@@ -68,6 +70,7 @@ export interface RestRequestResolution {
     ItemAssignmentModal,
     CharacterStatisticsModal,
     CharacterProgressionModal,
+    CharacterCreaturesModal,
   ],
   templateUrl: './session-characters.html',
   styleUrl: './session-characters.scss',
@@ -119,6 +122,11 @@ export class SessionCharacters implements OnInit {
   protected readonly assigningItem = signal(false);
   protected readonly assignmentFeedback = signal<string | null>(null);
 
+  protected readonly creaturesSelection = signal<{characterId: number; creatureId: number} | null>(null);
+  private readonly creatureSummaryEpochs = new Map<number, number>();
+  protected readonly creaturesCharacter = computed(() =>
+    this.activeCharacters().find(entry => entry.character.id === this.creaturesSelection()?.characterId) ?? null,
+  );
   private readonly statisticsCharacterId = signal<number | null>(null);
   protected readonly statisticsError = signal<string | null>(null);
   protected readonly statisticsInventory =
@@ -156,6 +164,22 @@ export class SessionCharacters implements OnInit {
   protected readonly activeCharacters = computed(() =>
     this.characters().filter(character => character.participating),
   );
+
+  protected readonly sessionCreatures = computed(() => this.activeCharacters().flatMap(owner =>
+    (owner.sessionState?.controlledCreatures ?? []).map(creature => ({owner, creature})),
+  ));
+  protected readonly creatureControlLabels: Record<CreatureControl, string> = {
+    player: 'Joueur', gm: 'MJ', independent: 'Indépendante',
+  };
+
+  protected creatureHealthPercentage(creature: ControlledCreatureSummary): number {
+    return Math.max(0, Math.min(100, 100 * creature.hitPoints.current / Math.max(1, creature.hitPoints.maximum)));
+  }
+
+  protected creatureImageFailed(event: Event): void {
+    const image = event.target as HTMLImageElement;
+    if (!image.src.endsWith('/assets/beast-placeholder.svg')) image.src = '/assets/beast-placeholder.svg';
+  }
 
   protected readonly availableCharacters = computed(() =>
     this.characters().filter(character => !character.participating),
@@ -471,6 +495,7 @@ export class SessionCharacters implements OnInit {
 
     this.refreshingCharacters.set(true);
     if (!background) this.clearCharacterFeedback();
+    const summaryEpochs = new Map(this.creatureSummaryEpochs);
 
     this.characterSessionStateApi
       .listDashboard(this.sessionId())
@@ -482,7 +507,15 @@ export class SessionCharacters implements OnInit {
       )
       .subscribe({
         next: states => {
-          for (const state of states) this.upsertState(state);
+          for (const state of states) {
+            const id = state.character.id;
+            // Group changes have their own revisions: a read started before the modal's
+            // latest successful result must not restore its previous creature summaries.
+            if (summaryEpochs.get(id) !== this.creatureSummaryEpochs.get(id)) {
+              const {controlledCreatureCount, controlledCreatures, ...rest} = state;
+              this.upsertState(rest);
+            } else this.upsertState(state);
+          }
         },
 
         error: error => {
@@ -494,6 +527,24 @@ export class SessionCharacters implements OnInit {
           );
         },
       });
+  }
+
+  protected openCreatures(owner: SessionCharacterView, creature: ControlledCreatureSummary): void {
+    if (owner.participating) this.creaturesSelection.set({characterId: owner.character.id, creatureId: creature.id});
+  }
+
+  protected closeCreatures(): void {
+    this.creaturesSelection.set(null);
+  }
+
+  protected updateCreatureSummaries(characterId: number, creatures: ControlledCreatureSummary[]): void {
+    // Successful reads and writes from the open panel are authoritative, including HP/name/control changes.
+    const previous = this.sessionStates().find(state => state.character.id === characterId)?.controlledCreatures;
+    if (JSON.stringify(previous) === JSON.stringify(creatures)) return;
+    this.creatureSummaryEpochs.set(characterId,(this.creatureSummaryEpochs.get(characterId) ?? 0) + 1);
+    this.sessionStates.update(states => states.map(state => state.character.id === characterId
+      ? {...state, controlledCreatureCount: creatures.length, controlledCreatures: creatures}
+      : state));
   }
 
   protected openItemAssignment(
@@ -860,11 +911,18 @@ export class SessionCharacters implements OnInit {
         return [...states, state];
       }
 
-      return states.map(candidate =>
-        candidate.id === state.id && state.revision >= candidate.revision
-          ? state
-          : candidate,
-      );
+      return states.map(candidate => {
+        if (candidate.id !== state.id || state.revision < candidate.revision) return candidate;
+        // A full character mutation carries the PLAYER's visibility flag, not the
+        // MJ's creature list. Preserve the latter until the next authoritative summary.
+        if (state.controlledCreatures !== undefined) return state;
+        if (candidate.controlledCreatures !== undefined) return {
+          ...state, controlledCreatures: candidate.controlledCreatures,
+          controlledCreatureCount: candidate.controlledCreatures.length,
+        };
+        return state.controlledCreatureCount === undefined && candidate.controlledCreatureCount !== undefined
+          ? {...state, controlledCreatureCount: candidate.controlledCreatureCount} : state;
+      });
     });
   }
 

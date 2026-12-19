@@ -174,6 +174,78 @@ final class GenericSpellEffectCastingTest extends TestCase
         self::assertSame(0,(int)$this->db->fetchOne('SELECT COUNT(*) FROM controlled_creature_group'));
     }
 
+    public function testInvocationPreviewSortsByExactFpAndIssuesScopedImageUrls(): void
+    {
+        $owner = $this->caster->getCharacter()->getCampaign()->getOwner();
+        $foreignOwner = (new User())->setEmail('invocation-image-foreign@example.invalid')->setPassword('unused');
+        $this->em->persist($foreignOwner);
+        $small = $this->invocationProfile('fixture-alpha', '1/8');
+        $large = $this->invocationProfile('fixture-zulu', '6');
+        $equal = $this->invocationProfile('fixture-equal', '6');
+        $medium = $this->invocationProfile('fixture-bravo', '1/2', $owner);
+        $foreign = $this->invocationProfile('fixture-foreign', '6', $foreignOwner);
+        $tooHigh = $this->invocationProfile('fixture-too-high', '7');
+        foreach ([$small, $large, $equal, $medium, $foreign, $tooHigh] as $reference) {
+            $reference->classify(\App\Enum\CreatureType::Fiend, ['demon']);
+        }
+        $large->setImageFilename(str_repeat('a',32).'.png');
+        $medium->setImageFilename(str_repeat('b',32).'.png');
+        $foreign->setImageFilename(str_repeat('c',32).'.png');
+        $tooHigh->setImageFilename(str_repeat('d',32).'.png');
+        $this->em->flush();
+
+        $configuration = $this->service(\App\Service\SpellInvocationConfiguration::class);
+        $old = $configuration->editor($this->spell->getId(), $owner, true);
+        $rule = $this->invocationRule();
+        $rule['options'][0]['maximumChallengeRating'] = '6';
+        $rule['options'][0]['creatureTypes'] = ['fiend'];
+        $rule['options'][0]['requiredSubtypes'] = ['demon'];
+        $configuration->save($this->spell->getId(), $owner, true, ['rule'=>$rule, 'expectedFingerprint'=>$old['fingerprint']]);
+
+        $beasts = $this->em->getRepository(\App\Entity\Beast::class);
+        $images = new \App\Service\SpellInvocationImages($beasts, 'fixture-signing-secret');
+        $options = new \App\Service\SpellInvocationOptions(
+            $configuration, $this->service(\App\Service\CharacterSpellCastCommandValidator::class),
+            $beasts, $this->service(\App\Service\TemporaryEffectRestrictions::class), $images,
+        );
+        $intent = ['sourceKey'=>$this->source, 'method'=>'standard-slot', 'castingLevel'=>1];
+        $preview = $options->preview($this->caster, $intent);
+        $refs = $preview['options'][0]['references'];
+        self::assertSame([$equal->getId(), $large->getId(), $medium->getId(), $small->getId()], array_column($refs, 'id'));
+        self::assertNull($refs[0]['imageUrl']);
+        self::assertNull($refs[3]['imageUrl']);
+        self::assertStringStartsWith('/api/public/characters/'.$this->caster->getAccessToken().'/spells/invocation-images/', $refs[1]['imageUrl']);
+        self::assertStringNotContainsString($large->getImageFilename(), $refs[1]['imageUrl']);
+        self::assertNull($images->url($foreign, $this->caster, false));
+        $gmRefs = $options->preview($this->caster, $intent, true)['options'][0]['references'];
+        self::assertSame('/api/public/beasts/images/'.$large->getImageFilename().'/thumbnail', $gmRefs[1]['imageUrl']);
+
+        foreach ([[$refs[1], $large], [$refs[2], $medium]] as [$ref, $reference]) {
+            self::assertSame(1, preg_match('~/invocation-images/(\d+)/(\d+)/([a-f0-9]{64})/thumbnail$~', $ref['imageUrl'], $parts));
+            $id = (int) $parts[1]; $expires = (int) $parts[2]; $sig = $parts[3];
+            self::assertSame($reference->getId(), $id);
+            self::assertSame($reference->getImageFilename(), $images->filename($this->caster, $id, $expires, $sig));
+            foreach ([
+                [$this->target, $id, $expires, $sig],                 // another player's token
+                [$this->caster, $tooHigh->getId(), $expires, $sig],   // ineligible reference
+                [$this->caster, $foreign->getId(), $expires, $sig],   // another owner's reference
+                [$this->caster, $id, time()-1, $sig],                // expired
+                [$this->caster, $id, $expires, str_repeat('0',64)],  // forged signature
+            ] as [$state, $requestedId, $deadline, $signature]) {
+                try {
+                    $images->filename($state, $requestedId, $deadline, $signature);
+                    self::fail('Unauthorised invocation thumbnail exposed.');
+                } catch (\Symfony\Component\HttpKernel\Exception\NotFoundHttpException) {}
+            }
+            $reference->setImageFilename(str_repeat('e',32).'.png');
+            try {
+                $images->filename($this->caster, $id, $expires, $sig);
+                self::fail('Old signature exposed a replacement image.');
+            } catch (\Symfony\Component\HttpKernel\Exception\NotFoundHttpException) {}
+        }
+        self::assertNull((new \App\Service\SpellInvocationImages($beasts, ''))->url($large, $this->caster, false));
+    }
+
     private function configureInvocation(string $concentrationEnd='end',string $selectionMode='player'): array
     {
         $owner=$this->caster->getCharacter()->getCampaign()->getOwner();
@@ -270,6 +342,8 @@ final class GenericSpellEffectCastingTest extends TestCase
         $ended=$service->actForPlayer($this->caster,$second,$damaged['creatures'][1]['id'],['revision'=>$damaged['revision'],'action'=>'damage','amount'=>100]);
         self::assertNotNull($ended['endedAt']);
         self::assertNull($this->caster->getCharacter()->getConcentration());
+        self::assertFalse($this->view($this->caster)['hasControlledCreatures']);
+        self::assertCount(1,$service->listForGm($this->caster->getCharacter()));
     }
 
     public function testInvocationRollsBackWhenConcentrationPersistenceFails(): void

@@ -74,6 +74,18 @@ export interface ControlledCreature {
   canSetPresence: boolean;
   canEnd: boolean;
 }
+/** Compact MJ dashboard row, independent from the full stat-block read. */
+export interface ControlledCreatureSummary {
+  id: number;
+  groupId: number;
+  groupName: string;
+  name: string;
+  presence: CreaturePresence;
+  control: CreatureControl;
+  hitPoints: NonNullable<ControlledCreature['hitPoints']>;
+  imageUrl: string | null;
+}
+
 export interface ControlledCreatureGroup {
   id: number;
   name: string;

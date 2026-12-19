@@ -41,11 +41,22 @@ describe('Shared casting dialog', () => {
     const preview={fingerprint:'a'.repeat(64),sourceKey:'acquisition:4',castingLevel:4,kind:'summon',durationMinutes:60,
       selectionMode:'player',concentrationEnd:'release',zeroHp:'end',canChoose:true,selection:null,
       options:[{key:'one',label:'Une créature',quantity:1,maximumChallengeRating:'5',references:[
-        {id:8,name:'Démon de test',creatureType:'fiend',creatureSubtypes:['demon'],challengeRating:'5',armorClass:15,hitPoints:11,hitDice:'2d8+2'}
+        {id:8,name:'Démon de test',creatureType:'fiend',creatureSubtypes:['demon'],challengeRating:'5',armorClass:15,hitPoints:11,hitDice:'2d8+2',imageUrl:'/api/public/characters/token/spells/invocation-images/8/1234567890/signed/thumbnail'},
+        {id:9,name:'Démon sans image',creatureType:'fiend',creatureSubtypes:['demon'],challengeRating:'1/8',armorClass:9,hitPoints:9,hitDice:'2d6+2',imageUrl:null}
       ]}]};
     request.flush(preview);fixture.detectChanges();
     expect(c.canConfirm()).toBe(false);
+    const cards = fixture.nativeElement.querySelectorAll('.invocation-picker .reference') as NodeListOf<HTMLElement>;
+    expect([...cards].map(card => card.querySelector('.identity-text strong')!.textContent!.trim()))
+      .toEqual(['Démon de test','Démon sans image']);
+    const image = cards[0].querySelector('img')!;
+    expect(image.getAttribute('src')).toBe(preview.options[0].references[0].imageUrl);
+    expect(cards[1].querySelector('img')!.getAttribute('src')).toBe('/assets/beast-placeholder.svg');
+    image.dispatchEvent(new Event('error'));
+    expect(image.getAttribute('src')).toBe('/assets/beast-placeholder.svg');
     fixture.nativeElement.querySelector('[aria-label="Ajouter Démon de test"]').click();fixture.detectChanges();
+    expect(cards[0].classList.contains('reference--selected')).toBe(true);
+    expect(cards[1].classList.contains('reference--selected')).toBe(false);
     expect(c.canConfirm()).toBe(true);
     const roll=fixture.nativeElement.querySelector('.invocation-picker .roll input') as HTMLInputElement;
     roll.value='1';roll.dispatchEvent(new Event('input'));fixture.detectChanges();expect(c.canConfirm()).toBe(false);
@@ -76,29 +87,34 @@ describe('Shared casting dialog', () => {
   });
   it('shows server-provided spellcasting values without inventing missing values', () => {
     const { fixture } = setup();
-    const stats = fixture.nativeElement.querySelector('.casting-stats');
-    expect(stats.textContent).toContain('DD de sauvegarde');
-    expect(stats.textContent).toContain('13');
-    expect(stats.textContent).toContain('Attaque magique');
-    expect(stats.textContent).toContain('+5');
+    const combatFacts = () => Array.from(
+      fixture.nativeElement.querySelectorAll('.spell-facts .spell-combat-fact') as NodeListOf<HTMLElement>,
+      fact => [fact.querySelector('dt')!.textContent!.trim(), fact.querySelector('dd')!.textContent!.trim()],
+    );
+    expect(combatFacts()).toEqual([['Bonus d’attaque', '+5'], ['DD de sauvegarde', '13']]);
+    const partial = { ...spell(), spellAttackBonus: null };
+    fixture.componentRef.setInput('spell', partial);
+    fixture.componentRef.setInput('sources', [partial]);
+    fixture.detectChanges();
+    expect(combatFacts()).toEqual([['DD de sauvegarde', '13']]);
     const unknown = { ...spell(), spellSaveDc: null, spellAttackBonus: null };
     fixture.componentRef.setInput('spell', unknown);
     fixture.componentRef.setInput('sources', [unknown]);
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelectorAll('.casting-stats dd')[0].textContent.trim()).toBe('—');
-    expect(fixture.nativeElement.querySelectorAll('.casting-stats dd')[1].textContent.trim()).toBe('—');
+    expect(combatFacts()).toEqual([]);
   });
   it('updates spellcasting values when selecting another source', () => {
     const first = spell('wizard');
     const second = { ...spell('bard'), policyId: 2, castingAbility: 'charisma', spellSaveDc: 16, spellAttackBonus: 8 };
     const { fixture, c } = setup([first, second]);
+    const values = () => Array.from(
+      fixture.nativeElement.querySelectorAll('.spell-facts .spell-combat-fact dd') as NodeListOf<HTMLElement>,
+      value => value.textContent!.trim(),
+    );
     c.selectSource('bard'); fixture.detectChanges();
-    const values = fixture.nativeElement.querySelectorAll('.casting-stats dd');
-    expect(values[0].textContent.trim()).toBe('16');
-    expect(values[1].textContent.trim()).toBe('+8');
+    expect(values()).toEqual(['+8', '16']);
     c.selectSource('wizard'); fixture.detectChanges();
-    expect(values[0].textContent.trim()).toBe('13');
-    expect(values[1].textContent.trim()).toBe('+5');
+    expect(values()).toEqual(['+5', '13']);
   });
 
   it.each([['empowered','quickened'], ['quickened','empowered'], ['empowered','twinned']])('combines %s and %s and retains refreshes', (first, second) => {
@@ -279,7 +295,7 @@ describe('Shared casting dialog', () => {
     expect(c.displayOptions()).toHaveLength(2); expect(c.options()).toHaveLength(0);
     const buttons = fixture.nativeElement.querySelectorAll('.cast-option') as NodeListOf<HTMLButtonElement>;
     expect(buttons).toHaveLength(2);
-    for (const button of buttons) { expect(button.disabled).toBe(true); expect(button.getAttribute('aria-label')).toContain('État inconnu'); }
+    for (const button of buttons) { expect(button.disabled).toBe(true); expect(button.getAttribute('aria-label')).toContain('Disponibilité inconnue.'); }
   });
   it('retains exhausted pact and ambiguous ritual prerequisites without inventing eligibility', () => {
     const { c } = setup([spell('wizard', [{...method('pact-slot',2),status:'unavailable',reason:'exhausted'},
@@ -295,15 +311,16 @@ describe('Shared casting dialog', () => {
     const buttons = fixture.nativeElement.querySelectorAll('.level-option') as NodeListOf<HTMLButtonElement>;
     expect(Array.from(buttons, b => b.querySelector('strong')!.textContent!.trim())).toEqual(['III','IV','V']);
     expect(buttons[0].querySelector('small')!.textContent).toContain('2 rest.');
-    expect(buttons[1].disabled).toBe(true); expect(buttons[1].getAttribute('aria-label')).toContain('Épuisé');
-    expect(buttons[2].disabled).toBe(true); expect(buttons[2].getAttribute('aria-label')).toContain('État inconnu');
+    expect(buttons[1].disabled).toBe(true); expect(buttons[1].getAttribute('aria-label')).toContain('Aucun emplacement de sort restant pour cette méthode.');
+    expect(buttons[2].disabled).toBe(true); expect(buttons[2].getAttribute('aria-label')).toContain('Disponibilité inconnue.');
     expect(buttons[0].getAttribute('aria-label')).toContain('wizard · Emplacement standard · niveau 3');
     expect(buttons[0].getAttribute('aria-label')).toContain('coût : 1 emplacement(s)');
     buttons[0].focus(); expect(document.activeElement).toBe(buttons[0]);
     expect(getComputedStyle(buttons[0]).minHeight).toBe('44px');
     expect(getComputedStyle(fixture.nativeElement.querySelector('.levels')).flexWrap).toBe('wrap');
     const selected = c.selected(); c.select(c.displayOptions()[1].key); expect(c.selected()).toBe(selected);
-    expect(fixture.nativeElement.querySelector('.availability-note').textContent).toContain('Grisé : indisponible');
+    expect(buttons[1].title).toBe(buttons[1].getAttribute('aria-label'));
+    expect(buttons[2].title).toBe(buttons[2].getAttribute('aria-label'));
   });
   it('preserves separate options when the same level has distinct costs or pools', () => {
     const a = method('standard-slot', 2); const b = {...a,cost:2}; const pact = method('pact-slot',2);

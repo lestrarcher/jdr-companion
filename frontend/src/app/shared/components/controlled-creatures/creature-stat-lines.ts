@@ -146,7 +146,7 @@ export function creatureStatPresentation(block: Record<string, unknown>, damageT
 
 export const CREATURE_STAT_FIELDS = [
   {key:'saves', label:'Jets de sauvegarde', placeholder:'DEX +5 ; CON +6'},
-  {key:'skills', label:'Maîtrises / compétences', placeholder:'Perception +5 ; Discrétion +5'},
+  {key:'skills', label:'Compétences', placeholder:'Perception +5 ; Discrétion +5'},
   {key:'damageResistances', label:'Résistances aux dégâts', placeholder:'Froid ; Foudre'},
   {key:'damageImmunities', label:'Immunités aux dégâts', placeholder:'Poison'},
   {key:'damageVulnerabilities', label:'Vulnérabilités aux dégâts', placeholder:'Feu'},
