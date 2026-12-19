@@ -1,0 +1,97 @@
+import { Component, computed, DestroyRef, effect, inject, input, signal, untracked } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subscription } from 'rxjs';
+import { PlayerSpellApiService } from '@core/services/player-spell-api.service';
+import type { InvocationReference, SpellInvocationCastChoice, SpellInvocationIntent, SpellInvocationPreview } from '@core/models/spell-invocation.model';
+import { hitDiceBounds } from '../../../../shared/components/controlled-creatures/controlled-creature-draft';
+
+@Component({
+  selector:'app-spell-invocation-picker',
+  templateUrl:'./spell-invocation-picker.html',
+  styleUrl:'./spell-invocation-picker.scss',
+})
+export class SpellInvocationPicker {
+  readonly token = input.required<string>();
+  readonly intent = input.required<SpellInvocationIntent>();
+  readonly locked = input(false);
+  private readonly api = inject(PlayerSpellApiService);
+  private readonly destroyRef = inject(DestroyRef);
+  private subscription?: Subscription;
+  private generation = 0;
+  readonly loadedKey = signal('');
+  protected readonly preview = signal<SpellInvocationPreview|null>(null);
+  protected readonly loading = signal(false);
+  protected readonly error = signal('');
+  protected readonly selectedKey = signal('');
+  protected readonly counts = signal<Record<number,number>>({});
+  protected readonly rolls = signal<Record<number,string>>({});
+  protected readonly filter = signal('');
+  protected readonly diceBounds = hitDiceBounds;
+  private readonly key = computed(()=>JSON.stringify([this.token(),this.intent()]));
+  protected readonly option = computed(()=>this.preview()?.options.find(option=>option.key===this.selectedKey()));
+  protected readonly total = computed(()=>Object.values(this.counts()).reduce((a,b)=>a+b,0));
+  protected readonly visible = computed(()=>{
+    const text=this.filter().trim().toLocaleLowerCase('fr');
+    return (this.option()?.references ?? []).filter(ref=>this.counts()[ref.id]>0 || !text || ref.name.toLocaleLowerCase('fr').includes(text));
+  });
+
+  readonly choice = computed<SpellInvocationCastChoice|null>(()=>{
+    const preview=this.preview(), option=this.option();
+    if(!preview?.canChoose || !option || this.loadedKey()!==this.key() || this.total()!==option.quantity) return null;
+    const entries=[];
+    for(const ref of option.references) {
+      const quantity=this.counts()[ref.id] ?? 0;
+      if(!quantity) continue;
+      const raw=(this.rolls()[ref.id] ?? '').trim();
+      const bounds=hitDiceBounds(ref.hitDice);
+      if(!raw) { entries.push({referenceId:ref.id,quantity});continue; }
+      if(!bounds || !/^\d+(?:[\s,;]+\d+)*$/.test(raw)) return null;
+      const rolledHitPoints=raw.split(/[\s,;]+/).map(Number);
+      if(rolledHitPoints.length!==quantity || rolledHitPoints.some(value=>!Number.isInteger(value)||value<bounds.min||value>bounds.max)) return null;
+      entries.push({referenceId:ref.id,quantity,rolledHitPoints});
+    }
+    return {fingerprint:preview.fingerprint,selection:{optionKey:option.key,entries}};
+  });
+
+  constructor() {
+    effect(onCleanup=>{
+      const key=this.key();
+      untracked(()=>this.load(key));
+      onCleanup(()=>{++this.generation;this.subscription?.unsubscribe();});
+    });
+  }
+
+  private load(key:string):void {
+    const generation=++this.generation;
+    this.subscription?.unsubscribe();this.loading.set(true);this.error.set('');
+    this.preview.set(null);this.loadedKey.set('');this.selectedKey.set('');this.counts.set({});this.rolls.set({});this.filter.set('');
+    this.subscription=this.api.invocationOptions(this.token(),this.intent()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next:preview=>{
+        if(generation!==this.generation)return;
+        this.preview.set(preview);this.loadedKey.set(key);this.loading.set(false);
+        if(preview.options.length===1) this.selectedKey.set(preview.options[0].key);
+      },
+      error:()=>{if(generation===this.generation){this.loading.set(false);this.error.set('Impossible de charger les choix d’invocation. Vérifiez le sort, puis réessayez.');}},
+    });
+  }
+  protected retry():void { if(!this.locked())this.load(this.key()); }
+  protected select(key:string):void {
+    if(this.locked() || !this.preview()?.options.some(option=>option.key===key))return;
+    if(this.selectedKey()===key)return;
+    this.selectedKey.set(key);this.counts.set({});this.rolls.set({});this.filter.set('');
+  }
+  protected maximum(ref:InvocationReference):number { return (this.option()?.quantity ?? 0)-this.total()+(this.counts()[ref.id] ?? 0); }
+  protected changeQuantity(ref:InvocationReference,input:HTMLInputElement):void {
+    this.setQuantity(ref,input.value.trim()===''?0:input.valueAsNumber);
+    input.value=String(this.counts()[ref.id] ?? 0);
+  }
+  protected setQuantity(ref:InvocationReference,value:number):void {
+    if(this.locked())return;
+    if(!Number.isInteger(value)||value<0||value>this.maximum(ref))return;
+    this.counts.update(counts=>({...counts,[ref.id]:value}));
+    this.rolls.update(rolls=>({...rolls,[ref.id]:''}));
+  }
+  protected setRoll(ref:InvocationReference,value:string):void {
+    if(!this.locked())this.rolls.update(rolls=>({...rolls,[ref.id]:value}));
+  }
+}

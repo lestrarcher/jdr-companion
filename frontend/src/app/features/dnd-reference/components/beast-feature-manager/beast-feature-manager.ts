@@ -3,8 +3,9 @@ import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { REFERENCE_EDITOR_SCOPE, REFERENCE_READ_ONLY, REFERENCE_VIEW_ORIGIN } from '@core/services/reference-editor-context';
 import { BeastProfileEditor, BeastProfile } from './beast-profile-editor';
+import { CREATURE_TYPES, CreatureType, creatureTypeLabel } from './creature-types';
 
-type Beast = { id: number; name: string; slug: string; imageFilename: string | null };
+type Beast = { id: number; name: string; slug: string; imageFilename: string | null; creatureType: CreatureType; creatureSubtypes: string[] };
 type Feature = { id: number; name: string; description: string | null };
 type Link = { beastId: number; featureId: number };
 
@@ -35,19 +36,27 @@ export class BeastFeatureManager implements OnInit {
   });
   protected readonly message = signal('');
   protected readonly filter = signal('');
-  protected readonly filteredBeasts = computed(() => this.beasts().filter(b => b.name.toLocaleLowerCase('fr').includes(this.filter().toLocaleLowerCase('fr'))));
+  protected readonly creatureTypes = CREATURE_TYPES;
+  protected readonly typeLabel = creatureTypeLabel;
+  protected readonly typeFilter = signal<CreatureType | 'all'>('all');
+  protected readonly filteredBeasts = computed(() => {
+    const search = this.filter().trim().toLocaleLowerCase('fr');
+    return this.beasts().filter(b =>
+      (this.typeFilter() === 'all' || b.creatureType === this.typeFilter())
+      && [b.name, b.slug, ...b.creatureSubtypes].some(value => value.toLocaleLowerCase('fr').includes(search)));
+  });
   protected readonly selectedBeastName = computed(() => this.beasts().find(b => b.id === this.selectedBeast())?.name ?? '');
   protected readonly assignedFeatures = computed(() => this.features().filter(f => this.selectedFeatures().includes(f.id)));
 
   ngOnInit(): void {
     this.http.get<{beasts: Beast[]; features: Feature[]; links: Link[]}>(`/api/dnd/beast-features/scope/${this.beastScope}`).subscribe({
       next: result => {
-        this.beasts.set((result.beasts ?? []).map(b => ({...b, id: Number(b.id), name: b.name ?? b.slug})));
+        this.beasts.set((result.beasts ?? []).map(b => ({...b, id: Number(b.id), name: b.name ?? b.slug, creatureType: b.creatureType ?? 'beast', creatureSubtypes: b.creatureSubtypes ?? []})));
         this.features.set((result.features ?? []).map(f => ({...f, id: Number(f.id)})));
         this.links.set((result.links ?? []).map(l => ({beastId: Number(l.beastId), featureId: Number(l.featureId)})));
         if (result.beasts?.length) this.selectBeast(Number(result.beasts[0].id));
       },
-      error: () => this.message.set('Impossible de charger les capacités des bêtes (droits administrateur requis).'),
+      error: () => this.message.set('Impossible de charger le bestiaire (droits administrateur requis).'),
     });
   }
 
@@ -65,7 +74,7 @@ export class BeastFeatureManager implements OnInit {
   }
   protected profileSaved(beast: BeastProfile): void {
     if (!beast.id) return;
-    const entry = {id: beast.id, name: beast.name ?? beast.slug, slug: beast.slug, imageFilename: beast.imageFilename ?? null};
+    const entry = {id: beast.id, name: beast.name ?? beast.slug, slug: beast.slug, imageFilename: beast.imageFilename ?? null, creatureType: beast.creatureType ?? 'beast', creatureSubtypes: beast.creatureSubtypes ?? []};
     this.beasts.update(items => [...items.filter(b => b.id !== beast.id), entry].sort((a,b) => a.name.localeCompare(b.name, 'fr')));
     this.selectBeast(beast.id);
   }

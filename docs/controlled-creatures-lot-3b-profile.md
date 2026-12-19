@@ -1,0 +1,8 @@
+# Lot 3B — Compléments de la fiche de créature
+
+- Le renommage vient immédiatement après l’en-tête ; la fin de la créature est au pied de la fiche avec la confirmation existante. Les PV de référence restent disponibles à la sélection mais ne doublonnent plus les PV réels dans la fiche.
+- Les données optionnelles du profil capturé sont présentées lorsqu’elles existent : jets de sauvegarde, compétences, résistances, immunités et vulnérabilités aux dégâts, immunités aux états, langues. Les entrées absentes ne sont pas inventées.
+- L’éditeur de bestiaire permet de saisir ces valeurs. Séparer les entrées par des points-virgules ou des retours à la ligne ; les bonus connus sont convertis au format de maîtrises déjà lu par les formes sauvages. Les données importées restent inchangées si ces champs ne sont pas modifiés.
+- Les sorts fixes activés rattachés aux capacités visibles sont inclus dans le profil capturé, avec description, portée, durée et limite configurée calculable (pas de compteur ni de consommation automatique à ce stade). Les références de sorts non autorisées ne sont pas projetées. Les groupes antérieurs sans clé `spells` bénéficient d'une lecture des octrois encore rattachés aux capacités capturées ; aucun nouveau lancement nécessaire pour les consulter. Les groupes récents restent des snapshots.
+- Les modifications de statistiques dans le bestiaire sont prises en compte lors d'une nouvelle invocation/attribution, sans modifier rétroactivement les PV ou les statistiques des occurrences.
+- Sans migration ni nouveau point d'accès ; les sorts font partie du chargement existant des créatures.

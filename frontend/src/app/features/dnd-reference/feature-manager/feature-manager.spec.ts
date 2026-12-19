@@ -46,7 +46,7 @@ describe('Unified reference navigation', () => {
       expect(fixture.nativeElement.querySelectorAll('.manager-tabs__assignments button')).toHaveLength(1);
       expect(fixture.nativeElement.querySelectorAll('.manager-tabs__catalogue button')).toHaveLength(context === 'official' ? 14 : 13);
       for (const tab of tabs) {
-        if (['Équipement','Bêtes'].includes(tab.querySelector('strong')?.textContent ?? '')) continue;
+        if (['Équipement','Bestiaire'].includes(tab.querySelector('strong')?.textContent ?? '')) continue;
         tab.click(); await flush();
         if (tab.querySelector('strong')?.textContent === 'Classes') {
           const list = (fixture.nativeElement as HTMLElement).querySelector('.class-list')!;

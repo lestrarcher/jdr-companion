@@ -94,10 +94,10 @@ a:focus-visible, button:focus-visible { outline: 2px solid #d8b45d; outline-offs
   .character-tabs button { flex-basis: 40%; }
 }
 
-/* Onglets inspirés du référentiel D&D : pleine largeur et cinq colonnes. */
+/* Onglets inspirés du référentiel D&D : pleine largeur et six colonnes. */
 .character-detail-page { width: 100%; max-width: none; box-sizing: border-box; padding: clamp(1rem, 2vw, 2rem); }
 .profile-panel { width: 100%; box-sizing: border-box; }
-.character-tabs { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 0; margin: 1.25rem 0; border: 1px solid rgba(216,180,93,.25); border-bottom: 2px solid rgba(216,180,93,.35); }
+.character-tabs { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: 0; margin: 1.25rem 0; border: 1px solid rgba(216,180,93,.25); border-bottom: 2px solid rgba(216,180,93,.35); }
 .character-tabs button { min-width: 0; padding: 1rem .65rem; text-align: left; border-right: 1px solid rgba(216,180,93,.2); border-bottom: 3px solid transparent; background: rgba(255,255,255,.015); transition: background .15s ease,color .15s ease; }
 .character-tabs button:last-child { border-right: 0; }
 .character-tabs button:hover { background: rgba(216,180,93,.07); }

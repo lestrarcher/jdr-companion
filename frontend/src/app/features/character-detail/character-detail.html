@@ -97,6 +97,11 @@
           <section id="panel-history" role="tabpanel" aria-labelledby="tab-history" tabindex="0" [hidden]="activeTab() !== 'history'">
             <app-character-history [character]="character" />
           </section>
+          <section id="panel-controlled-creatures" role="tabpanel" aria-labelledby="tab-controlled-creatures" tabindex="0" [hidden]="activeTab() !== 'controlled-creatures'">
+            @if (activeTab() === 'controlled-creatures') {
+              <app-controlled-creatures [characterId]="character.id" />
+            }
+          </section>
           <section id="panel-resources" role="tabpanel" aria-labelledby="tab-resources" tabindex="0" [hidden]="activeTab() !== 'resources'">
             <app-character-abilities-resources [character]="character" />
             @if (activeTab() === 'resources') {

@@ -131,6 +131,7 @@ final readonly class SpellCatalogue
     private function serialize(array $row, User $user, bool $official = false, ?array $classes = null): array
     {
         $data = ['id' => (int) $row['id'], 'slug' => $row['slug'], 'level' => (int) $row['level'], 'school' => $row['school'], 'origin' => $row['origin'], 'edition' => $row['edition'], 'importKey' => $row['import_key'], 'materialCostCp' => $row['material_cost_cp'] === null ? null : (int) $row['material_cost_cp']];
+        $data['hasInvocationRule'] = isset($row['invocation_rule']);
         $data['iconId'] = isset($row['icon_id']) ? (int)$row['icon_id'] : null;
         $data['iconUrl'] = isset($row['icon_filename']) ? '/api/reference/icons/image/'.$row['icon_filename'] : ReferenceIconLibrary::GENERIC_URL;
         $data['targetType'] = $row['target_type'];
@@ -219,6 +220,10 @@ final readonly class SpellCatalogue
                 }
                 $args = [$data['slug'], $data['name'], $data['level'], $school, $data['castingTime'], $data['range'], $data['duration'], $data['description']];
                 $candidate = $official ? new SpellDefinition(...$args) : SpellDefinition::forOwner($user, ...$args);
+                if (isset($row['invocation_rule']) && ((int)$row['level'] !== $candidate->getLevel()
+                    || filter_var($row['concentration'], FILTER_VALIDATE_BOOL) !== $data['concentration'])) {
+                    throw new ConflictHttpException('Retirez la règle d’invocation avant de modifier le niveau ou la concentration du sort.');
+                }
                 $candidate->setTargeting($data['targetType'], $data['multipleTargets'], $data['multipleTargetsProgression'], $data['multipleTargetsThreshold']);
                 $candidate->setOriginalName($data['originalName'])->setHigherLevels($data['higherLevels'])->setRulesVariant($data['rulesVariant'])
                     ->setSource($data['sourceCode'], $data['sourceReference'], $data['sourceUrl'])

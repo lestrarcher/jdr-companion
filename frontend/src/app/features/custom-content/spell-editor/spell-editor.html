@@ -91,6 +91,8 @@
           <label class="editor-tab" for="spell-tab-effects">Effets temporaires</label>
         }
         @if (selected()) {
+          <input class="tab-radio" type="radio" name="spell-editor-tab" id="spell-tab-invocation" (change)="invocationVisited.set(true)">
+          <label class="editor-tab" for="spell-tab-invocation">Invocation</label>
           <input class="tab-radio" type="radio" name="spell-editor-tab" id="spell-tab-grants">
           <label class="editor-tab" for="spell-tab-grants">Attributions</label>
         }
@@ -99,6 +101,11 @@
       @if (official && selected()?.origin === 'OFFICIAL') {
         <section class="tab-panel tab-panel--effects">
           <app-spell-temporary-effects [spell]="selected()!" [disabled]="readOnly()" [blocked]="busy()" [unsavedSpell]="spellDirty()" (busyChange)="grantBusy($event)" />
+        </section>
+      }
+      @if (selected() && invocationVisited()) {
+        <section class="tab-panel tab-panel--invocation">
+          <app-spell-invocation-rule [spell]="selected()!" [scope]="official ? 'official' : 'custom'" [disabled]="readOnly()" [blocked]="busy()" [unsavedSpell]="spellDirty()" (busyChange)="grantBusy($event)" (saved)="invocationSaved($event)" />
         </section>
       }
       <form #spellForm="ngForm" class="spell-form" (ngSubmit)="save()">

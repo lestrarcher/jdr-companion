@@ -1,0 +1,26 @@
+:host { display:block; min-width:0; color:#f4efe6; }
+.invocation-editor,fieldset,.block { display:grid; gap:.9rem; min-width:0; }
+.heading,.actions { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:.6rem; }
+h3,h4,p { margin:0; overflow-wrap:anywhere; }
+.heading p,.hint { font-size:.85rem; line-height:1.45; color:#c2b8a6; }
+fieldset { padding:0; margin:0; border:0; }
+.grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr)); gap:.8rem; }
+.block { border:1px solid rgba(216,180,93,.25); padding:1rem; background:rgba(255,255,255,.025); }
+label { display:grid; gap:.35rem; min-width:0; color:#c2b8a6; font-size:.85rem; }
+input,select,button { font:inherit; box-sizing:border-box; }
+input,select { width:100%; min-width:0; background:#14141e; color:#f4efe6; padding:.6rem; border:1px solid rgba(216,180,93,.3); border-radius:.2rem; }
+button { min-height:40px; padding:.5rem .75rem; background:#1b1b25; color:#f4efe6; border:1px solid rgba(216,180,93,.4); border-radius:.2rem; cursor:pointer; }
+button:disabled,fieldset:disabled { opacity:.6; }
+button:disabled { cursor:not-allowed; }
+button:focus-visible,input:focus-visible,select:focus-visible { outline:2px solid #d8b45d; outline-offset:2px; }
+.primary { color:#171219; background:#d8b45d; border-color:#d8b45d; font-weight:700; justify-self:start; }
+.danger { color:#ffb3b3; border-color:#a44c50; background:rgba(132,45,51,.18); justify-self:start; }
+.tier { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)) auto; align-items:end; gap:.65rem; }
+.types { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr)); gap:.35rem; }
+.check { display:flex; align-items:center; gap:.35rem; }
+.check input { width:auto; }
+.error,.notice,.confirmation { border-left:3px solid; padding:.65rem .85rem; }
+.error,.confirmation { color:#ffabab; border-color:#a44c50; }
+.notice { color:#a0e9b4; border-color:#3e8960; }
+.confirmation { display:grid; gap:.6rem; background:rgba(132,45,51,.18); }
+@media(max-width:600px){ .tier { grid-template-columns:1fr; } }

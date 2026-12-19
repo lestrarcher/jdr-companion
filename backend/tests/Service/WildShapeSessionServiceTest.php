@@ -12,7 +12,7 @@ final class WildShapeSessionServiceTest extends TestCase
     private function service(): WildShapeSessionService { return new WildShapeSessionService(new WildShapeRules2014()); }
     private function beast(): array
     {
-        return ['id' => 7, 'slug' => 'loup', 'name' => 'Loup', 'challengeRating' => '1/4', 'statBlock' => [
+        return ['creatureType' => 'beast', 'id' => 7, 'slug' => 'loup', 'name' => 'Loup', 'challengeRating' => '1/4', 'statBlock' => [
             'hitPoints' => 11, 'hitDice' => '2d8+2', 'armorClass' => 13,
             'abilities' => ['str'=>12,'dex'=>15,'con'=>12,'int'=>3,'wis'=>12,'cha'=>6],
             'speed' => ['walk' => 12], 'actions' => [],

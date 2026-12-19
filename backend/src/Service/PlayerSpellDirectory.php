@@ -239,7 +239,7 @@ final readonly class PlayerSpellDirectory
         foreach ($catalogueSpells as $spellId => $spell) {
             $details[$spellId] = array_intersect_key($spell, array_flip([
                 'description', 'higherLevels', 'castingTime', 'range', 'duration', 'verbal', 'somatic', 'material', 'materialDescription', 'concentration', 'ritual', 'importKey',
-                'targetType', 'multipleTargets', 'multipleTargetsProgression', 'multipleTargetsThreshold', 'iconUrl',
+                'targetType', 'multipleTargets', 'multipleTargetsProgression', 'multipleTargetsThreshold', 'iconUrl', 'hasInvocationRule',
             ]));
         }
         unset($catalogueSpells);

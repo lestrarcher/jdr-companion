@@ -14,23 +14,23 @@ final class PublicBeastCatalogueController extends AbstractController
     #[Route('', name: 'api_public_beasts_list', methods: ['GET'])]
     public function list(string $accessToken): JsonResponse
     {
-        $characterId = $this->access->requireParticipating($accessToken)->getCharacter()->getId();
-        return $this->json(['beasts' => $this->beasts->listForCharacter($characterId)]);
+        $character = $this->access->requireParticipating($accessToken)->getCharacter();
+        return $this->json(['beasts' => $this->beasts->listForCharacter($character, $accessToken)]);
     }
     #[Route('/{id}/seen', name: 'api_public_beasts_seen', requirements: ['id' => '\d+'], methods: ['PUT'])]
     public function setSeen(string $accessToken, int $id, Request $request): JsonResponse
     {
-        $characterId = $this->access->requireParticipating($accessToken)->getCharacter()->getId();
+        $character = $this->access->requireParticipating($accessToken)->getCharacter();
         try { $payload = json_decode($request->getContent(), true, 512, JSON_THROW_ON_ERROR); }
         catch (\JsonException) { throw new BadRequestHttpException('JSON invalide.'); }
         if (!is_array($payload) || !array_key_exists('seen', $payload) || !is_bool($payload['seen'])) throw new BadRequestHttpException('Le champ seen doit être un booléen.');
-        $this->beasts->setSeen($characterId, $id, $payload['seen']);
+        $this->beasts->setSeen($character, $id, $payload['seen']);
         return $this->json(['id' => $id, 'seen' => $payload['seen']]);
     }
     #[Route('/seen/bulk', name: 'api_public_beasts_seen_bulk', methods: ['PUT'])]
     public function setSeenBulk(string $accessToken, Request $request): JsonResponse
     {
-        $characterId = $this->access->requireParticipating($accessToken)->getCharacter()->getId();
+        $character = $this->access->requireParticipating($accessToken)->getCharacter();
         try { $payload = json_decode($request->getContent(), true, 512, JSON_THROW_ON_ERROR); }
         catch (\JsonException) { throw new BadRequestHttpException('JSON invalide.'); }
         $ids = $payload['ids'] ?? null;
@@ -39,7 +39,7 @@ final class PublicBeastCatalogueController extends AbstractController
             throw new BadRequestHttpException('ids (maximum 100) et seen requis.');
         }
         foreach ($ids as $id) if (!is_int($id) || $id < 1) throw new BadRequestHttpException('Identifiant de bête invalide.');
-        return $this->json(['updated' => $this->beasts->setSeenBulk($characterId, $ids, $payload['seen'])]);
+        return $this->json(['updated' => $this->beasts->setSeenBulk($character, $ids, $payload['seen'])]);
     }
 
 }

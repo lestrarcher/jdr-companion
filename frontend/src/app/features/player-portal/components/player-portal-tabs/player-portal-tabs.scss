@@ -27,7 +27,7 @@
   text-align: left;
   cursor: pointer;
 }
-.portal-tabs button > span:last-child { display: grid; gap: .15rem; min-width: 0; }
+.portal-tabs button > span:last-child { display: grid; gap: .15rem; min-width: 0; overflow-wrap: anywhere; }
 .portal-tabs strong { font: 500 .9rem Georgia, 'Times New Roman', serif; }
 .portal-tabs small {
   overflow: hidden;
@@ -54,4 +54,6 @@
 }
 @media (min-width: 900px) and (max-width: 1199px) {
   .portal-tabs small { display: none; }
+  .portal-tabs button { flex-direction:column; gap:.3rem; text-align:center; }
+  .portal-tabs strong { font-size:.78rem; overflow-wrap:anywhere; }
 }

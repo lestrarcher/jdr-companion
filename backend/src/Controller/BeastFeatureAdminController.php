@@ -33,14 +33,14 @@ final class BeastFeatureAdminController extends AbstractController
         if ($scope === 'all') $this->requireEditor();
         elseif (!$this->getUser() instanceof User) throw $this->createAccessDeniedException();
         $beasts = $links = [];
-        foreach ($this->beasts->catalogue() as $beast) {
+        foreach ($this->beasts->catalogue($this->getUser(), $scope) as $beast) {
             if (!$beast->isAccessibleTo($this->getUser())) continue;
             if ($scope !== 'all' && $beast->getOrigin()->value !== strtoupper($scope)) continue;
-            $beasts[] = ['id' => $beast->getId(), 'slug' => $beast->getSlug(), 'name' => $beast->getName() ?? $beast->getSlug(), 'imageFilename' => $beast->getImageFilename(), 'origin' => $beast->getOrigin()->value];
-            foreach ($beast->getFeatures() as $link) $links[] = ['beastId' => $beast->getId(), 'featureId' => $link->getDefinition()->getId()];
+            $beasts[] = ['id' => $beast->getId(), 'slug' => $beast->getSlug(), 'name' => $beast->getName() ?? $beast->getSlug(), 'imageFilename' => $beast->getImageFilename(), 'origin' => $beast->getOrigin()->value, 'creatureType' => $beast->getCreatureType()->value, 'creatureSubtypes' => $beast->getCreatureSubtypes()];
+            foreach ($beast->getFeatures() as $link) if (\App\Service\ReferenceVisibility::allows($link->getDefinition(), $beast->getOwner())) $links[] = ['beastId' => $beast->getId(), 'featureId' => $link->getDefinition()->getId()];
         }
         $definitions = $this->em->getRepository(CharacterFeatureDefinition::class)->findBy(['visible' => true], ['name' => 'ASC']);
-        if ($scope !== 'all') $definitions = array_values(array_filter($definitions, fn ($f) => \App\Service\ReferenceVisibility::allows($f, $scope === 'custom' ? $this->getUser() : null)));
+        $definitions = array_values(array_filter($definitions, fn ($f) => \App\Service\ReferenceVisibility::allows($f, $scope === 'official' ? null : $this->getUser())));
         $features = array_map(fn (CharacterFeatureDefinition $f) => ['id' => $f->getId(), 'name' => $f->getName(), 'description' => $f->getDescription()], $definitions);
         return $this->json(['beasts' => $beasts, 'features' => $features, 'links' => $links, 'habitats' => BeastHabitat::VALUES]);
     }
@@ -112,7 +112,7 @@ final class BeastFeatureAdminController extends AbstractController
         $beast = $this->requireBeast($beastId);
         $filename = $this->em->wrapInTransaction(function () use ($beast, $beastId): ?string {
             $this->em->refresh($beast, LockMode::PESSIMISTIC_WRITE);
-            if ($this->beasts->isReferenced($beastId)) throw new ConflictHttpException('Cette bête est observée ou utilisée par une transformation. Retirez ces références avant de la supprimer.');
+            if ($this->beasts->isReferenced($beastId)) throw new ConflictHttpException('Cette créature est observée, utilisée par une transformation ou rattachée à un personnage. Sa référence doit être conservée.');
             $this->em->remove($beast);
             return $beast->getImageFilename();
         });

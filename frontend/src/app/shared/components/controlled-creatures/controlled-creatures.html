@@ -1,0 +1,303 @@
+<section class="creatures-panel" aria-label="Compagnons et invocations">
+  <header class="panel-heading">
+    <div>
+      <h2>Créatures</h2>
+      @if (loaded() && !listError()) {
+        <p>{{ groups().length }} groupe{{ groups().length === 1 ? '' : 's' }} · {{ creatureCount() }} créature{{ creatureCount() === 1 ? '' : 's' }} active{{ creatureCount() === 1 ? '' : 's' }}</p>
+      }
+    </div>
+    <div class="toolbar">
+      <button type="button" class="secondary" [disabled]="refreshing() || busy()" (click)="reload()">
+        <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> {{ refreshing() ? 'Actualisation…' : 'Actualiser' }}
+      </button>
+      @if (gm()) {
+        <button type="button" class="primary" [disabled]="blocked() || creationOpen()" (click)="openCreation()">
+          <i class="bi bi-plus-lg" aria-hidden="true"></i> Attribuer des créatures
+        </button>
+      }
+    </div>
+  </header>
+  @if (readOnly()) { <p class="muted">Consultation uniquement.</p> }
+  @if (listError()) { <p class="error" role="alert">{{ listError() }}</p> }
+  @if (commandError()) { <p class="error" role="alert">{{ commandError() }}</p> }
+  @if (notice()) { <p class="notice" role="status">{{ notice() }}</p> }
+  @if (busy()) { <p class="muted" role="status">Enregistrement…</p> }
+
+  @if (gm() && creationOpen()) {
+    <section class="creation-box" aria-label="Attribution manuelle">
+      <header class="section-heading">
+        <h3>Attribuer un groupe</h3>
+        <button type="button" class="secondary" [disabled]="busy()" (click)="creationOpen.set(false)">Fermer</button>
+      </header>
+      @if (optionsLoading()) { <p class="muted" role="status">Chargement du bestiaire…</p> }
+      @if (optionsError()) {
+        <p class="error">{{ optionsError() }}</p>
+        <button type="button" class="secondary" (click)="loadOptions()">Réessayer</button>
+      }
+      @if (optionsLoaded()) {
+        @if (options().length === 0) { <p>Aucune fiche de créature complète dans le bestiaire.</p> }
+        @else {
+          <fieldset [disabled]="blocked() || optionsLoading()">
+            <div class="form-grid">
+              <label>Nom du groupe <input [(ngModel)]="draft.name" maxlength="160" placeholder="Ex. Loups invoqués" /></label>
+              <label>Type
+                <select [(ngModel)]="draft.kind">
+                  <option value="summon">Invocation</option>
+                  <option value="companion">Compagnon / familier</option>
+                  <option value="controlled">Créature contrôlée</option>
+                </select>
+              </label>
+              <label>Origine <input [(ngModel)]="draft.sourceLabel" maxlength="200" placeholder="Ex. Invocation d’animaux" /></label>
+              <label>Durée indicative (minutes) <input type="number" min="1" max="1000000" step="1" [(ngModel)]="draft.durationMinutes" placeholder="Sans limite" /></label>
+            </div>
+            <div class="catalog-filter">
+              <label>Rechercher dans le bestiaire <input type="search" [ngModel]="filterText()" (ngModelChange)="filterText.set($event)" placeholder="Nom, sous-type…" /></label>
+              <label>Type de créature
+                <select [ngModel]="filterType()" (ngModelChange)="filterType.set($event)">
+                  <option value="">Tous les types</option>
+                  @for (type of types; track type.value) { <option [value]="type.value">{{ type.label }}</option> }
+                </select>
+              </label>
+            </div>
+            @for (entry of draft.entries; track entry; let index = $index) {
+              <section class="entry-box">
+                <header class="section-heading">
+                  <h4>Créature{{ draft.entries.length > 1 ? ' ' + (index + 1) : '' }}</h4>
+                  @if (draft.entries.length > 1) { <button type="button" class="secondary" (click)="removeEntry(index)">Retirer l’entrée</button> }
+                </header>
+                <div class="form-grid">
+                  <label class="reference-field">Fiche de référence
+                    <select [ngModel]="entry.referenceId" (ngModelChange)="selectReference(entry, $event)">
+                      <option [ngValue]="null">Choisir une fiche</option>
+                      @for (option of filteredOptions(entry); track option.id) {
+                        <option [ngValue]="option.id">{{ option.name || option.slug }} · {{ typeLabel(option.creatureType) }} · FP {{ option.challengeRating ?? '?' }}</option>
+                      }
+                    </select>
+                  </label>
+                  <label>Quantité <input type="number" min="1" max="64" step="1" [(ngModel)]="entry.quantity" /></label>
+                  <label>Contrôle initial
+                    <select [(ngModel)]="entry.control">
+                      <option value="player">Joueur</option><option value="gm">MJ</option><option value="independent">Indépendante</option>
+                    </select>
+                  </label>
+                  <label>Nom personnalisé <input [(ngModel)]="entry.name" maxlength="160" placeholder="Facultatif" /></label>
+                  <label>Apparence <input [(ngModel)]="entry.appearance" maxlength="160" placeholder="Ex. Dragon féerique" /></label>
+                  <label>Personnalité <textarea [(ngModel)]="entry.personality" maxlength="1000" rows="2" placeholder="Facultatif"></textarea></label>
+                </div>
+                @if (referenceFor(entry); as ref) {
+                  <div class="reference-preview">
+                    <img [src]="ref.imageUrl || '/assets/beast-placeholder.svg'" alt="" (error)="imageFailed($event)" loading="lazy" decoding="async" />
+                    <div><strong>{{ ref.name || ref.slug }}</strong><p>CA {{ ref.armorClass }} · {{ ref.hitPoints }} PV moyens @if (ref.hitDice) { · {{ ref.hitDice }} }</p></div>
+                  </div>
+                  @if (diceBounds(ref.hitDice); as bounds) {
+                    <label class="check"><input type="checkbox" [(ngModel)]="entry.useRolled" /> Utiliser les dés de vie lancés</label>
+                    @if (entry.useRolled) {
+                      <label>Totaux de dés hors modificateur ({{ bounds.min }}–{{ bounds.max }}, un par créature)
+                        <input [(ngModel)]="entry.rolls" placeholder="Ex. 6, 12, 8" />
+                      </label>
+                    }
+                  }
+                }
+              </section>
+            }
+            <div class="toolbar">
+              <button type="button" class="secondary" [disabled]="draft.entries.length >= 64" (click)="addEntry()">Ajouter un profil</button>
+              <button type="button" class="primary" (click)="submitCreation()">Attribuer le groupe</button>
+            </div>
+            <p class="muted">Attribution manuelle : aucun emplacement de sort ni capacité n’est consommé. La durée ne déclenche pas encore la disparition.</p>
+          </fieldset>
+        }
+      }
+    </section>
+  }
+
+  @if (!loaded() && refreshing()) { <p class="muted" role="status">Chargement des créatures…</p> }
+  @else if (loaded() && !listError()) {
+    @if (groups().length === 0) {
+      <div class="empty-state"><i class="bi bi-people" aria-hidden="true"></i><p>Aucun compagnon ni invocation active.</p>
+        @if (!gm()) { <small>Les créatures invoquées ou attribuées par le MJ apparaîtront ici.</small> }
+      </div>
+    } @else {
+      <div class="creature-layout" [class.creature-layout--selected]="selectedCreature()">
+        <div class="group-list">
+          @for (group of groups(); track group.id) {
+            <article class="group-card">
+              <header class="group-heading">
+                <div>
+                  <span class="kind">{{ kinds[group.kind] }}</span>
+                  <h3>{{ group.name }}</h3>
+                  <p>{{ group.source.label }} @if (group.source.castingLevel !== null) { · Niv. {{ group.source.castingLevel }} } @if (group.durationMinutes !== null) { · {{ group.durationMinutes }} min (indicatif) }</p>
+                  @if (group.concentrationId && group.concentrationActive === true) { <p>Concentration active</p> }
+                  @if (group.concentrationId && group.concentrationActive === false) {
+                    <p>Concentration terminée @if (group.concentrationEndPolicy === 'manual') { · Décision du MJ requise }</p>
+                  }
+                </div>
+                @if (group.canEnd) { <button type="button" class="danger compact" [disabled]="blocked()" (click)="confirmEnd(group)">Terminer le groupe</button> }
+              </header>
+              <div class="individual-list">
+                @for (creature of group.creatures; track creature.id) {
+                  <button type="button" class="individual" [class.individual--selected]="selection()?.creatureId === creature.id"
+                    [class.individual--ended]="creature.presence === 'ended'" [attr.aria-pressed]="selection()?.creatureId === creature.id"
+                    (click)="choose(group, creature, true)">
+                    @if (profileFor(group, creature); as profile) {
+                      <img [src]="profile.imageUrl || '/assets/beast-placeholder.svg'" alt="" (error)="imageFailed($event)" loading="lazy" decoding="async" />
+                    } @else {
+                      <span class="hidden-image"><i class="bi bi-lock" aria-hidden="true"></i></span>
+                    }
+                    <div class="individual-summary">
+                      <strong>{{ creature.name }}</strong>
+                      <small>{{ presenceLabels[creature.presence] }} @if (creature.control !== 'player' || gm()) { · {{ controlLabels[creature.control] }} }</small>
+                      @if (creature.hitPoints; as hp) {
+                        <span class="health-label"><b>{{ hp.current }} / {{ hp.maximum }} PV</b> @if (hp.temporary > 0) { <span class="temp">+{{ hp.temporary }} temp.</span> }</span>
+                        <span class="health-track" aria-hidden="true" [class.health-track--critical]="hpPercent(creature) <= 25"><span [style.width.%]="hpPercent(creature)"></span></span>
+                      } @else { <small>Hors de votre contrôle</small> }
+                    </div>
+                    <i class="bi bi-chevron-right" aria-hidden="true"></i>
+                  </button>
+                }
+              </div>
+            </article>
+          }
+        </div>
+
+        @if (selectedGroup(); as group) {
+          @if (selectedCreature(); as creature) {
+            <article class="detail-card" tabindex="-1" aria-label="Fiche de la créature sélectionnée">
+              <header class="detail-heading">
+                @if (selectedProfile(); as profile) {
+                  <img [src]="profile.imageUrl || '/assets/beast-placeholder.svg'" alt="" (error)="imageFailed($event)" loading="lazy" decoding="async" />
+                }
+                <div><p>{{ group.name }}</p><h3>{{ creature.name }}</h3><span class="kind">{{ presenceLabels[creature.presence] }} · {{ controlLabels[creature.control] }}</span></div>
+                <button class="secondary compact close-detail" type="button" (click)="closeSelection()" aria-label="Fermer la fiche">✕</button>
+              </header>
+              @if (creature.canEdit) {
+                <fieldset class="individual-actions rename-actions" [disabled]="blocked()">
+                  <label>Nom <input maxlength="160" [ngModel]="renameValue()" (ngModelChange)="renameValue.set($event)" /></label>
+                  <button type="button" class="secondary" [disabled]="!renameValue().trim() || renameValue().trim() === creature.name" (click)="rename()">Renommer</button>
+                </fieldset>
+              }
+              @if (creature.appearance) { <p><b>Apparence :</b> {{ creature.appearance }}</p> }
+              @if (creature.personality) { <p class="rule-text"><b>Personnalité :</b> {{ creature.personality }}</p> }
+
+              @if (creature.hitPoints; as hp) {
+                <section class="vitals">
+                  <div class="vitals-heading"><h4>Points de vie</h4><strong>{{ hp.current }} / {{ hp.maximum }}</strong></div>
+                  <span class="health-track" [class.health-track--critical]="hpPercent(creature) <= 25" aria-hidden="true"><span [style.width.%]="hpPercent(creature)"></span></span>
+                  <p class="temp">PV temporaires : {{ hp.temporary }}</p>
+                  @if (creature.canEdit) {
+                    <fieldset [disabled]="blocked()">
+                      <label>Montant <input type="number" min="0" max="100000" step="1" [ngModel]="amount()" (ngModelChange)="amount.set($event)" /></label>
+                      <div class="toolbar">
+                        <button class="damage" type="button" [disabled]="!amountValid('damage')" (click)="hpAction('damage')">Dégâts</button>
+                        <button class="heal" type="button" [disabled]="!amountValid('heal')" (click)="hpAction('heal')">Soins</button>
+                        <button class="secondary" type="button" [disabled]="!amountValid('temporary-hp')" (click)="hpAction('temporary-hp')">Fixer PV temp.</button>
+                      </div>
+                    </fieldset>
+                    @if (hp.current === 0 && creature.presence !== 'ended') { <p class="muted">À 0 PV : la fin de la créature reste à décider.</p> }
+                  }
+                </section>
+              }
+              @if (creature.canEdit && (creature.canSetPresence || (gm() && creature.canSetControl))) {
+                <fieldset class="individual-actions" [disabled]="blocked()">
+                  @if (creature.canSetPresence) {
+                    <button type="button" class="secondary" (click)="togglePresence()">{{ creature.presence === 'present' ? 'Renvoyer (absence)' : 'Rappeler' }}</button>
+                  }
+                  @if (gm() && creature.canSetControl) {
+                    <label>Contrôle
+                      <select [ngModel]="nextControl()" (ngModelChange)="nextControl.set($event)">
+                        <option value="player">Joueur</option><option value="gm">MJ</option><option value="independent">Indépendante</option>
+                      </select>
+                    </label>
+                    <button type="button" class="secondary" [disabled]="nextControl() === creature.control" (click)="setControl()">Changer le contrôle</button>
+                  }
+                </fieldset>
+              }
+
+              @if (selectedProfile(); as profile) {
+                <section class="profile-sheet">
+                  <h4>{{ profile.name || profile.slug }}</h4>
+                  <p class="muted">{{ typeLabel(profile.creatureType) }} @if (profile.statBlock.size) { · {{ sizeLabel(profile.statBlock.size) }} } · FP {{ profile.challengeRating ?? '?' }}
+                    @if (profile.creatureSubtypes.length) { · {{ profile.creatureSubtypes.join(', ') }} }</p>
+                  <div class="stat-grid">
+                    <div><small>CA</small><strong>{{ profile.statBlock.armorClass }}</strong></div>
+                    <div><small>Dés de vie</small><strong>{{ profile.statBlock.hitDice || '—' }}</strong></div>
+                  </div>
+                  <div class="abilities-grid">
+                    @for (ability of abilities; track ability.key) {
+                      <div><small>{{ ability.label }}</small><strong>{{ profile.statBlock.abilities[ability.key] ?? '—' }}</strong><span>({{ abilityModifier(profile.statBlock.abilities[ability.key]) }})</span></div>
+                    }
+                  </div>
+                  @if ((profile.statBlock.speed | keyvalue).length) {
+                    <p><b>Déplacement :</b> @for (speed of (profile.statBlock.speed | keyvalue); track speed.key; let last = $last) { {{ speedLabels[speed.key] || speed.key }} {{ speed.value }} m{{ last ? '' : ' · ' }} }</p>
+                  }
+                  @if (profile.statBlock.senses; as senses) {
+                    @if ((senses | keyvalue).length) { <p><b>Sens :</b> @for (sense of (senses | keyvalue); track sense.key; let last = $last) { {{ senseLabels[sense.key] || sense.key }} {{ sense.value }}{{ sense.key !== 'passive_perception' && (sense.key === 'darkvision' || sense.key === 'blindsight' || sense.key === 'truesight' || sense.key === 'tremorsense') && isNumericSense(sense.value) ? ' m' : '' }}{{ last ? '' : ' · ' }} }</p> }
+                  }
+                  @for (line of statPresentation().lines; track line.label) {
+                    <p class="stat-line"><b>{{ line.label }} :</b> {{ line.text }}</p>
+                  }
+                  @if (statPresentation().affinities.length) {
+                    <app-damage-affinities [affinities]="statPresentation().affinities" />
+                  }
+                  @if (profile.naturalWeapons.length || legacyRules(profile,'actions').length) {
+                    <h4>Attaques et actions</h4>
+                    @for (weapon of profile.naturalWeapons; track $index) {
+                      <div class="rule"><strong>{{ weapon.name }}</strong>
+                        @if (weapon.attackBonus !== null) { <p>Au toucher : {{ weapon.attackBonus >= 0 ? '+' : '' }}{{ weapon.attackBonus }}</p> }
+                        @if (weapon.damageComponents.length) {
+                          <p>Dégâts : @for (part of weapon.damageComponents; track $index; let last = $last) { {{ part.dice }} {{ part.type ? damageLabel(part.type) : '' }}{{ last ? '' : ' + ' }} }</p>
+                        }
+                        @if (weapon.description) { <p class="rule-text">{{ weapon.description }}</p> }
+                      </div>
+                    }
+                    @for (rule of legacyRules(profile,'actions'); track $index) { <div class="rule"><strong>{{ rule.name }}</strong><p class="rule-text">{{ rule.description }}</p></div> }
+                  }
+                  @if (profile.features.length || legacyRules(profile,'traits').length) {
+                    <h4>Capacités</h4>
+                    @for (feature of profile.features; track feature.id) { <div class="rule"><strong>{{ feature.name }}</strong><p class="rule-text">{{ feature.description }}</p></div> }
+                    @for (rule of legacyRules(profile,'traits'); track $index) { <div class="rule"><strong>{{ rule.name }}</strong><p class="rule-text">{{ rule.description }}</p></div> }
+                  }
+                  @if (profile.spells?.length) {
+                    <h4>Sorts</h4>
+                    @for (spell of (profile.spells ?? []); track spell.grantId) {
+                      <details class="spell-rule">
+                        <summary>
+                          <strong>{{ spell.name }}</strong>
+                          <small>{{ spell.level === 0 ? 'Sort mineur' : 'Niv. ' + spell.level }} @if (spellUsage(spell); as usage) { · {{ usage }} }</small>
+                        </summary>
+                        <div class="spell-details">
+                          @if (spell.castingAbility) { <p><b>Caractéristique d’incantation :</b> {{ castingAbilityLabel(spell.castingAbility) }}</p> }
+                          <p><b>Incantation :</b> {{ spell.castingTime }}</p>
+                          <p><b>Portée :</b> {{ spell.range }}</p>
+                          <p><b>Durée :</b> {{ spell.duration }} @if (spell.concentration) { · Concentration }</p>
+                          <p class="rule-text">{{ spell.description }}</p>
+                          @if (spell.higherLevels) { <p class="rule-text"><b>À plus haut niveau :</b> {{ spell.higherLevels }}</p> }
+                        </div>
+                      </details>
+                    }
+                  }
+                </section>
+              } @else {
+                <p class="muted">La fiche et les PV ne sont pas accessibles tant que cette créature est hors de votre contrôle.</p>
+              }
+              @if (creature.canEdit && creature.canEnd) {
+                <div class="end-actions">
+                  <button type="button" class="danger" [disabled]="blocked()" (click)="confirmEnd(group, creature)">Terminer la créature</button>
+                </div>
+              }
+            </article>
+          }
+        }
+      </div>
+    }
+  }
+  @if (confirmation(); as confirm) {
+    <section class="confirmation" role="alert">
+      <p>Terminer définitivement {{ confirm.label }} ? Cette occurrence ne pourra pas être rappelée.</p>
+      <div class="toolbar">
+        <button class="secondary" type="button" (click)="confirmation.set(null)">Annuler</button>
+        <button class="danger" type="button" [disabled]="blocked()" (click)="finishEnd()">Confirmer la fin</button>
+      </div>
+    </section>
+  }
+</section>

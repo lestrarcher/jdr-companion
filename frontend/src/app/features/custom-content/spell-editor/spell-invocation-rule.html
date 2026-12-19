@@ -1,0 +1,86 @@
+<section class="invocation-editor" aria-label="Règle d’invocation">
+  <header class="heading">
+    <div><h3>Règle d’invocation</h3><p>Profils existants du bestiaire, quantités et FP selon le niveau effectif de lancement.</p></div>
+    <button class="secondary" type="button" [disabled]="loading() || saving() || blocked()" (click)="refresh()">Recharger</button>
+  </header>
+  @if (loading()) { <p role="status">Chargement…</p> }
+  @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+  @if (message()) { <p class="notice" role="status">{{ message() }}</p> }
+  @if (configuration(); as config) {
+    @if (unsavedSpell()) { <p class="hint">Enregistrez d’abord les modifications du sort.</p> }
+    @if (config.invalid) { <p class="error" role="alert">La règle existante n’est plus compatible. Remplacez-la ou retirez-la.</p> }
+    @if (!draft) {
+      @if (!config.invalid) { <p>Ce sort n’a pas de règle d’invocation configurée.</p> }
+      @if (config.editable && !disabled()) {
+        <button type="button" class="primary" [disabled]="!writable()" (click)="configure()">Configurer l’invocation</button>
+        @if (config.invalid) { <button type="button" class="danger" [disabled]="!writable()" (click)="confirmRemove.set(true)">Retirer la règle invalide</button> }
+      }
+    }
+    @if (draft; as rule) {
+      <p class="hint">Niveau de base : {{ config.baseLevel }} · {{ config.concentration ? 'Avec concentration' : 'Sans concentration' }}</p>
+      <fieldset [disabled]="!writable()">
+        <div class="grid">
+          <label>Type de groupe<select [(ngModel)]="rule.kind"><option value="summon">Invocation</option><option value="companion">Compagnon / familier</option><option value="controlled">Créature contrôlée</option></select></label>
+          <label>Qui choisit les profils ?<select [(ngModel)]="rule.selectionMode"><option value="player">Joueur</option><option value="gm">MJ</option></select></label>
+          <label>Durée indicative (minutes)<input type="number" min="1" max="1000000" step="1" [(ngModel)]="rule.durationMinutes" placeholder="Indéfinie" /></label>
+          @if (config.concentration) {
+            <label>Fin de concentration<select [(ngModel)]="rule.concentrationEnd">
+              <option value="manual">Décision manuelle du MJ</option><option value="end">Terminer le groupe</option><option value="release">Retirer le contrôle, conserver la présence</option>
+            </select></label>
+          }
+          <label>À 0 PV<select [(ngModel)]="rule.zeroHp"><option value="manual">Décision manuelle</option><option value="end">Terminer la créature</option></select></label>
+        </div>
+        <section class="block">
+          <div class="heading"><h4>Multiplicateurs de quantité</h4>
+            <button type="button" class="secondary" [disabled]="rule.quantityTiers.length>=9-config.baseLevel" (click)="addTier()">Ajouter un palier</button>
+          </div>
+          <p class="hint">Le dernier palier atteint remplace le multiplicateur précédent. Sans palier : ×1.</p>
+          @for (tier of rule.quantityTiers; track tier; let index=$index) {
+            <div class="tier">
+              <label>Niveau effectif à partir de<input type="number" [min]="config.baseLevel+1" max="9" step="1" [(ngModel)]="tier.level" /></label>
+              <label>Multiplicateur<input type="number" min="1" max="64" step="1" [(ngModel)]="tier.multiplier" /></label>
+              <button type="button" class="danger" (click)="removeTier(index)">Retirer</button>
+            </div>
+          }
+        </section>
+        <div class="heading"><h4>Options de sélection</h4><button type="button" class="secondary" [disabled]="rule.options.length>=16" (click)="addOption()">Ajouter une option</button></div>
+        @for (option of rule.options; track option; let index=$index) {
+          <section class="block">
+            <div class="heading"><h4>{{ option.label || 'Nouvelle option' }}</h4>
+              @if (rule.options.length>1) { <button type="button" class="danger" (click)="removeOption(index)">Retirer</button> }
+            </div>
+            <div class="grid">
+              <label>Identifiant technique<input [(ngModel)]="option.key" maxlength="40" pattern="[a-z0-9]+(-[a-z0-9]+)*" /></label>
+              <label>Libellé affiché<input [(ngModel)]="option.label" maxlength="120" placeholder="Ex. Un démon" /></label>
+              <label>Quantité exacte<input type="number" min="1" max="64" step="1" [(ngModel)]="option.quantity" /></label>
+              <label>FP maximum au niveau de base<select [(ngModel)]="option.maximumChallengeRating">
+                <option [ngValue]="null">Sans limite de FP</option>
+                @for (fp of challengeRatings; track fp) { <option [ngValue]="fp">{{ fp }}</option> }
+              </select></label>
+              <label>FP supplémentaires par niveau d’incantation<input type="number" min="0" max="30" step="1" [(ngModel)]="option.challengeRatingPerLevel" /></label>
+            </div>
+            <div class="types" role="group" aria-label="Types admissibles">
+              @for (type of creatureTypes; track type.value) {
+                <label class="check"><input type="checkbox" [checked]="option.creatureTypes.includes(type.value)" (change)="setType(option,type.value,$any($event.target).checked)" /> {{ type.label }}</label>
+              }
+            </div>
+            <label>Sous-types requis (tous doivent être présents)<input [(ngModel)]="option.requiredSubtypesText" placeholder="Ex. demon" /></label>
+            <label>Slugs autorisés (facultatif, séparés par des virgules ou espaces)<input [(ngModel)]="option.referenceSlugsText" placeholder="Ex. chouette, chat" /></label>
+            <p class="hint">Le type doit correspondre à un des types cochés ; les sous-types et la liste de références restreignent ce choix. Une quantité supérieure à 1 autorise un mélange de profils admissibles.</p>
+          </section>
+        }
+        <div class="actions">
+          <button type="button" class="primary" [disabled]="!dirty()" (click)="save()">Enregistrer la règle</button>
+          @if (config.rule || config.invalid) { <button type="button" class="danger" (click)="confirmRemove.set(true)">Retirer la règle</button> }
+        </div>
+      </fieldset>
+    }
+    @if (confirmRemove()) {
+      <div class="confirmation" role="alert"><p>Retirer la configuration d’invocation de ce sort ? Les créatures déjà attribuées ne seront pas supprimées.</p>
+        <div class="actions"><button type="button" class="secondary" (click)="confirmRemove.set(false)">Annuler</button>
+          <button type="button" class="danger" [disabled]="!writable()" (click)="save(true)">Confirmer le retrait</button></div>
+      </div>
+    }
+    <p class="hint">Cette étape configure les choix. La création automatique lors du lancement et les politiques de fin seront raccordées au moteur de sorts dans le lot suivant.</p>
+  }
+</section>

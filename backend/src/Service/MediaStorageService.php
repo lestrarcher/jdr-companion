@@ -88,7 +88,7 @@ final class MediaStorageService
             'image/webp' => 'webp', 'image/gif' => 'gif',
             default => throw new \InvalidArgumentException('Format invalide.'),
         };
-        $directory = $this->projectDir . '/public/uploads/beasts';
+        $directory = $this->projectDir . '/var/media/beasts';
         if (!is_dir($directory) && !mkdir($directory, 0775, true) && !is_dir($directory)) {
             throw new \RuntimeException('Impossible de créer le répertoire du bestiaire.');
         }
@@ -147,8 +147,28 @@ final class MediaStorageService
         }
         $directory = $this->projectDir . '/var/media/icons';
         $path = $directory . '/' . $filename;
-        if (is_link($directory) || is_link($path)) throw new \RuntimeException('Chemin de stockage invalide.');
+        if (is_link($path)) throw new \RuntimeException('Chemin de stockage invalide.');
         return $path;
+    }
+
+    /** New uploads are outside the web root; existing animal images remain readable. */
+    public function beastPath(string $filename): string
+    {
+        if (!preg_match('/^[a-f0-9]{32}\.(?:jpg|png|webp|gif)$/D', $filename)) {
+            throw new \InvalidArgumentException('Nom de fichier invalide.');
+        }
+        foreach ($this->beastDirectories() as $directory) {
+            $path = $directory . '/' . $filename;
+            if (is_link($path)) throw new \RuntimeException('Chemin de stockage invalide.');
+            if (is_file($path)) return $path;
+        }
+        throw new \RuntimeException('Illustration introuvable.');
+    }
+
+    /** @return list<string> */
+    private function beastDirectories(): array
+    {
+        return [$this->projectDir . '/var/media/beasts', $this->projectDir . '/public/uploads/beasts'];
     }
 
     public function removeBeast(string $filename): void
@@ -156,24 +176,23 @@ final class MediaStorageService
         if (!preg_match('/^[a-f0-9]{32}\.(?:jpg|png|webp|gif)$/D', $filename)) {
             throw new \InvalidArgumentException('Nom de fichier invalide.');
         }
-        $directory = $this->projectDir . '/public/uploads/beasts';
-        $path = $directory . '/' . $filename;
-        if (is_link($path) || (is_file($path) && !unlink($path))) {
-            throw new \RuntimeException('Suppression de l’illustration impossible.');
-        }
-        $thumbnail = $directory . '/thumbnails/' . $filename . '.webp';
-        if (is_link($thumbnail) || (is_file($thumbnail) && !unlink($thumbnail))) {
-            throw new \RuntimeException('Suppression de la miniature impossible.');
+        foreach ($this->beastDirectories() as $directory) {
+            $path = $directory . '/' . $filename;
+            if (is_link($path) || (is_file($path) && !unlink($path))) {
+                throw new \RuntimeException('Suppression de l’illustration impossible.');
+            }
+            $thumbnail = $directory . '/thumbnails/' . $filename . '.webp';
+            if (is_link($thumbnail) || (is_file($thumbnail) && !unlink($thumbnail))) {
+                throw new \RuntimeException('Suppression de la miniature impossible.');
+            }
         }
     }
 
     /** Lazy generation also covers illustrations uploaded before thumbnails existed. */
     public function beastThumbnail(string $filename): string
     {
-        if (!preg_match('/^[a-f0-9]{32}\.(?:jpg|png|webp|gif)$/D', $filename)) throw new \InvalidArgumentException('Nom de fichier invalide.');
-        $directory = $this->projectDir . '/public/uploads/beasts';
-        $source = $directory . '/' . $filename;
-        if (!is_file($source) || is_link($source)) throw new \RuntimeException('Illustration introuvable.');
+        $source = $this->beastPath($filename);
+        $directory = dirname($source);
         $target = $directory . '/thumbnails/' . $filename . '.webp';
         if (is_file($target) && !is_link($target)) return $target;
         if (!extension_loaded('gd')) throw new \RuntimeException('Extension GD requise pour les miniatures.');

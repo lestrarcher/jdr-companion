@@ -76,6 +76,7 @@ export interface PlayerSpell {
   details?: {
     iconUrl?: string;
     importKey?: string | null;
+    hasInvocationRule?: boolean;
     targetType?: 'self' | 'creature' | 'object' | 'area' | 'special' | null;
     multipleTargets?: boolean;
     multipleTargetsProgression?: 'slot' | 'character' | null;
@@ -155,6 +156,7 @@ export interface PostRestChoicesConfirmation {
 }
 
 export interface CharacterSessionStateApiResponse {
+  hasControlledCreatures?: boolean;
   postRestChoicesPending?: boolean;
   postRestStates?: PostRestActiveState[];
   concentration?: ActiveConcentration | null;

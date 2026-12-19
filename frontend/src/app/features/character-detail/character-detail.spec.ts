@@ -152,13 +152,13 @@ describe('Character list/detail separation', () => {
     TestBed.overrideComponent(CharacterSheet,{set:{template:'<button (click)="progressionsRequested.emit()">Progressions</button><ng-content />'}});
     const f=TestBed.createComponent(CharacterDetail); await f.whenStable(); return f;
   }
-  it('shows the real identity, exactly five tabs and the sheet by default', async () => {
+  it('shows the real identity, six tabs and the sheet by default', async () => {
     const f=await page();
     expect(f.nativeElement.querySelector('h1').textContent).toBe('Aline');
     expect(f.nativeElement.querySelector('.character-heading').textContent).toContain('Magicien 2 · Évocation');
     expect(f.nativeElement.querySelector('.character-heading').textContent).toContain('Camille');
     const tabs=[...f.nativeElement.querySelectorAll('[role=tab]')] as HTMLButtonElement[];
-    expect(tabs.map(t=>t.textContent?.trim())).toEqual(['Fiche','Équipement','Sorts','Historique','Capacités et ressources']);
+    expect(tabs.map(t=>t.textContent?.trim())).toEqual(['Fiche','Équipement','Sorts','Historique','Créatures','Capacités et ressources']);
     expect(tabs[0].getAttribute('aria-selected')).toBe('true');
     expect(f.nativeElement.querySelector('#panel-sheet').hidden).toBe(false);
   });

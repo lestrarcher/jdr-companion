@@ -8,6 +8,7 @@ import { ActiveConcentration } from '@core/services/character-session-state-api.
 import { divineSmiteSpell } from './components/player-spells/divine-smite';
 import { PlayerTurn } from './components/player-turn/player-turn';
 import { PlayerPortalTabs, type PlayerPortalTab } from './components/player-portal-tabs/player-portal-tabs';
+import { ControlledCreatures } from '../../shared/components/controlled-creatures/controlled-creatures';
 import { DruidWildShapes } from './components/druid-wild-shapes/druid-wild-shapes';
 import { Component, DestroyRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { Title } from '@angular/platform-browser';
@@ -81,6 +82,7 @@ type SaveStatus =
     CharacterWalletComponent,
     CharacterMagicItems,
     DruidWildShapes,
+    ControlledCreatures,
     PlayerPortalTabs,
     PlayerTurn,
     RestControls,
@@ -192,6 +194,7 @@ export class PlayerPortal {
   protected readonly hitPointCalculation = signal<CharacterHitPoints | null>(null);
   protected readonly hitPointAdjustment = signal(0);
   protected readonly exhaustionSaving = signal(false);
+  protected readonly hasControlledCreatures = signal(false);
   protected readonly activeTab = signal<PlayerPortalTab>(this.route.snapshot.queryParamMap?.get('tab') === 'spells'
     ? 'spells' : typeof window !== 'undefined' && window.matchMedia('(min-width: 900px)').matches ? 'overview' : 'status');
   protected readonly spellsVisited = signal(this.activeTab() === 'spells');
@@ -373,7 +376,8 @@ export class PlayerPortal {
   protected readonly postRestStates = signal<PostRestActiveState[]>([]);
   protected readonly restFeedback = signal<string | null>(null);
 
-  private adoptPostRestSummary(response: Pick<CharacterSessionStateApiResponse, 'postRestChoicesPending' | 'postRestStates'>): void {
+  private adoptSessionSummary(response: Pick<CharacterSessionStateApiResponse, 'postRestChoicesPending' | 'postRestStates' | 'hasControlledCreatures'>): void {
+    if (response.hasControlledCreatures !== undefined) this.hasControlledCreatures.set(response.hasControlledCreatures);
     this.postRestChoicesPending.set(response.postRestChoicesPending === true);
     this.postRestStates.set(response.postRestStates ?? []);
   }
@@ -419,7 +423,7 @@ export class PlayerPortal {
     this.remoteSynchronization.next(null);
     this.serverRevision = response.revision;
     this.setSessionStatus(response.session.status);
-    this.adoptPostRestSummary(response);
+    this.adoptSessionSummary(response);
     const character = characterProfileToCharacter(response.character, response.state);
     this.characterStateService.applyServerState(character);
     this.lastQueuedRevision = this.characterStateService.revision();
@@ -473,12 +477,13 @@ export class PlayerPortal {
 
   constructor() {
     effect(() => {
-      if (this.activeTab() === 'progressions' && !this.hasProgressions()) this.activeTab.set('status');
+      if ((this.activeTab() === 'progressions' && !this.hasProgressions())
+        || (this.activeTab() === 'controlled-creatures' && !this.hasControlledCreatures())) this.activeTab.set('status');
     });
     const labels: Record<PlayerPortalTab, string> = {
       overview: 'Tableau de bord', status: 'État', 'player-turn': 'À mon tour',
       statistics: 'Caractéristiques', features: 'Capacités', spells: 'Sorts',
-      progressions: 'Progressions', possessions: 'Inventaire', 'wild-shapes': 'Formes sauvages',
+      progressions: 'Progressions', possessions: 'Inventaire', 'wild-shapes': 'Formes sauvages', 'controlled-creatures': 'Créatures',
     };
     effect(() => {
       const name = this.character()?.name;
@@ -537,6 +542,7 @@ export class PlayerPortal {
   protected selectTab(
     tab: PlayerPortalTab,
   ): void {
+    if (tab === 'controlled-creatures' && !this.hasControlledCreatures()) return;
     if (this.spellCasting()) return;
     if (tab === 'spells') this.spellsVisited.set(true);
     if (this.canEdit() && this.pendingRestRequest()) {
@@ -544,6 +550,13 @@ export class PlayerPortal {
     }
 
     this.activeTab.set(tab === 'overview' && !this.desktopView() ? 'status' : tab);
+  }
+
+  protected updateCreatureAvailability(active: boolean): void {
+    if (this.hasControlledCreatures() === active) return;
+    this.hasControlledCreatures.set(active);
+    if (!active && this.activeTab() === 'controlled-creatures') this.activeTab.set('status');
+    this.refreshCharacterIfChanged();
   }
 
   protected changeExhaustion(delta: number): void {
@@ -774,7 +787,7 @@ export class PlayerPortal {
 
 
           this.campaign.set(campaign);
-          this.adoptPostRestSummary(response);
+          this.adoptSessionSummary(response);
           this.character.set(loadedCharacter);
           this.playerSpells.set(response.spells ?? []);
           this.abilities.set(response.character.abilities);
@@ -866,7 +879,7 @@ export class PlayerPortal {
                 this.inspiration.set(response.state.inspiration === true);
     this.exhaustionLevel.set(response.state.exhaustionLevel ?? 0);
                 if (!isCurrent()) return;
-                this.adoptPostRestSummary(response);
+                this.adoptSessionSummary(response);
 
                 const character = characterProfileToCharacter(
                   response.character,
@@ -966,7 +979,7 @@ export class PlayerPortal {
 
       // Session status is independent of the character state's revision.
       this.setSessionStatus(response.session.status);
-      this.adoptPostRestSummary(response);
+      this.adoptSessionSummary(response);
       this.levelUpAllowed.set(response.levelUpAllowed);
       this.playerSpells.set(response.spells ?? []);
       // Equipment, abilities and feature definitions can change without a state revision.

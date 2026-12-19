@@ -17,6 +17,7 @@ import {
 import { CharacterHitPointHistory } from '../campaign-characters/components/character-hit-point-history/character-hit-point-history';
 import { CharacterProgressions } from '../campaign-characters/components/character-progressions/character-progressions';
 import { CharacterTraining } from '../campaign-characters/components/character-training/character-training';
+import { ControlledCreatures } from '../../shared/components/controlled-creatures/controlled-creatures';
 import { CharacterSheet } from './components/character-sheet/character-sheet';
 import { CharacterAbilitiesResources } from './components/character-abilities-resources/character-abilities-resources';
 import { CharacterEquipment } from './components/character-equipment/character-equipment';
@@ -39,6 +40,7 @@ type CharacterEditor =
     CharacterProgressions,
     CharacterTraining,
     CharacterSheet,
+    ControlledCreatures,
     CharacterAbilityAdjustments,
     CharacterAbilitiesResources,
     CharacterEquipment,
@@ -50,6 +52,7 @@ type CharacterEditor =
   styleUrl: './character-detail.scss',
 })
 export class CharacterDetail {
+  private readonly route = inject(ActivatedRoute);
   private readonly choicesApi = inject(FeatureChoicesApi);
   protected readonly loadFeatures = () => this.choicesApi.get(this.campaignId, this.characterId);
   protected readonly saveFeatures = (payload: FeatureChoiceRepair) => this.choicesApi.repair(this.campaignId, this.characterId, payload);
@@ -58,9 +61,10 @@ export class CharacterDetail {
     { id: 'equipment', label: 'Équipement' },
     { id: 'spells', label: 'Sorts' },
     { id: 'history', label: 'Historique' },
+    { id: 'controlled-creatures', label: 'Créatures' },
     { id: 'resources', label: 'Capacités et ressources' },
   ] as const;
-  protected readonly activeTab = signal<string>('sheet');
+  protected readonly activeTab = signal<string>(this.route.snapshot.queryParamMap?.get('tab') === 'controlled-creatures' ? 'controlled-creatures' : 'sheet');
   protected readonly classSummary = computed(() => {
     const classes = new Map<number, { name: string; level: number; subclasses: Set<string> }>();
     for (const level of this.profile()?.classLevels ?? []) {
@@ -87,7 +91,6 @@ export class CharacterDetail {
     const button = event.currentTarget as HTMLButtonElement;
     button.parentElement?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[target]?.focus();
   }
-  private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly characterApi = inject(CharacterApiService);
   private readonly referenceApi = inject(DndReferenceApiService);

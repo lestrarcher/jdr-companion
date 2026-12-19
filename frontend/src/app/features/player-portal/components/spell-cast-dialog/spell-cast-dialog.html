@@ -197,6 +197,9 @@
     }
     @if (hitPointBonus(); as bonus) { <p class="hp-bonus">+{{ bonus }} PV actuels et maximum par participant.</p> }
   }
+  @if (!pending() && !success() && invocationIntent(); as intent) {
+    <app-spell-invocation-picker [token]="accessToken()" [intent]="intent" [locked]="locked()" />
+  }
   @if (saving()) { <p role="status">Lancement en cours…</p> }
   @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
   @if (success()) { <p class="success" role="status">{{ success() }}</p> }

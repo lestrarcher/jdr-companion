@@ -1,0 +1,51 @@
+<section class="invocation-picker" aria-label="Choix des créatures invoquées">
+  <h3>Créatures à invoquer</h3>
+  @if (loading()) { <p role="status">Recherche des créatures admissibles…</p> }
+  @if (error()) { <p role="alert">{{ error() }}</p><button type="button" [disabled]="locked()" (click)="retry()">Réessayer</button> }
+  @if (preview(); as result) {
+    @if (!result.canChoose) {
+      <p>Le choix des créatures appartient au MJ. Demandez-lui de résoudre ce lancement. Aucun emplacement n’a été dépensé.</p>
+    } @else {
+      @if (result.options.length > 1) {
+        <label>Option d’invocation
+          <select [value]="selectedKey()" (change)="select($any($event.target).value)" [disabled]="locked()">
+            <option value="" disabled>Choisir une option</option>
+            @for (candidate of result.options; track candidate.key) {
+              <option [value]="candidate.key">{{ candidate.label }} · {{ candidate.quantity }} créature(s) · FP {{ candidate.maximumChallengeRating ?? 'libre' }}</option>
+            }
+          </select>
+        </label>
+      }
+      @if (option(); as selected) {
+        <div class="summary"><strong>{{ selected.label }}</strong><span>{{ total() }} / {{ selected.quantity }} sélectionnée(s)</span></div>
+        @if (selected.references.length === 0) {
+          <p role="alert">Aucune fiche complète ne correspond à cette option. Le MJ doit compléter le bestiaire.</p>
+        } @else {
+          @if (selected.references.length > 6) {
+            <label>Rechercher une créature<input type="search" [value]="filter()" (input)="filter.set($any($event.target).value)" [disabled]="locked()" /></label>
+          }
+          <div class="references">
+            @for (ref of visible(); track ref.id) {
+              <div class="reference">
+                <div class="identity"><strong>{{ ref.name }}</strong><small>FP {{ ref.challengeRating ?? '—' }} · CA {{ ref.armorClass }} · {{ ref.hitPoints }} PV moyens</small></div>
+                <div class="quantity">
+                  <button type="button" [attr.aria-label]="'Retirer ' + ref.name" [disabled]="locked() || !(counts()[ref.id] > 0)" (click)="setQuantity(ref, counts()[ref.id]-1)">−</button>
+                  <input class="count" type="number" step="1" min="0" [max]="maximum(ref)" [value]="counts()[ref.id] ?? 0"
+                    [attr.aria-label]="'Quantité de ' + ref.name" [disabled]="locked()" (change)="changeQuantity(ref,$any($event.target))" />
+                  <button type="button" [attr.aria-label]="'Ajouter ' + ref.name" [disabled]="locked() || (counts()[ref.id] ?? 0) >= maximum(ref)" (click)="setQuantity(ref, (counts()[ref.id] ?? 0)+1)">+</button>
+                </div>
+                @if (counts()[ref.id] > 0 && diceBounds(ref.hitDice); as bounds) {
+                  <label class="roll">Dés de vie physiques (facultatif, sans modificateur : {{ bounds.min }} à {{ bounds.max }})
+                    <input type="text" [value]="rolls()[ref.id] ?? ''" [disabled]="locked()" (input)="setRoll(ref,$any($event.target).value)" [placeholder]="'Un total par créature, ou vide pour les PV moyens'" />
+                  </label>
+                }
+              </div>
+            } @empty { <p>Aucune créature correspondant à la recherche.</p> }
+          </div>
+          @if (total() === selected.quantity && !choice()) { <p role="alert">Vérifiez les totaux de dés de vie : un total valide pour chaque individu, ou laissez vide.</p> }
+        }
+      }
+      @if (result.durationMinutes !== null) { <p>Durée indicative : {{ result.durationMinutes }} min.</p> }
+    }
+  }
+</section>

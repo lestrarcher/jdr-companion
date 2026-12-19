@@ -89,6 +89,10 @@ class SpellDefinition
     #[ORM\Column(options: ['default' => false])]
     private bool $concentration = false;
 
+    /** Version 1 configuration managed by the dedicated invocation-rule editor. */
+    #[ORM\Column(type: 'json', nullable: true)]
+    private ?array $invocationRule = null;
+
     #[ORM\Column(options: ['default' => false])]
     private bool $ritual = false;
 

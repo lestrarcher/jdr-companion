@@ -799,7 +799,9 @@ final class CustomFeatureEffectsTest extends TestCase
             $dashboard = $serializer->serializeForDashboard($session);
             self::assertFalse($full['postRestChoicesPending']);
             self::assertSame([], $full['postRestStates']);
-            unset($full['spells'], $full['postRestChoicesPending'], $full['postRestStates']);
+            self::assertFalse($full['hasControlledCreatures']);
+            self::assertArrayNotHasKey('hasControlledCreatures', $dashboard);
+            unset($full['spells'], $full['postRestChoicesPending'], $full['postRestStates'], $full['hasControlledCreatures']);
             $full['character'] = array_intersect_key($full['character'], array_flip(['id', 'name', 'hitPoints', 'resources', 'progressions']));
             self::assertEquals($full, $dashboard);
             self::assertSame($original, $session->getState(), 'Projection must not mutate the stored state');

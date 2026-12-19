@@ -3,14 +3,16 @@ import { AfterViewInit, Component, ElementRef, OnDestroy, computed, input, linke
 import { PlayerSpell } from '@core/services/character-session-state-api.service';
 import { SpellCastCommand, SpellCastingAvailability, SpellMetamagic, availableSpellCastMethods, metamagicReasonLabel, spellHitPointEffect } from '@core/models/spell-cast.model';
 import { CharacterResource } from '@core/models/character.model';
+import type { SpellInvocationIntent } from '@core/models/spell-invocation.model';
+import { SpellInvocationPicker } from '../spell-invocation-picker/spell-invocation-picker';
 import { SpellTargetPicker } from '../spell-target-picker/spell-target-picker';
 
-export type SpellCastSelection = Pick<SpellCastCommand, 'sourceKey' | 'method' | 'castingLevel' | 'targetCharacterIds' | 'hitPointRoll' | 'progressionCost' | 'metamagic' | 'metamagics'>;
+export type SpellCastSelection = Pick<SpellCastCommand, 'sourceKey' | 'method' | 'castingLevel' | 'targetCharacterIds' | 'hitPointRoll' | 'progressionCost' | 'metamagic' | 'metamagics' | 'invocation'>;
 type CastOption = { source: PlayerSpell; method: SpellCastingAvailability['methods'][number]; key: string };
 
 @Component({
   selector: 'app-spell-cast-dialog',
-  imports: [SpellTargetPicker],
+  imports: [SpellTargetPicker, SpellInvocationPicker],
   templateUrl: './spell-cast-dialog.html',
   styleUrl: './spell-cast-dialog.scss',
 })
@@ -91,9 +93,24 @@ export class SpellCastDialog implements AfterViewInit, OnDestroy {
   updateProgressionCost(value: string): void {
     if (!this.locked()) this.progressionCost.set(value.trim() === '' ? null : Number(value));
   }
+  readonly invocationRequired = computed(()=>!!(this.selected()?.source ?? this.spell()).details?.hasInvocationRule);
+  readonly invocationIntent = computed<SpellInvocationIntent|null>(()=>{
+    const option=this.selected();
+    if(!this.accessToken() || !this.invocationRequired() || !option?.source.key || option.method.kind==='normal' || option.method.castingLevel===null || !this.validProgression())return null;
+    return {sourceKey:option.source.key,method:option.method.kind,castingLevel:option.method.castingLevel,
+      ...(this.progressionMethod()?.costMode==='variable' ? {progressionCost:this.progressionCost()!} : {}),
+      ...(this.selectedMetamagics().length ? {metamagics:this.selectedMetamagics().map(meta=>meta.key)} : {}),
+    };
+  });
+  private readonly invocationPicker=viewChild(SpellInvocationPicker);
+  readonly invocationChoice=computed(()=>{
+    const picker=this.invocationPicker(), intent=this.invocationIntent();
+    return intent && picker?.loadedKey()===JSON.stringify([this.accessToken(),intent]) ? picker.choice() : null;
+  });
   readonly canConfirm = computed(() => !this.locked() && !!this.selected()
     && this.selectedMetamagics().every(selected => this.metamagics().some(option => option.key === selected.key && option.status === 'available'))
     && this.combinedAffordable() && this.validProgression()
+    && (!this.invocationRequired() || !!this.invocationChoice())
     && (!this.hasTargets() || (this.optionalTargets() || this.targetIds().length >= 1) && this.targetIds().length <= this.maximumTargets()
       && (this.hitPointEffect() !== 'feast' || this.validRoll())));
   updateTargets(ids: number[]): void { if (!this.locked()) this.targetIds.set([...ids]); }
@@ -203,6 +220,7 @@ export class SpellCastDialog implements AfterViewInit, OnDestroy {
     if (this.canConfirm() && option && option.method.kind !== 'normal' && option.method.castingLevel !== null) this.confirmed.emit({ sourceKey: option.source.key!,
       method: option.method.kind, castingLevel: option.method.castingLevel,
       ...(this.progressionMethod()?.costMode === 'variable' ? { progressionCost: this.progressionCost()! } : {}),
+      ...(this.invocationRequired() ? { invocation: this.invocationChoice()! } : {}),
       ...(this.hasTargets() ? { targetCharacterIds: [...this.targetIds()] } : {}),
       ...(this.hitPointEffect() === 'feast' ? { hitPointRoll: this.hitPointRoll()! } : {}),
       ...(this.selectedMetamagics().length === 2 ? { metamagics: this.selectedMetamagics().map(option => option.key) }

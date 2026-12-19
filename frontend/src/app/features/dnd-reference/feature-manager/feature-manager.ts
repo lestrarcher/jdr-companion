@@ -119,8 +119,8 @@ export class FeatureManager {
     },
     {
       section: 'beasts',
-      label: 'Bêtes',
-      description: 'Capacités des formes animales',
+      label: 'Bestiaire',
+      description: 'Créatures, statistiques et capacités',
     },
     {
       section: 'features',

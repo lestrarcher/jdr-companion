@@ -1,23 +1,27 @@
 <section class="beast-manager">
   <aside class="beast-manager__sidebar">
     <header class="panel-header">
-      <div><span class="eyebrow">Référentiel</span><h2>{{ mode() === 'catalog' ? 'Bêtes' : 'Attributions aux bêtes' }}</h2></div>
-      @if (mode() === 'catalog' && !readOnly && beastScope === 'custom') { <button type="button" class="icon-button" title="Créer une bête" aria-label="Créer une bête" (click)="newBeast()">+</button> }
+      <div><span class="eyebrow">Référentiel</span><h2>{{ mode() === 'catalog' ? 'Bestiaire' : 'Attributions aux créatures' }}</h2></div>
+      @if (mode() === 'catalog' && !readOnly && beastScope === 'custom') { <button type="button" class="icon-button" title="Créer une créature" aria-label="Créer une créature" (click)="newBeast()">+</button> }
     </header>
-    <label class="field"><span>Rechercher une bête</span><input type="search" [ngModel]="filter()" (ngModelChange)="filter.set($event)" placeholder="Nom de la bête…" /></label>
+    <label class="field"><span>Rechercher une créature</span><input type="search" [ngModel]="filter()" (ngModelChange)="filter.set($event)" placeholder="Nom ou sous-type…" /></label>
+    <label class="field"><span>Type</span><select [ngModel]="typeFilter()" (ngModelChange)="typeFilter.set($event)">
+      <option value="all">Tous les types</option>
+      @for (type of creatureTypes; track type.value) { <option [value]="type.value">{{ type.label }}</option> }
+    </select></label>
     <div class="beast-manager__beasts">
       @for (beast of filteredBeasts(); track beast.id) {
         <button type="button" class="beast-manager__beast" [class.beast-manager__beast--selected]="selectedBeast() === beast.id" (click)="selectBeast(beast.id)">
-          <strong>{{ beast.name }}</strong><small>{{ beast.slug }}</small>
+          <strong>{{ beast.name }}</strong><small>{{ typeLabel(beast.creatureType) }}@if (beast.creatureSubtypes.length) { · {{ beast.creatureSubtypes.join(", ") }} }</small>
         </button>
-      } @empty { <p class="empty-state">Aucune bête trouvée.</p> }
+      } @empty { <p class="empty-state">Aucune créature trouvée.</p> }
     </div>
   </aside>
   <div class="beast-manager__content">
     @if (message()) { <p role="status" class="beast-manager__message">{{ message() }}</p> }
     @if (selectedBeast() !== null || creating()) {
-      <header class="panel-header"><div><span class="eyebrow">Catalogue animal</span><h2>{{ creating() ? 'Nouvelle bête' : selectedBeastName() }}</h2></div></header>
-      <nav class="editor-tabs" aria-label="Sections de la fiche de bête">
+      <header class="panel-header"><div><span class="eyebrow">Bestiaire</span><h2>{{ creating() ? 'Nouvelle créature' : selectedBeastName() }}</h2></div></header>
+      <nav class="editor-tabs" aria-label="Sections de la fiche de créature">
         @for (tab of tabs; track tab.id) {
           <button type="button" class="editor-tab" [class.active]="activeTab() === tab.id" [attr.aria-pressed]="activeTab() === tab.id" (click)="activeTab.set(tab.id)">{{ tab.label }}</button>
         }
@@ -25,12 +29,12 @@
     }
     @if (creating()) {
       <app-beast-profile-editor [beastId]="null" [activeTab]="activeTab()" [hidden]="activeTab() === 'traits'" (saved)="profileSaved($event)" />
-      @if (activeTab() === 'traits') { <p>Enregistrez la bête, puis gérez ses capacités dans Attributions → Bête.</p> }
+      @if (activeTab() === 'traits') { <p>Enregistrez la créature, puis gérez ses capacités dans Attributions → Créature.</p> }
     }
     @if (selectedBeast() !== null) {
       @if (mode() === 'catalog') {
         <app-beast-profile-editor [beastId]="selectedBeast()" [activeTab]="activeTab()" [hidden]="activeTab() === 'traits'" (saved)="profileSaved($event)" (deleted)="profileDeleted($event)" />
-        <section [hidden]="activeTab() !== 'stats'" class="beast-manager__image-editor" aria-label="Illustration de la bête">
+        <section [hidden]="activeTab() !== 'stats'" class="beast-manager__image-editor" aria-label="Illustration de la créature">
           @if (selectedImageUrl(); as imageUrl) {
             <img [src]="imageUrl" alt="Illustration de {{ selectedBeastName() }}" loading="lazy" decoding="async" width="112" height="112" />
           } @else { <span class="beast-manager__image-placeholder" aria-hidden="true">Aucune image</span> }
@@ -46,7 +50,7 @@
         </section>
       }
       <section [hidden]="activeTab() !== 'traits'">
-      <p class="beast-manager__intro">Capacités associées à cette bête. Pour les attribuer ou les retirer, utilisez Attributions.</p>
+      <p class="beast-manager__intro">Capacités associées à cette créature. Pour les attribuer ou les retirer, utilisez Attributions.</p>
       <h3>Capacités associées ({{ assignedFeatures().length }})</h3>
       <div class="beast-manager__assigned">
         @for (feature of assignedFeatures(); track feature.id) {
@@ -55,6 +59,6 @@
         } @empty { <p class="empty-state">Aucune capacité associée.</p> }
       </div>
       </section>
-    } @else if (!creating()) { <p class="empty-state">Sélectionne une bête.</p> }
+    } @else if (!creating()) { <p class="empty-state">Sélectionne une créature.</p> }
   </div>
 </section>

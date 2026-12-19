@@ -4,6 +4,7 @@ namespace App\Service;
 
 use App\Entity\{Beast, BeastHabitat, BeastNaturalWeapon, CharacterFeatureDefinition};
 use App\Repository\BeastRepository;
+use App\Enum\CreatureType;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpKernel\Exception\{BadRequestHttpException, ConflictHttpException};
 
@@ -24,6 +25,21 @@ final readonly class BeastEditor
         if ($cr !== null && (!is_string($cr) || strlen($cr) > 12 || !preg_match('/^(0|[1-9][0-9]*|1\/[248])$/D', $cr))) $this->invalid('FP invalide.');
         $url = $data['sourceUrl'] ?? null;
         if ($url !== null && (!is_string($url) || strlen($url) > 300 || !preg_match('~^https?://~', $url) || !filter_var($url, FILTER_VALIDATE_URL))) $this->invalid('URL source invalide.');
+        $type = $beast->getCreatureType();
+        if (array_key_exists('creatureType', $data)) {
+            $type = is_string($data['creatureType']) ? CreatureType::tryFrom($data['creatureType']) : null;
+            if ($type === null) $this->invalid('Type de créature inconnu.');
+        }
+        $subtypes = array_key_exists('creatureSubtypes', $data) ? $data['creatureSubtypes'] : $beast->getCreatureSubtypes();
+        $this->list($subtypes, 'Sous-types', 12);
+        foreach ($subtypes as $subtype) {
+            if (!is_string($subtype) || !preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/D', $subtype) || strlen($subtype) > 40) $this->invalid('Sous-type invalide (identifiant en minuscules sans espace).');
+        }
+        if (count($subtypes) !== count(array_unique($subtypes))) $this->invalid('Sous-types en double.');
+        if ($type !== CreatureType::Beast && $beast->getCreatureType() === CreatureType::Beast
+            && $beast->getId() !== null && $this->beasts->isReferenced($beast->getId())) {
+            throw new ConflictHttpException('Cette bête est observée, utilisée par une transformation ou rattachée à un personnage. Son type doit être conservé.');
+        }
         $block = $beast->getStatBlock();
         if (array_key_exists('statBlock', $data)) {
             if ($data['statBlock'] === null) $block = null;
@@ -31,6 +47,15 @@ final readonly class BeastEditor
                 if (!is_array($data['statBlock']) || array_is_list($data['statBlock'])) $this->invalid('Statistiques invalides.');
                 // Unknown imported metadata survives edits to supported fields.
                 $block = array_replace($block ?? [], $data['statBlock']);
+                // Catalogue classification is authoritative; old clients may send a legacy type.
+                // Keep imported metadata unchanged except for this obsolete duplicate.
+                if (array_key_exists('type', $data['statBlock']) && !array_key_exists('creatureType', $data)) {
+                    $legacy = $data['statBlock']['type'];
+                    if (!is_string($legacy) || !in_array(mb_strtolower($legacy), $type === CreatureType::Beast ? ['beast', 'bête'] : [$type->value], true)) {
+                        $this->invalid('Utilisez creatureType pour modifier la classification.');
+                    }
+                }
+                unset($block['type']);
                 $this->validateStats($block);
             }
         }
@@ -66,7 +91,9 @@ final readonly class BeastEditor
                 }
             }
         }
+        if (is_array($block)) unset($block['type']);
         $beast->edit($slug, $name, $cr, $url, $block);
+        $beast->classify($type, $subtypes);
         $beast->replaceHabitats($habitats);
         if ($definitions !== null) $beast->replaceFeatures($definitions);
         if ($weapons !== null) {
@@ -97,7 +124,7 @@ final readonly class BeastEditor
             $this->integer($id, 1, PHP_INT_MAX, 'Identifiant de capacité');
             if (isset($definitions[$id])) $this->invalid('Capacités en double.');
             $definition = $this->em->find(CharacterFeatureDefinition::class, $id);
-            if (!$definition || (!$definition->isVisible() && !in_array($id, $existing, true))) $this->invalid('Capacité inconnue ou masquée.');
+            if (!$definition || !ReferenceVisibility::allows($definition, $beast->getOwner()) || (!$definition->isVisible() && !in_array($id, $existing, true))) $this->invalid('Capacité inconnue ou masquée.');
             $definitions[$id] = $definition;
         }
         return array_values($definitions);
@@ -112,8 +139,7 @@ final readonly class BeastEditor
             if (!in_array($key, ['walk','swim','fly','climb','burrow'], true) || !(is_int($value) || is_float($value)) || $value < 0 || $value > 10000) $this->invalid('Vitesse invalide.');
         }
         if (isset($block['hitDice']) && (!is_string($block['hitDice']) || !preg_match('/^[1-9][0-9]{0,2}d[1-9][0-9]{0,3}(?:[+-][0-9]{1,5})?$/D', $block['hitDice']))) $this->invalid('Dés de vie invalides.');
-        foreach (['size', 'type'] as $key) if (isset($block[$key])) $this->text($block[$key], $key, 80);
-        if (isset($block['type']) && !in_array(mb_strtolower($block['type']), ['beast', 'bête'], true)) $this->invalid('Ce référentiel est réservé aux bêtes.');
+        if (isset($block['size'])) $this->text($block['size'], 'size', 80);
         if (isset($block['senses'])) {
             if (!is_array($block['senses'])) $this->invalid('Sens invalides.');
             foreach ($block['senses'] as $key => $value) if (!is_string($key) || strlen($key) > 80 || !(is_string($value) || is_int($value) || is_float($value))) $this->invalid('Sens invalides.');
