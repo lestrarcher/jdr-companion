@@ -88,11 +88,12 @@ final class EnrichBeastCatalogue2014Command extends Command
                     $errors[] = "$prefix ($slug) : vitesse $kind invalide";
                 }
             }
-            $current = $this->db->fetchAssociative('SELECT id, name, challenge_rating, stat_block, customized FROM beast WHERE slug = :slug', ['slug' => $slug]);
+            $current = $this->db->fetchAssociative('SELECT id, name, challenge_rating, stat_block, customized, creature_type FROM beast WHERE slug = :slug', ['slug' => $slug]);
             if ($current === false) {
                 $errors[] = "$prefix ($slug) : absent du catalogue initial";
                 continue;
             }
+            if ($current['creature_type'] !== 'beast') { ++$preserved; $output->writeln('Créature non animale préservée : '.$slug); continue; }
             $json = json_encode($block, JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION | JSON_THROW_ON_ERROR);
             $stored = $current['stat_block'] === null ? null : json_decode((string) $current['stat_block'], true);
             $nameDiff = $current['name'] !== $name;
@@ -119,7 +120,7 @@ final class EnrichBeastCatalogue2014Command extends Command
         }
         $this->db->transactional(function () use ($changes, $input): void {
             foreach ($changes as $entry) {
-                $this->db->executeStatement('UPDATE beast SET name = :name, challenge_rating = :cr, stat_block = :block WHERE id = :id AND customized = FALSE'.($input->getOption('replace-unmanaged') ? '' : ' AND stat_block IS NULL'), [
+                $this->db->executeStatement('UPDATE beast SET name = :name, challenge_rating = :cr, stat_block = :block WHERE id = :id AND creature_type = \'beast\' AND customized = FALSE'.($input->getOption('replace-unmanaged') ? '' : ' AND stat_block IS NULL'), [
                     'name' => $entry['name'], 'cr' => $entry['cr'], 'block' => $entry['json'], 'id' => $entry['id'],
                 ]);
             }

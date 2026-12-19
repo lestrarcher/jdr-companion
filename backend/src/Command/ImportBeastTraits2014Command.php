@@ -28,7 +28,7 @@ final class ImportBeastTraits2014Command extends Command
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
         // Keep all variants in slug calculation even when a beast is protected.
-        $rows = $this->db->fetchAllAssociative('SELECT id, slug, stat_block FROM beast WHERE stat_block IS NOT NULL ORDER BY id');
+        $rows = $this->db->fetchAllAssociative('SELECT id, slug, stat_block FROM beast WHERE creature_type = \'beast\' AND stat_block IS NOT NULL ORDER BY id');
         $planned = [];
         $variants = [];
         $englishDescriptions = [];
@@ -72,7 +72,7 @@ final class ImportBeastTraits2014Command extends Command
         $created = $linked = $updated = $migrated = $preserved = 0;
         $this->db->transactional(function () use ($planned, $englishDescriptions, &$created, &$linked, &$updated, &$migrated, &$preserved): void {
             foreach ($planned as $entry) {
-                if (filter_var($this->db->fetchOne('SELECT customized FROM beast WHERE id = ? FOR UPDATE', [$entry['beast']]), FILTER_VALIDATE_BOOLEAN)) continue;
+                if (filter_var($this->db->fetchOne('SELECT (customized OR creature_type <> \'beast\') FROM beast WHERE id = ? FOR UPDATE', [$entry['beast']]), FILTER_VALIDATE_BOOLEAN)) continue;
                 $feature = $this->db->fetchAssociative('SELECT id, name, description, origin, custom FROM character_feature_definition WHERE slug = ?', [$entry['slug']]);
                 if (!$feature) {
                     $id = $this->db->fetchOne(

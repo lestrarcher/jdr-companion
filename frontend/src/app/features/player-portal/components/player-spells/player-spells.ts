@@ -152,6 +152,7 @@ export class PlayerSpells implements OnInit, OnChanges {
   confirmCast(selection?: SpellCastSelection): void {
     const method = this.chosenCastMethod(); const spell = this.castingSpell();
     if (!this.canCast() || !spell?.key || !method || isDivineSmite(spell)) return;
+    if (!!spell.details?.hasInvocationRule !== !!selection?.invocation) return;
     const effect = spellHitPointEffect(spell);
     const policy = spell.temporaryEffect?.targeting;
     const selfEffect = spell.temporaryEffect?.target === 'self';
@@ -182,6 +183,7 @@ export class PlayerSpells implements OnInit, OnChanges {
       ...(effect === 'feast' ? { hitPointRoll: roll } : {}),
       ...(selection?.metamagic ? { metamagic: selection.metamagic } : {}),
       ...(selection?.metamagics ? { metamagics: selection.metamagics } : {}),
+      ...(selection?.invocation ? { invocation: selection.invocation } : {}),
     }), name: spell.name, source: spell.source });
     this.sendCast();
   }
@@ -204,7 +206,7 @@ export class PlayerSpells implements OnInit, OnChanges {
         this.castCompleted.emit(response);
         this.view.update(view => view ? { ...view, spells: response.spells, revision: response.revision } : null);
         this.pendingCast.set(null); this.castChoice.set(''); this.castUncertain.set(false);
-        this.castSuccess.set(`${pending.name} · ${pending.source} : lancement confirmé${response.replayed ? ' (déjà enregistré)' : ''}.`);
+        this.castSuccess.set(`${pending.name} · ${pending.source} : lancement confirmé${response.replayed ? ' (déjà enregistré)' : ''}.${response.cast?.invocationGroupId ? ' Consultez l’onglet Créatures.' : ''}`);
         this.castSaving.set(false); this.casting.emit(false);
       },
       error: (error: HttpErrorResponse) => {
@@ -229,6 +231,9 @@ export class PlayerSpells implements OnInit, OnChanges {
             invalid_spell_targets: 'Le nombre de bénéficiaires est invalide pour ce niveau de lancement.',
             invalid_spell_target: 'Un bénéficiaire ne participe pas à cette session ou n’est plus disponible.',
             invalid_effect_casting_level: 'Ce niveau de lancement est insuffisant pour cet effet.',
+            invocation_selection_required: 'Choisissez les créatures à invoquer.',
+            invocation_gm_selection_required: 'Le choix des créatures appartient au MJ.',
+            invalid_invocation_option: 'Cette option d’invocation n’est plus disponible.',
           };
           if (
             reason.startsWith('metamagic_') ||

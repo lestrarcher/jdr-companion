@@ -29,6 +29,11 @@
                 <span class="portal-tab-symbol" aria-hidden="true"><i class="bi bi-bug"></i></span><span><strong>Formes sauvages</strong><small>Bestiaire observé</small></span>
               </button>
             }
+            @if (hasControlledCreatures()) {
+              <button aria-label="Créatures" title="Créatures" type="button" [class.portal-tab--active]="activeTab() === 'controlled-creatures'" [attr.aria-pressed]="activeTab() === 'controlled-creatures'" (click)="tabSelected.emit('controlled-creatures')">
+                <span class="portal-tab-symbol" aria-hidden="true"><i class="bi bi-people"></i></span><span><strong>Créatures</strong><small>Compagnons et invocations</small></span>
+              </button>
+            }
             <button [attr.aria-label]="'Inventaire'" title="Inventaire" type="button" [class.portal-tab--active]="activeTab() === 'possessions'" [attr.aria-pressed]="activeTab() === 'possessions'" (click)="tabSelected.emit('possessions')">
               <span class="portal-tab-symbol" aria-hidden="true"><i class="bi bi-backpack"></i></span><span><strong>Inventaire</strong><small>Bourse et objets</small></span>
             </button>

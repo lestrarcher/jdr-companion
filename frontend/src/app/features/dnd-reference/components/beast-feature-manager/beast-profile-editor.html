@@ -9,11 +9,14 @@
         <label>Nom<input name="name" [(ngModel)]="beast.name" required maxlength="160" /></label>
         <label>Slug<input name="slug" [(ngModel)]="beast.slug" [readonly]="!!beast.id" required maxlength="120" pattern="[a-z0-9]+(-[a-z0-9]+)*" /></label>
         <label>Facteur de puissance<input name="cr" [(ngModel)]="beast.challengeRating" placeholder="0, 1/8, 1/4, 1/2, 1…" /></label>
+        <label>Type de créature<select name="creatureType" [(ngModel)]="beast.creatureType" required>
+          @for (type of creatureTypes; track type.value) { <option [value]="type.value">{{ type.label }}</option> }
+        </select></label>
+        <label>Sous-types (facultatifs)<input name="creatureSubtypes" [(ngModel)]="subtypeText" placeholder="demon, shapechanger…" /></label>
         <label>Source<input name="source" type="url" [(ngModel)]="beast.sourceUrl" maxlength="300" /></label>
       </div>
       @if (beast.statBlock; as stats) {
         <div class="fields">
-          <label>Type<input value="Bête" disabled /></label>
           <label>Taille<select name="size" [(ngModel)]="stats.size"><option value="Tiny">Très petite</option><option value="Small">Petite</option><option value="Medium">Moyenne</option><option value="Large">Grande</option><option value="Huge">Très grande</option><option value="Gargantuan">Gigantesque</option></select></label>
           <label>Classe d’armure<input name="ac" type="number" [(ngModel)]="stats.armorClass" min="1" max="50" required /></label>
           <label>PV moyens<input name="hp" type="number" [(ngModel)]="stats.hitPoints" min="1" max="100000" required /></label>
@@ -32,8 +35,15 @@
           <div class="row"><label>Sens<input [name]="'sense-key-'+i" [(ngModel)]="sense.key" placeholder="darkvision, passive_perception…" required /></label><label>Valeur<input [name]="'sense-value-'+i" [(ngModel)]="sense.value" /></label><button type="button" (click)="senses.splice(i,1)">Retirer</button></div>
         }
         @if (!readOnly) { <button type="button" (click)="senses.push({key:'',value:''})">Ajouter un sens</button> }
+        <h4>Maîtrises, affinités et langues</h4>
+        <p>Plusieurs entrées : séparez-les par des points-virgules ou des retours à la ligne. Les champs sont facultatifs.</p>
+        <div class="fields">
+          @for (field of statFields; track field.key) {
+            <label>{{ field.label }}<textarea [name]="'stat-'+field.key" [(ngModel)]="statMetadata[field.key]" [placeholder]="field.placeholder" rows="2" maxlength="4000"></textarea></label>
+          }
+        </div>
       } @else {
-        <p>Profil incomplet : cette bête ne peut pas encore être utilisée comme forme sauvage.</p>
+        <p>Profil incomplet : renseignez les statistiques avant de pouvoir utiliser cette créature.</p>
         @if (!readOnly) { <button type="button" (click)="initializeStats()">Renseigner les statistiques</button> }
       }
       <h4>Habitats</h4>
@@ -62,7 +72,7 @@
     </fieldset>
   </form>
   @if (beast.id && !readOnly) {
-    @if (confirmDelete()) { <p>Supprimer définitivement cette bête et ses associations ? Les observations et transformations empêcheront la suppression.</p><button type="button" [disabled]="busy()" (click)="delete()">Confirmer la suppression</button><button type="button" (click)="confirmDelete.set(false)">Annuler</button> }
-    @else { <button class="delete" type="button" [disabled]="busy()" (click)="confirmDelete.set(true)">Supprimer la bête</button> }
+    @if (confirmDelete()) { <p>Supprimer définitivement cette créature et ses associations ? Les observations et transformations empêcheront la suppression.</p><button type="button" [disabled]="busy()" (click)="delete()">Confirmer la suppression</button><button type="button" (click)="confirmDelete.set(false)">Annuler</button> }
+    @else { <button class="delete" type="button" [disabled]="busy()" (click)="confirmDelete.set(true)">Supprimer la créature</button> }
   }
 }

@@ -4,6 +4,7 @@ namespace App\Service;
 
 use App\Entity\{Character, CharacterActiveEffect, CharacterSessionState, SpellDefinition};
 use Doctrine\ORM\EntityManagerInterface;
+use App\Repository\ControlledCreatureGroupRepository;
 
 /** Caller owns the transaction and the refreshed caster character lock.
  * Exact occurrence IDs preserve independent effects, including another caster's same spell.
@@ -12,7 +13,7 @@ use Doctrine\ORM\EntityManagerInterface;
  */
 final readonly class CharacterConcentration
 {
-    public function __construct(private EntityManagerInterface $em) {}
+    public function __construct(private EntityManagerInterface $em, private ControlledCreatureGroupRepository $creatures) {}
 
     public function start(CharacterSessionState $caster, SpellDefinition $spell, string $castId, array $effects): void
     {
@@ -33,10 +34,15 @@ final readonly class CharacterConcentration
     /** A stale/repeated termination must never end a newer concentration. */
     public function end(CharacterSessionState $caster, ?string $expectedId = null): void
     {
+        if ($this->endCharacter($caster->getCharacter(),$expectedId)) $caster->setState($caster->getState());
+    }
+
+    /** Character-wide variant for the MJ, without assuming that a specific session is live. */
+    public function endCharacter(Character $character, ?string $expectedId = null): bool
+    {
         $this->requireTransaction();
-        $character = $caster->getCharacter();
         $current = $character->getConcentration();
-        if ($current === null || ($expectedId !== null && $current['id'] !== $expectedId)) return;
+        if ($current === null || ($expectedId !== null && $current['id'] !== $expectedId)) return false;
         $ids = $current['effectIds'];
         if ($ids !== []) {
             foreach ($this->em->getRepository(CharacterActiveEffect::class)->findBy(['id'=>$ids, 'sourceCharacter'=>$character], ['id'=>'ASC']) as $effect) {
@@ -45,8 +51,11 @@ final readonly class CharacterConcentration
                 if ($effect->getDefinitionVersion() !== null) $this->em->remove($effect);
             }
         }
+        foreach ($this->creatures->activeForConcentration($character, $current['id']) as $group) {
+            $group->onConcentrationEnd();
+        }
         $character->setConcentration(null);
-        $caster->setState($caster->getState());
+        return true;
     }
 
     public static function summary(Character $character): ?array

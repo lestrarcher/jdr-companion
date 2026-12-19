@@ -64,6 +64,32 @@ function flushWildShapeRequests(http: HttpTestingController): void {
 afterEach(()=> { TestBed.resetTestingModule(); vi.unstubAllGlobals(); });
 
 describe('One player sheet, read-only outside LIVE',()=> {
+  it.each([false,true])('shows the creatures tab only for active groups (desktop=%s)', async (desktop) => {
+    const {fixture,http,component} = await setup('live',false,desktop);
+    const button = () => fixture.nativeElement.querySelector('button[aria-label="Créatures"]');
+    for (const request of http.match('/api/public/characters/test')) request.flush({...snapshot('live',false),hasControlledCreatures:false});
+    fixture.detectChanges();
+    expect(button()).toBeNull();
+    http.expectNone('/api/public/characters/test/controlled-creatures');
+
+    // Same revision is legitimate for a creature granted by the MJ.
+    component.refreshCharacterIfChanged();
+    http.expectOne('/api/public/characters/test').flush({...snapshot('live',false),hasControlledCreatures:true});
+    fixture.detectChanges();
+    expect(button()).not.toBeNull();
+    http.expectNone('/api/public/characters/test/controlled-creatures');
+
+    button().click();fixture.detectChanges();
+    expect(component.activeTab()).toBe('controlled-creatures');
+    const list = http.expectOne('/api/public/characters/test/controlled-creatures');
+    // A group removed elsewhere before opening its panel is not a permanent empty tab.
+    list.flush({groups:[]});fixture.detectChanges();
+    expect(component.activeTab()).toBe('status');expect(button()).toBeNull();
+    for (const request of http.match('/api/public/characters/test')) request.flush({...snapshot('live',false),hasControlledCreatures:false});
+    flushWildShapeRequests(http);
+    fixture.destroy();http.verify({ignoreCancelled:true});
+  });
+
   it('opens the global post-rest dialog on a profile refresh and displays the confirmed season', async () => {
     const {fixture,http,component} = await setup('live', false);
     for (const request of http.match('/api/public/characters/test')) request.flush(snapshot('live', false));

@@ -23,13 +23,14 @@ final readonly class CharacterSpellCastExecutor
         private CharacterSessionStateSynchronizer $synchronizer,
         private TemporaryEffectRestrictions $temporaryRestrictions,
         private CharacterConcentration $concentration,
+        private SpellInvocationCasting $invocations,
     ) {}
 
     /**
      * Owns the transaction; call with a managed session and no pending unrelated writes.
      * @return array{cast:array,revision:int,state:array,replayed:bool} Returned only after commit.
      */
-    public function execute(CharacterSessionState $session, array $command): array
+    public function execute(CharacterSessionState $session, array $command, bool $gmInvocation = false): array
     {
         $db = $this->em->getConnection();
         if ($db->isTransactionActive()) {
@@ -38,7 +39,7 @@ final readonly class CharacterSpellCastExecutor
         $mutated = false;
         $db->beginTransaction();
         try {
-            $result = (function () use ($session, $command, &$mutated): array {
+            $result = (function () use ($session, $command, $gmInvocation, &$mutated): array {
                 try {
                     $command = SpellCastReceipts::normalizeCommand($command);
                 } catch (\InvalidArgumentException $error) {
@@ -79,6 +80,8 @@ final readonly class CharacterSpellCastExecutor
                     throw new UnprocessableEntityHttpException($validation['reason'] ?? 'cast_not_allowed');
                 }
                 $effect = $this->effects->prepare($session, $command, $validation);
+                $castId = bin2hex(random_bytes(18));
+                $invocation = $this->invocations->prepare($session,$command,$validation,$castId,$gmInvocation);
                 // Debit locally first; no state is persisted unless the entire cast succeeds.
                 if (isset($validation['metamagic']) || isset($validation['metamagics'])) {
                     $cost = array_sum(array_column($validation['metamagics'] ?? [$validation['metamagic']], 'cost'));
@@ -147,6 +150,7 @@ final readonly class CharacterSpellCastExecutor
                         || $owned->getQuantity() !== 1) {
                         throw new UnprocessableEntityHttpException('invalid_scroll_cast');
                     }
+                    $mutated = true;
                     $this->em->remove($owned);
                 } elseif (in_array($method, ['item-charges', 'item-limited'], true)) {
                     if (($validation['source']['sourceType'] ?? null) !== 'item'
@@ -179,12 +183,14 @@ final readonly class CharacterSpellCastExecutor
                         if (($owned->getCurrentCharges() ?? -1) < $expectedCost) {
                             throw new UnprocessableEntityHttpException('insufficient_item_charges');
                         }
+                        $mutated = true;
                         $owned->adjustCharges(-$expectedCost);
                     } else {
                         $usage = $this->em->getRepository(CharacterMagicItemSpellUsage::class)
                             ->findOneBy(['ownedItem'=>$owned, 'grant'=>$grant]);
                         if ($usage === null) {
                             $usage = new CharacterMagicItemSpellUsage($owned, $grant);
+                            $mutated = true;
                             $this->em->persist($usage);
                         } else {
                             $this->em->lock($usage, LockMode::PESSIMISTIC_WRITE);
@@ -192,6 +198,7 @@ final readonly class CharacterSpellCastExecutor
                         if ($usage->getRemaining() < $grant->getCost()) {
                             throw new UnprocessableEntityHttpException('insufficient_item_uses');
                         }
+                        $mutated = true;
                         $usage->spend();
                     }
                 } elseif (str_starts_with($command['sourceKey'], 'pact-tome:')) {
@@ -215,6 +222,13 @@ final readonly class CharacterSpellCastExecutor
                     throw new UnprocessableEntityHttpException('invalid_cast_cost');
                 }
                 $cast = array_intersect_key($validation, array_flip(['source','method','castingLevel','poolSlug','cost','metamagic','metamagics']));
+                if ($invocation !== null) {
+                    $mutated = true;
+                    $this->em->persist($invocation);
+                    // Obtain the occurrence ID before writing the immutable receipt, still in the same transaction.
+                    $this->em->flush();
+                    $cast['invocationGroupId'] = $invocation->getId();
+                }
                 $state[SpellCastReceipts::STATE_KEY][$command['requestId']] = SpellCastReceipts::create($command, $cast);
                 $mutated = true;
                 // The receipt makes zero-cost acceptance a durable state change too.
@@ -223,10 +237,11 @@ final readonly class CharacterSpellCastExecutor
                 $applied = $this->effects->apply($session, $effect);
                 $this->em->flush();
                 $spell = $this->em->find(\App\Entity\SpellDefinition::class, $validation['source']['spellId']);
+                if ($spell !== null) $this->em->refresh($spell);
                 if ($spell?->isConcentration()) {
                     // A distinct identity also prevents a stale stop from another session
                     // matching a reused request ID. Replays return before this point.
-                    $this->concentration->start($session, $spell, bin2hex(random_bytes(18)), $applied);
+                    $this->concentration->start($session, $spell, $castId, $applied);
                     $this->em->flush();
                 }
                 return [

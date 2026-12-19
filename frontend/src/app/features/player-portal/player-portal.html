@@ -62,6 +62,7 @@
             [desktopView]="desktopView()"
             [hasProgressions]="hasProgressions()"
             [hasWildShapes]="druidLevel() > 0"
+            [hasControlledCreatures]="hasControlledCreatures()"
             (tabSelected)="selectTab($event)"
           />
 
@@ -98,6 +99,10 @@
                   [lunarIconUrl]="lunarIconUrl()" [lunarHealing]="!!activeBeast() && isMoonDruid()" [lunarDisabled]="!canEdit() || saveStatus() === 'saving' || saveStatus() === 'error' || !!pendingRestRequest() || preparationPending()" (lunarSelected)="openLunarQuick()"
                   [castingDisabled]="!canEdit() || !!activeBeast() || saveStatus() === 'saving' || saveStatus() === 'error' || !!pendingRestRequest() || preparationPending()"
                   (resourceChanged)="handleProgressionResourceChange($event)" (slotRequested)="openResourceSlot($event)" (spellSelected)="openQuickSpell($event)" />
+              }
+              @case ('controlled-creatures') {
+                <app-controlled-creatures [token]="accessToken" [readOnly]="!canEdit() || !!pendingRestRequest() || preparationPending()"
+                  (activeGroupsChanged)="updateCreatureAvailability($event)" />
               }
               @case ('wild-shapes') {
                 @if (druidLevel() > 0) { <app-druid-wild-shapes [token]="accessToken" [druidLevel]="druidLevel()" [moonCircle]="isMoonDruid()" (transformed)="refreshWildShapeSession()" /> }

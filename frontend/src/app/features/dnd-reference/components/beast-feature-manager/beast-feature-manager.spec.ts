@@ -55,7 +55,7 @@ describe('Beast administration', () => {
     http.expectOne('/api/dnd/beast-features/6').flush({beast:{...profile,id:6,name:'Ours',slug:'ours'}});
     fixture.detectChanges(); expect(tabs[0].getAttribute('aria-pressed')).toBe('true');
     tabs[1].click(); fixture.detectChanges();
-    root.querySelector('[aria-label="Créer une bête"]').click(); fixture.detectChanges(); await fixture.whenStable();
+    root.querySelector('[aria-label="Créer une créature"]').click(); fixture.detectChanges(); await fixture.whenStable();
     expect(root.querySelector('.editor-tab').getAttribute('aria-pressed')).toBe('true');
     const name = root.querySelector('[name=name]'); name.value='Renard'; name.dispatchEvent(new Event('input'));
     const slug = root.querySelector('[name=slug]'); slug.value='renard'; slug.dispatchEvent(new Event('input'));
@@ -175,6 +175,40 @@ describe('Beast administration', () => {
     expect(request.request.body.naturalWeapons[0].id).toBe(42);
     expect(request.request.body.featureIds).toBeUndefined();
     request.flush({beast:{...request.request.body,id:55}});
+  });
+  it('filters by creature type without removing other creatures from the reference catalogue', async () => {
+    const fixture = TestBed.createComponent(BeastFeatureManager); fixture.detectChanges();
+    http.expectOne('/api/dnd/beast-features/scope/custom').flush({beasts:[
+      {id:5,name:'Loup',slug:'loup',creatureType:'beast'},
+      {id:6,name:'Barlgura',slug:'barlgura',creatureType:'fiend',creatureSubtypes:['demon']},
+    ],features:[],links:[]});
+    fixture.detectChanges();
+    http.expectOne('/api/dnd/beast-features/5').flush({beast:{id:5,name:'Loup',slug:'loup',creatureType:'beast',statBlock:null,habitats:[],naturalWeapons:[]}});
+    fixture.detectChanges(); await fixture.whenStable();
+    const root = fixture.nativeElement;
+    const type = root.querySelector('.beast-manager__sidebar select');
+    type.value = 'fiend'; type.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(root.querySelectorAll('.beast-manager__beast').length).toBe(1);
+    expect(root.querySelector('.beast-manager__beast').textContent).toContain('Barlgura');
+    expect(root.querySelector('.beast-manager__beast').textContent).toContain('Fiélon');
+  });
+  it('saves a type and multiple subtype identifiers even on an incomplete profile', async () => {
+    const fixture = TestBed.createComponent(BeastProfileEditor); fixture.detectChanges(); await fixture.whenStable();
+    const root = fixture.nativeElement;
+    const type = root.querySelector('[name=creatureType]');
+    type.value = 'fiend'; type.dispatchEvent(new Event('change'));
+    const subtypes = root.querySelector('[name=creatureSubtypes]');
+    subtypes.value = 'demon, shapechanger'; subtypes.dispatchEvent(new Event('input'));
+    const name = root.querySelector('[name=name]'); name.value = 'Profil de test'; name.dispatchEvent(new Event('input'));
+    const slug = root.querySelector('[name=slug]'); slug.value = 'test-fiend'; slug.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    root.querySelector('form').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));
+    const request = http.expectOne('/api/dnd/beast-features');
+    expect(request.request.body.creatureType).toBe('fiend');
+    expect(request.request.body.creatureSubtypes).toEqual(['demon','shapechanger']);
+    expect(request.request.body.statBlock).toBeNull();
+    request.flush({beast:{...request.request.body,id:7}});
   });
   it('cancels an old detail request when selection changes', () => {
     const fixture = TestBed.createComponent(BeastProfileEditor); fixture.componentRef.setInput('beastId',4); fixture.detectChanges();

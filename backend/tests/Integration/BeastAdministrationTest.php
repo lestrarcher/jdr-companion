@@ -2,7 +2,8 @@
 declare(strict_types=1);
 namespace App\Tests\Integration;
 
-use App\Entity\{Beast, CharacterFeatureDefinition, User};
+use App\Entity\{Beast, Campaign, Character, CharacterFeatureDefinition, User};
+use App\Enum\CreatureType;
 use App\Repository\BeastRepository;
 use App\Service\{BeastEditor, BeastSerializer, BeastCatalogue, WildShapeRules2014, WildShapeSessionService, MediaStorageService};
 use App\Controller\BeastFeatureAdminController;
@@ -70,6 +71,13 @@ final class BeastAdministrationTest extends TestCase
         }
         return $owner;
     }
+    private function characterFor(User $owner, string $slug = 'beast-catalogue'): Character
+    {
+        $campaign = new Campaign($owner, $slug, 'Campagne test');
+        $character = new Character($campaign, 'druid', 'Druide', 'player');
+        $this->em->persist($campaign); $this->em->persist($character); $this->em->flush();
+        return $character;
+    }
     private function controller(bool $allowed = true, ?string $projectDir = null, ?User $user = null): BeastFeatureAdminController
     {
         $controller = new BeastFeatureAdminController($this->em, $this->beasts, $this->editor, new BeastSerializer(), new MediaStorageService($projectDir ?? dirname(__DIR__,2)));
@@ -101,8 +109,9 @@ final class BeastAdministrationTest extends TestCase
         self::assertSame(['keep'=>'metadata'], $beast->getStatBlock()['source']);
         self::assertSame(1, (int) $this->db->fetchOne('SELECT count(*) FROM beast'));
         $catalogue = new BeastCatalogue($this->db, $this->beasts, new BeastSerializer());
-        $catalogue->setSeen(99, $id, true);
-        $row = $catalogue->listForCharacter(99)[0];
+        $character = $this->characterFor($this->owner());
+        $catalogue->setSeen($character, $id, true);
+        $row = $catalogue->listForCharacter($character)[0];
         self::assertTrue($row['seen']); self::assertSame($id, $row['id']);
         self::assertSame(['foret','marais'], $row['habitats']);
         $service = new WildShapeSessionService(new WildShapeRules2014());
@@ -136,7 +145,7 @@ final class BeastAdministrationTest extends TestCase
         $rules = new WildShapeRules2014();
         $service = new WildShapeSessionService($rules);
         $state = $service->transform(['hitPoints'=>['current'=>20]], $row, 2, true, true, 'merge');
-        $user = (new User())->setEmail('assignments@example.invalid')->setPassword('unused');
+        $user = $this->owner();
         $campaign = new \App\Entity\Campaign($user, 'assignments', 'Test');
         $character = new \App\Entity\Character($campaign, 'druid', 'Druide', 'player');
         $session = new \App\Entity\GameSession($campaign, 'session', 'Test');
@@ -309,6 +318,143 @@ final class BeastAdministrationTest extends TestCase
         foreach ($after as &$row) { self::assertFalse($row['customized']); unset($row['customized']); } unset($row);
         self::assertSame($before, $after);
     }
+    public function testCreatureClassificationMigrationPreservesLegacyRowsAndRelations(): void
+    {
+        $this->fixture();
+        $this->db->executeStatement("INSERT INTO beast (slug) VALUES ('incomplete')");
+        $this->db->executeStatement('ALTER TABLE pg_temp.beast DROP COLUMN creature_type, DROP COLUMN creature_subtypes');
+        $before = $this->db->fetchAllAssociative('SELECT * FROM pg_temp.beast ORDER BY id');
+        $relations = $this->db->fetchAllAssociative('SELECT * FROM pg_temp.beast_natural_weapon ORDER BY id');
+        require_once dirname(__DIR__,2).'/migrations/Version20261218220000.php';
+        $migration = new \DoctrineMigrations\Version20261218220000($this->db, new \Psr\Log\NullLogger());
+        $migration->up(new \Doctrine\DBAL\Schema\Schema());
+        foreach ($migration->getSql() as $query) $this->db->executeStatement($query->getStatement());
+        $after = $this->db->fetchAllAssociative('SELECT * FROM pg_temp.beast ORDER BY id');
+        foreach ($after as &$row) {
+            self::assertSame('beast', $row['creature_type']);
+            self::assertSame([], json_decode($row['creature_subtypes'], true));
+            unset($row['creature_type'], $row['creature_subtypes']);
+        } unset($row);
+        self::assertSame($before, $after);
+        self::assertSame($relations, $this->db->fetchAllAssociative('SELECT * FROM pg_temp.beast_natural_weapon ORDER BY id'));
+    }
+
+    public function testNonBeastProfilesCanBeEditedWithoutChangingTheirIdentity(): void
+    {
+        $beast = new Beast('test-fiend');
+        $data = $this->data('test-fiend') + ['creatureType'=>'fiend', 'creatureSubtypes'=>['demon']];
+        $this->editor->save($beast, $data);
+        $id = $beast->getId();
+        $this->em->clear();
+        $beast = $this->beasts->find($id);
+        self::assertSame(CreatureType::Fiend, $beast->getCreatureType());
+        $dto = (new BeastSerializer())->detail($beast);
+        self::assertSame('fiend', $dto['creatureType']);
+        self::assertSame(['demon'], $dto['creatureSubtypes']);
+        foreach ([
+            ['creatureType'=>'unknown'],
+            ['creatureSubtypes'=>['demon','demon']],
+            ['creatureSubtypes'=>['Bad tag']],
+            ['creatureSubtypes'=>null],
+        ] as $invalid) {
+            try {
+                $this->editor->save($beast, array_replace($data, $invalid));
+                self::fail('Invalid classification accepted');
+            } catch (BadRequestHttpException) {
+                self::assertSame(CreatureType::Fiend, $beast->getCreatureType());
+                self::assertSame(['demon'], $beast->getCreatureSubtypes());
+            }
+        }
+        $this->editor->save($beast, array_replace($dto, ['name'=>'Créature renommée']));
+        self::assertSame($id, $beast->getId());
+        self::assertSame('test-fiend', $beast->getSlug());
+        self::assertSame(['demon'], $beast->getCreatureSubtypes());
+    }
+
+    public function testWildShapeCatalogueAndObservationsRejectForeignAndNonBeastReferences(): void
+    {
+        $official = $this->fixture();
+        $owner = $this->owner();
+        $other = (new User())->setEmail('catalogue-other@example.invalid')->setPassword('unused');
+        $this->em->persist($other); $this->em->flush();
+        $character = $this->characterFor($owner);
+        $mine = new Beast('mine'); $mine->markCustom($owner);
+        $this->editor->save($mine, $this->data('mine'));
+        $foreign = new Beast('foreign'); $foreign->markCustom($other);
+        $this->editor->save($foreign, $this->data('foreign'));
+        $fiend = new Beast('fiend'); $this->editor->save($fiend, $this->data('fiend') + ['creatureType'=>'fiend']);
+        $catalogue = new BeastCatalogue($this->db, $this->beasts, new BeastSerializer());
+        self::assertEqualsCanonicalizing([$official->getId(), $mine->getId()], array_column($catalogue->listForCharacter($character), 'id'));
+        foreach ([$foreign, $fiend] as $disallowed) {
+            try {
+                $catalogue->setSeenBulk($character, [$mine->getId(), $disallowed->getId()], true);
+                self::fail('Inaccessible creature observed');
+            } catch (\Symfony\Component\HttpKernel\Exception\NotFoundHttpException) {
+                self::assertSame(0, (int) $this->db->fetchOne('SELECT COUNT(*) FROM character_seen_beast'));
+            }
+            try {
+                $catalogue->setSeen($character, $disallowed->getId(), true);
+                self::fail('Direct observation bypassed validation');
+            } catch (\Symfony\Component\HttpKernel\Exception\NotFoundHttpException) {}
+        }
+        self::assertSame(2, $catalogue->setSeenBulk($character, [$mine->getId(), $official->getId()], true));
+        self::assertSame(2, (int) $this->db->fetchOne('SELECT COUNT(*) FROM character_seen_beast'));
+        $this->expectException(ConflictHttpException::class);
+        $this->editor->save($official, $this->data() + ['creatureType'=>'dragon']);
+    }
+
+    public function testForgedTransformOfObservedNonBeastReturnsErrorWithoutSpendingUse(): void
+    {
+        $owner = $this->owner();
+        $character = $this->characterFor($owner);
+        $druid = new \App\Entity\CharacterClass('druid', 'Druide', 8, 2);
+        $this->em->persist($druid);
+        for ($i = 1; $i <= 2; ++$i) {
+            $level = new \App\Entity\CharacterClassLevel($character, $druid, $i);
+            $character->addClassLevel($level); $this->em->persist($level);
+        }
+        $session = new \App\Entity\GameSession($character->getCampaign(), 'session', 'Test');
+        $session->setStatus(\App\Entity\GameSession::STATUS_LIVE);
+        $state = new \App\Entity\CharacterSessionState($session, $character, ['wildShape'=>['usesRemaining'=>2,'active'=>null]]);
+        $this->em->persist($session); $this->em->persist($state); $this->em->flush();
+        $fiend = new Beast('forged-fiend');
+        $this->editor->save($fiend, array_replace($this->data('forged-fiend'), ['challengeRating'=>'1/4', 'creatureType'=>'fiend']));
+        // Simulate an old or fabricated observation in the database; it must never be enough.
+        $this->db->executeStatement('INSERT INTO character_seen_beast (character_id, beast_id) VALUES (?, ?)', [$character->getId(), $fiend->getId()]);
+        $rules = new WildShapeRules2014();
+        $public = new \App\Controller\PublicWildShapeController(
+            new \App\Service\PlayerCharacterAccess($this->em->getRepository(\App\Entity\CharacterSessionState::class)),
+            new WildShapeSessionService($rules), $rules, $this->em, $this->db,
+            new \App\Service\BeastNaturalWeaponCatalogue($this->beasts), $this->beasts, new BeastSerializer(),
+        );
+        $public->setContainer(new Container());
+        $response = $public->mutate($state->getAccessToken(), 'transform', Request::create('/', 'POST', content:json_encode(['beastId'=>$fiend->getId(),'equipment'=>'merge'])));
+        self::assertSame(422, $response->getStatusCode());
+        $saved = json_decode($this->db->fetchOne('SELECT state FROM character_session_state WHERE id = ?', [$state->getId()]), true);
+        self::assertSame(2, $saved['wildShape']['usesRemaining']);
+        self::assertNull($saved['wildShape']['active']);
+    }
+
+    public function testAnonymousImageRouteCannotExposeNonBeast(): void
+    {
+        $fiend = new Beast('private-fiend');
+        $this->editor->save($fiend, $this->data('private-fiend') + ['creatureType'=>'fiend']);
+        $filename = str_repeat('b', 32).'.png';
+        $fiend->setImageFilename($filename); $this->em->flush();
+        $public = new \App\Controller\PublicBeastImageController($this->beasts, new MediaStorageService(dirname(__DIR__,2)));
+        $container = new Container();
+        $container->set('security.token_storage', new TokenStorage());
+        $public->setContainer($container);
+        foreach (['show','thumbnail'] as $action) {
+            try {
+                $public->$action($filename);
+                self::fail('Unauthenticated creature image allowed');
+            } catch (\Symfony\Component\HttpKernel\Exception\NotFoundHttpException $error) {
+                self::assertSame('Illustration inconnue.', $error->getMessage());
+            }
+        }
+    }
+
     public function testImageUploadReplacementThumbnailAndDeletion(): void
     {
         self::assertTrue(extension_loaded('gd'), 'GD must be installed to serve thumbnails.');
@@ -324,21 +470,28 @@ final class BeastAdministrationTest extends TestCase
         };
         try {
             $first = $upload();
-            $public = new \App\Controller\PublicBeastImageController($this->beasts,new MediaStorageService($root),$root);
+            $public = new \App\Controller\PublicBeastImageController($this->beasts,new MediaStorageService($root));
             self::assertSame('image/png',$public->show($first)->headers->get('Content-Type'));
             $response = $public->thumbnail($first);
             self::assertSame('image/webp',$response->headers->get('Content-Type'));
             $thumbnail = $response->getFile()->getPathname();
             self::assertSame([256,128], array_slice(getimagesize($thumbnail),0,2));
-            self::assertSame([1024,512], array_slice(getimagesize($root.'/public/uploads/beasts/'.$first),0,2));
+            self::assertSame([1024,512], array_slice(getimagesize($root.'/var/media/beasts/'.$first),0,2));
+            self::assertFileDoesNotExist($root.'/public/uploads/beasts/'.$first);
+            // Old installations keep this location; the API still serves and removes it.
+            mkdir($root.'/public/uploads/beasts', 0775, true);
+            rename($root.'/var/media/beasts/'.$first, $root.'/public/uploads/beasts/'.$first);
+            self::assertSame('image/png',$public->show($first)->headers->get('Content-Type'));
             $second = $upload(); self::assertNotSame($first,$second);
-            self::assertFileDoesNotExist($root.'/public/uploads/beasts/'.$first); self::assertFileDoesNotExist($thumbnail);
+            self::assertFileDoesNotExist($root.'/var/media/beasts/'.$first); self::assertFileDoesNotExist($root.'/public/uploads/beasts/'.$first); self::assertFileDoesNotExist($thumbnail);
             $controller->deleteImage($id); self::assertNull($beast->getImageFilename());
-            self::assertFileDoesNotExist($root.'/public/uploads/beasts/'.$second);
+            self::assertFileDoesNotExist($root.'/var/media/beasts/'.$second);
         } finally {
-            foreach (glob($root.'/public/uploads/beasts/thumbnails/*') ?: [] as $file) unlink($file);
-            foreach (glob($root.'/public/uploads/beasts/*') ?: [] as $file) if (is_file($file)) unlink($file);
-            foreach (['/public/uploads/beasts/thumbnails','/public/uploads/beasts','/public/uploads','/public',''] as $suffix) if (is_dir($root.$suffix)) rmdir($root.$suffix);
+            foreach (['/var/media/beasts','/public/uploads/beasts'] as $dir) {
+                foreach (glob($root.$dir.'/thumbnails/*') ?: [] as $file) unlink($file);
+                foreach (glob($root.$dir.'/*') ?: [] as $file) if (is_file($file)) unlink($file);
+            }
+            foreach (['/var/media/beasts/thumbnails','/var/media/beasts','/var/media','/var','/public/uploads/beasts/thumbnails','/public/uploads/beasts','/public/uploads','/public',''] as $suffix) if (is_dir($root.$suffix)) rmdir($root.$suffix);
         }
     }
     public function testRemovingRelationsKeepsSharedDefinitionsAndOtherBeasts(): void

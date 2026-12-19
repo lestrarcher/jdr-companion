@@ -22,11 +22,22 @@ final class WildShapeRules2014Test extends TestCase
     public function testSwimmingAndFlyingRestrictionsApplyToMoonDruids(): void
     {
         $rules = new WildShapeRules2014();
-        $beast = ['challengeRating' => '1/4', 'statBlock' => ['hitPoints' => 3, 'speed' => ['fly' => 18]]];
+        $beast = ['creatureType'=>'beast', 'challengeRating' => '1/4', 'statBlock' => ['hitPoints' => 3, 'speed' => ['fly' => 18]]];
         self::assertSame('Vol accessible au niveau 8.', $rules->unavailableReason($beast, 2, true, true));
         $beast['statBlock']['speed'] = ['swim' => 9];
         self::assertSame('Nage accessible au niveau 4.', $rules->unavailableReason($beast, 2, true, true));
         self::assertNull($rules->unavailableReason($beast, 4, true, true));
+    }
+
+    public function testNonBeastsAndUntypedProfilesCannotBeSelectedEvenWhenObserved(): void
+    {
+        $rules = new WildShapeRules2014();
+        $beast = ['challengeRating'=>'1/4', 'statBlock'=>['hitPoints'=>11, 'speed'=>['walk'=>9]]];
+        foreach (['fiend', 'dragon', null] as $type) {
+            $candidate = $beast + ['creatureType'=>$type];
+            self::assertSame('La Forme sauvage est réservée aux bêtes.', $rules->unavailableReason($candidate, 20, true, true));
+        }
+        self::assertNull($rules->unavailableReason($beast + ['creatureType'=>'beast'], 20, true, true));
     }
 
     public function testDamageOverflowAndReversion(): void

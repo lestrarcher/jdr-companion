@@ -8,10 +8,11 @@ import { finalize, forkJoin, Subscription } from 'rxjs';
 import { CustomContentApiService } from '@core/services/custom-content-api.service';
 import { Spell, SpellOptions, SpellPage, SpellPayload } from '@core/models/spell.model';
 import { SpellGrants } from './spell-grants';
+import { SpellInvocationRuleEditor } from './spell-invocation-rule';
 import { SpellTemporaryEffects } from './spell-temporary-effects';
 
 @Component({
-  selector: 'app-spell-editor', imports: [FormsModule, SpellGrants, SpellTemporaryEffects, ReferenceIconPicker],
+  selector: 'app-spell-editor', imports: [FormsModule, SpellGrants, SpellTemporaryEffects, SpellInvocationRuleEditor, ReferenceIconPicker],
   templateUrl: './spell-editor.html', styleUrls: ['../resource-editor/resource-editor.scss', './spell-editor.scss'],
 })
 export class SpellEditor {
@@ -36,6 +37,8 @@ export class SpellEditor {
   private original = '';
   private readonly grants = viewChild(SpellGrants);
   private readonly temporaryEffects = viewChild(SpellTemporaryEffects);
+  private readonly invocationEditor = viewChild(SpellInvocationRuleEditor);
+  readonly invocationVisited = signal(false);
   spellDirty(): boolean { return JSON.stringify(this.draft) !== this.original; }
   readonly busyChange = output<boolean>();
   readonly busy = signal(false);
@@ -73,7 +76,7 @@ export class SpellEditor {
 
   load(page = 1): void {
     if (this.busy() || !this.canDiscard()) return;
-    this.opened.set(false);
+    this.opened.set(false); this.invocationVisited.set(false);
     this.pending?.unsubscribe(); this.loading.set(true); this.error.set('');
     this.pending = forkJoin({ result: this.api.spells({ ...this.filters, page }, this.includeOfficial), options: this.api.spellOptions() })
       .pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.loading.set(false)))
@@ -83,6 +86,7 @@ export class SpellEditor {
   open(item: Spell | null, event: Event): void {
     if ((!item && this.contextReadOnly) || this.busy() || !this.canDiscard()) return;
     this.trigger = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
+    if (!this.opened()) this.invocationVisited.set(false);
     this.selected.set(item);
     this.iconUrl = item?.iconUrl ?? '/assets/icons/reference-generic.svg';
     this.draft = this.blank();
@@ -92,7 +96,7 @@ export class SpellEditor {
   }
 
   canDiscard(): boolean {
-    return !this.busy() && (this.grants()?.canDiscard() ?? true) && (this.temporaryEffects()?.canDiscard() ?? true) && (!this.opened() || this.readOnly() || !this.spellDirty() || window.confirm('Abandonner les modifications du sort ?'));
+    return !this.busy() && (this.grants()?.canDiscard() ?? true) && (this.temporaryEffects()?.canDiscard() ?? true) && (this.invocationEditor()?.canDiscard() ?? true) && (!this.opened() || this.readOnly() || !this.spellDirty() || window.confirm('Abandonner les modifications du sort ?'));
   }
 
   close(): void {
@@ -104,6 +108,11 @@ export class SpellEditor {
   }
   private setBusy(value: boolean): void { this.busy.set(value); this.busyChange.emit(value); }
   grantBusy(value: boolean): void { this.setBusy(value); }
+  invocationSaved(enabled: boolean): void {
+    const id = this.selected()?.id;
+    this.selected.update(spell => spell ? {...spell,hasInvocationRule:enabled} : null);
+    this.result.update(page => ({...page,spells:page.spells.map(spell=>spell.id===id?{...spell,hasInvocationRule:enabled}:spell)}));
+  }
   private showError(error: unknown): void {
     this.error.set(error instanceof HttpErrorResponse && typeof error.error?.message === 'string' ? error.error.message : 'Opération impossible. Vous pouvez réessayer.');
   }
@@ -123,7 +132,7 @@ export class SpellEditor {
   }
 
   save(): void {
-    if (this.busy() || this.readOnly() || !(this.grants()?.canDiscard() ?? true) || !(this.temporaryEffects()?.canDiscard() ?? true)) return;
+    if (this.busy() || this.readOnly() || !(this.grants()?.canDiscard() ?? true) || !(this.temporaryEffects()?.canDiscard() ?? true) || !(this.invocationEditor()?.canDiscard() ?? true)) return;
     this.setBusy(true); this.error.set('');
     const { slug, ...update } = this.draft;
     this.api.saveSpell(this.selected()?.id ?? null, this.selected() ? update : this.draft)

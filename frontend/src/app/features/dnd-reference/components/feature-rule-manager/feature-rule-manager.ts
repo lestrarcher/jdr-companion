@@ -345,7 +345,7 @@ protected resetFilters(): void {
       race: 'Race',
       feat: 'Don',
       progression: 'Progression',
-      beast: 'Bête',
+      beast: 'Créature',
     }[sourceType];
   }
 

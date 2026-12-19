@@ -1,3 +1,5 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PlayerSpell } from '@core/services/character-session-state-api.service';
@@ -25,6 +27,44 @@ function setup(sources = [spell()]) {
 }
 afterEach(() => TestBed.resetTestingModule());
 describe('Shared casting dialog', () => {
+  it('requires a current invocation selection before confirmation and sends physical rolls',()=>{
+    TestBed.configureTestingModule({providers:[provideHttpClient(),provideHttpClientTesting()]});
+    const http=TestBed.inject(HttpTestingController);
+    const entry=spell('acquisition:4',[method('pact-slot',4)]);
+    entry.details!.hasInvocationRule=true;
+    const fixture=TestBed.createComponent(SpellCastDialog),c=fixture.componentInstance;
+    fixture.componentRef.setInput('spell',entry);fixture.componentRef.setInput('sources',[entry]);
+    fixture.componentRef.setInput('accessToken','token');fixture.detectChanges();
+    const request=http.expectOne('/api/public/characters/token/spells/invocation-options');
+    expect(request.request.body).toEqual({sourceKey:'acquisition:4',method:'pact-slot',castingLevel:4});
+    expect(c.canConfirm()).toBe(false);
+    const preview={fingerprint:'a'.repeat(64),sourceKey:'acquisition:4',castingLevel:4,kind:'summon',durationMinutes:60,
+      selectionMode:'player',concentrationEnd:'release',zeroHp:'end',canChoose:true,selection:null,
+      options:[{key:'one',label:'Une créature',quantity:1,maximumChallengeRating:'5',references:[
+        {id:8,name:'Démon de test',creatureType:'fiend',creatureSubtypes:['demon'],challengeRating:'5',armorClass:15,hitPoints:11,hitDice:'2d8+2'}
+      ]}]};
+    request.flush(preview);fixture.detectChanges();
+    expect(c.canConfirm()).toBe(false);
+    fixture.nativeElement.querySelector('[aria-label="Ajouter Démon de test"]').click();fixture.detectChanges();
+    expect(c.canConfirm()).toBe(true);
+    const roll=fixture.nativeElement.querySelector('.invocation-picker .roll input') as HTMLInputElement;
+    roll.value='1';roll.dispatchEvent(new Event('input'));fixture.detectChanges();expect(c.canConfirm()).toBe(false);
+    roll.value='7';roll.dispatchEvent(new Event('input'));fixture.detectChanges();expect(c.canConfirm()).toBe(true);
+    const done=vi.fn();c.confirmed.subscribe(done);c.confirm();
+    expect(done).toHaveBeenLastCalledWith({sourceKey:'acquisition:4',method:'pact-slot',castingLevel:4,
+      invocation:{fingerprint:preview.fingerprint,selection:{optionKey:'one',entries:[{referenceId:8,quantity:1,rolledHitPoints:[7]}]}}});
+    const changed=spell('acquisition:4',[method('pact-slot',5)]);changed.details!.hasInvocationRule=true;
+    fixture.componentRef.setInput('sources',[changed]);fixture.detectChanges();
+    expect(c.canConfirm()).toBe(false);
+    const next=http.expectOne('/api/public/characters/token/spells/invocation-options');
+    expect(next.request.body.castingLevel).toBe(5);
+    next.flush({...preview,castingLevel:5,fingerprint:'b'.repeat(64),canChoose:false,selectionMode:'gm',
+      options:[{...preview.options[0],references:[]}]});
+    fixture.detectChanges();expect(c.canConfirm()).toBe(false);
+    expect(fixture.nativeElement.textContent).toContain('choix des créatures appartient au MJ');
+    http.verify();
+  });
+
   it('explains active effect restrictions for every casting method', () => {
     const entry = spell('rage', [method('standard-slot', 1), method('ritual', 1), method('cantrip', 0)]);
     for (const option of entry.castingAvailability!.methods) {

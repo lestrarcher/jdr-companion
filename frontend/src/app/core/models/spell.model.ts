@@ -29,6 +29,7 @@ export interface SpellPayload {
   classIds: number[];
 }
 export interface Spell extends SpellPayload {
+  hasInvocationRule?: boolean;
   iconUrl?: string;
   id: number;
   origin: 'OFFICIAL' | 'CUSTOM';

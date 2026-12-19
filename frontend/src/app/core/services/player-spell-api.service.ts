@@ -1,6 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import type { PlayerSpell } from './character-session-state-api.service';
+import type { SpellInvocationIntent, SpellInvocationPreview } from '../models/spell-invocation.model';
 import type { SpellCastCommand, SpellCastResponse } from '../models/spell-cast.model';
 import type { SpellPresentation } from '../../shared/spell-selection/spell-detail';
 
@@ -24,6 +25,9 @@ export class PlayerSpellApiService {
   private readonly http = inject(HttpClient);
   private base(token: string): string { return `/api/public/characters/${encodeURIComponent(token)}/spells`; }
   get(token: string) { return this.http.get<PlayerSpellView>(this.base(token)); }
+  invocationOptions(token: string, intent: SpellInvocationIntent) {
+    return this.http.post<SpellInvocationPreview>(`${this.base(token)}/invocation-options`, intent);
+  }
   cast(token: string, command: SpellCastCommand) {
     const { revision, requestId, sourceKey, method, castingLevel } = command;
     return this.http.post<SpellCastResponse>(`${this.base(token)}/cast`, {
@@ -33,6 +37,7 @@ export class PlayerSpellApiService {
       ...(command.hitPointRoll !== undefined ? { hitPointRoll: command.hitPointRoll } : {}),
       ...(command.metamagic !== undefined ? { metamagic: command.metamagic } : {}),
       ...(command.metamagics !== undefined ? { metamagics: [...command.metamagics] } : {}),
+      ...(command.invocation ? { invocation: command.invocation } : {}),
     });
   }
   choose(token: string, revision: number, choice: PlayerSpellChoice, spellId: number) {

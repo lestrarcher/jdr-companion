@@ -1,3 +1,4 @@
+import type { SpellInvocationCastChoice } from './spell-invocation.model';
 import type { HttpErrorResponse } from '@angular/common/http';
 import type { CharacterSessionStateApiResponse, PlayerSpell } from '../services/character-session-state-api.service';
 
@@ -62,6 +63,7 @@ export interface SpellCastCommand {
   readonly targetCharacterIds?: readonly number[];
   readonly hitPointRoll?: number;
   readonly progressionCost?: number;
+  readonly invocation?: SpellInvocationCastChoice;
   readonly metamagic?: string;
   readonly metamagics?: readonly string[];
 }
@@ -88,6 +90,7 @@ export function availableSpellCastMethods(spell: PlayerSpell | undefined): Avail
 }
 
 export interface SpellCastResult {
+  invocationGroupId?: number;
   metamagics?: Pick<SpellMetamagic, 'key' | 'poolSlug' | 'cost'>[];
   metamagic?: Pick<SpellMetamagic, 'key' | 'poolSlug' | 'cost'>;
   source: {
@@ -133,5 +136,14 @@ export function createSpellCastCommand(intent: Omit<SpellCastCommand, 'requestId
     ...(intent.hitPointRoll !== undefined ? { hitPointRoll: intent.hitPointRoll } : {}),
     ...(intent.metamagic !== undefined ? { metamagic: intent.metamagic } : {}),
     ...(intent.metamagics !== undefined ? { metamagics: Object.freeze([...intent.metamagics]) } : {}),
+    ...(intent.invocation ? { invocation: Object.freeze({
+      fingerprint: intent.invocation.fingerprint,
+      selection: Object.freeze({ optionKey: intent.invocation.selection.optionKey,
+        entries: Object.freeze(intent.invocation.selection.entries.map(entry => Object.freeze({
+          referenceId: entry.referenceId, quantity: entry.quantity,
+          ...(entry.rolledHitPoints ? { rolledHitPoints: Object.freeze([...entry.rolledHitPoints]) } : {}),
+        }))),
+      }),
+    }) } : {}),
   });
 }

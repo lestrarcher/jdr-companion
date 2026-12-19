@@ -3,7 +3,7 @@ declare(strict_types=1);
 namespace App\Entity;
 
 use App\Repository\BeastRepository;
-use App\Enum\ReferenceOrigin;
+use App\Enum\{CreatureType, ReferenceOrigin};
 use Doctrine\Common\Collections\{ArrayCollection, Collection};
 use Doctrine\ORM\Mapping as ORM;
 
@@ -11,6 +11,7 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\HasLifecycleCallbacks]
 #[ORM\Table(name: 'beast')]
 #[ORM\Index(name: 'idx_beast_owner', columns: ['owner_id'])]
+#[ORM\Index(name: 'idx_beast_creature_type', columns: ['creature_type'])]
 #[ORM\UniqueConstraint(name: 'uniq_beast_slug', columns: ['slug'])]
 class Beast
 {
@@ -26,6 +27,11 @@ class Beast
     private ?string $challengeRating = null;
     #[ORM\Column(type: 'json', nullable: true)]
     private ?array $statBlock = null;
+    #[ORM\Column(length: 24, enumType: CreatureType::class, options: ['default' => 'beast'])]
+    private CreatureType $creatureType = CreatureType::Beast;
+    /** @var list<string> */
+    #[ORM\Column(type: 'json', options: ['default' => '[]'])]
+    private array $creatureSubtypes = [];
     #[ORM\Column(length: 255, nullable: true)]
     private ?string $imageFilename = null;
     #[ORM\Column(options: ['default' => false])]
@@ -61,6 +67,16 @@ class Beast
     public function getSourceUrl(): ?string { return $this->sourceUrl; }
     public function getChallengeRating(): ?string { return $this->challengeRating; }
     public function getStatBlock(): ?array { return $this->statBlock; }
+    public function getCreatureType(): CreatureType { return $this->creatureType; }
+    /** @return list<string> */
+    public function getCreatureSubtypes(): array { return $this->creatureSubtypes; }
+    /** @param list<string> $subtypes */
+    public function classify(CreatureType $type, array $subtypes): void
+    {
+        $this->creatureType = $type;
+        $this->creatureSubtypes = $subtypes;
+        $this->markCustomized();
+    }
     public function getImageFilename(): ?string { return $this->imageFilename; }
     public function isCustomized(): bool { return $this->customized; }
     public function getOrigin(): ReferenceOrigin { return $this->origin; }

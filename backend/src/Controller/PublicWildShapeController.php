@@ -7,6 +7,8 @@ namespace App\Controller;
 use App\Service\{PlayerCharacterAccess, WildShapeSessionService, WildShapeRules2014, BeastNaturalWeaponCatalogue};
 use Doctrine\DBAL\Connection;
 use App\Repository\BeastRepository;
+use App\Enum\CreatureType;
+use App\Service\ReferenceVisibility;
 use App\Service\BeastSerializer;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -35,7 +37,10 @@ final class PublicWildShapeController extends AbstractController
         // Les attaques viennent de la table dédiée, et non des textes du stat_block.
         // Ne pas persister ces données de catalogue dans l'état de session.
         if (is_array($wildShape['active'] ?? null) && !empty($wildShape['active']['beastId'])) {
-            $wildShape['active']['naturalWeapons'] = $this->naturalWeapons->forBeast((int) $wildShape['active']['beastId']);
+            $beast = $this->beasts->find((int) $wildShape['active']['beastId']);
+            $wildShape['active']['naturalWeapons'] = $beast && $beast->getCreatureType() === CreatureType::Beast
+                && $beast->isAccessibleTo($session->getCharacter()->getCampaign()->getOwner())
+                ? $this->naturalWeapons->forBeast((int) $wildShape['active']['beastId']) : [];
         }
         return $this->json(['wildShape' => $wildShape]);
     }
@@ -50,9 +55,13 @@ final class PublicWildShapeController extends AbstractController
         }
         $beastId = (int) $active['beastId'];
         $features = [];
-        foreach ($this->beasts->find($beastId)?->getFeatures() ?? [] as $link) {
+        $beast = $this->beasts->find($beastId);
+        if (!$beast || $beast->getCreatureType() !== CreatureType::Beast || !$beast->isAccessibleTo($session->getCharacter()->getCampaign()->getOwner())) {
+            return $this->json(['beastId' => null, 'features' => []]);
+        }
+        foreach ($beast->getFeatures() as $link) {
             $feature = $link->getDefinition();
-            if ($feature->isVisible()) $features[] = ['id' => $feature->getId(), 'name' => $feature->getName(), 'description' => $feature->getDescription()];
+            if ($feature->isVisible() && ReferenceVisibility::allows($feature, $beast->getOwner())) $features[] = ['id' => $feature->getId(), 'name' => $feature->getName(), 'description' => $feature->getDescription()];
         }
         return $this->json(['beastId' => $beastId, 'beastName' => (string) ($active['beastName'] ?? 'Forme animale'), 'features' => $features]);
     }
@@ -83,7 +92,7 @@ final class PublicWildShapeController extends AbstractController
                     }
                     if (!is_int($id) || $id < 1 || !is_string($equipment)) throw new \DomainException('Bête ou équipement invalide.');
                     $entity = $this->beasts->find($id, \Doctrine\DBAL\LockMode::PESSIMISTIC_READ);
-                    if (!$entity) throw new \DomainException('Bête inconnue.');
+                    if (!$entity || $entity->getCreatureType() !== CreatureType::Beast || !$entity->isAccessibleTo($character->getCampaign()->getOwner())) throw new \DomainException('Bête indisponible.');
                     $beast = $this->beastSerializer->catalogue($entity);
                     $seen = (bool) $this->db->fetchOne('SELECT 1 FROM character_seen_beast WHERE character_id = ? AND beast_id = ?', [$character->getId(), $id]);
                     $state = $this->wildShape->transform($state, $beast, $profile['level'], $profile['moon'], $seen, $equipment, $rolledHitPoints);

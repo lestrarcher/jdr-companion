@@ -133,6 +133,21 @@ describe('Player spell casting API', () => {
     expect(retry.request.body).toEqual(first.request.body); retry.flush(response);
   });
 
+  it('snapshots invocation entries and physical rolls across an identical retry',()=>{
+    const rolls=[6,8];
+    const entries=[{referenceId:4,quantity:2,rolledHitPoints:rolls}];
+    const pending=createSpellCastCommand({...intent,invocation:{fingerprint:'a'.repeat(64),selection:{optionKey:'two',entries}}});
+    rolls.push(9);entries[0].quantity=3;
+    expect(Object.isFrozen(pending.invocation?.selection.entries[0].rolledHitPoints)).toBe(true);
+    api.cast('token',pending).subscribe({error:()=>{}});
+    const first=http.expectOne('/api/public/characters/token/spells/cast');
+    expect(first.request.body.invocation.selection.entries).toEqual([{referenceId:4,quantity:2,rolledHitPoints:[6,8]}]);
+    first.error(new ProgressEvent('error'));
+    api.cast('token',pending).subscribe();
+    const replay=http.expectOne('/api/public/characters/token/spells/cast');
+    expect(replay.request.body).toEqual(first.request.body);replay.flush(response);
+  });
+
   it('snapshots and freezes target parameters and sends exactly the same body on retry', () => {
     const targets = [1, 2];
     const pending = createSpellCastCommand({ ...intent, targetCharacterIds: targets, hitPointRoll: 14 });

@@ -28,6 +28,7 @@ final class WildShapeRules2014
     /** @param array<string,mixed> $beast */
     public function unavailableReason(array $beast, int $druidLevel, bool $moonCircle, bool $seen): ?string
     {
+        if (($beast['creatureType'] ?? null) !== 'beast') return 'La Forme sauvage est réservée aux bêtes.';
         if ($druidLevel < 2) return 'Forme sauvage disponible à partir du niveau 2.';
         if (!$seen) return 'Cette bête n’a pas encore été observée.';
         $block = $beast['statBlock'] ?? null;

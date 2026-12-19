@@ -6,6 +6,7 @@ namespace App\Service;
 
 use App\Entity\CharacterSessionState;
 use App\Repository\CharacterActiveEffectRepository;
+use App\Repository\ControlledCreatureGroupRepository;
 
 final readonly class CharacterSessionStateSerializer
 {
@@ -20,6 +21,7 @@ final readonly class CharacterSessionStateSerializer
         private CharacterTemporaryEffectActivation $effectActivation,
         private CharacterFeatureResolver $featureResolver,
         private CharacterPostRestChoices $postRestChoices,
+        private ControlledCreatureGroupRepository $controlledCreatureGroups,
     ) {
     }
 
@@ -116,7 +118,10 @@ final readonly class CharacterSessionStateSerializer
                 'status' => $gameSession->getStatus(),
             ],
             'character' => $profile,
-            ...($dashboard ? [] : ['spells' => $this->spellDirectory->forCharacter($character, $sessionState)]),
+            ...($dashboard ? [] : [
+                'spells' => $this->spellDirectory->forCharacter($character, $sessionState),
+                'hasControlledCreatures' => $this->controlledCreatureGroups->hasActiveFor($character),
+            ]),
             ...$effectProjection,
             'concentration' => CharacterConcentration::summary($character),
             ...($postRest === null ? [] : ['postRestChoicesPending' => $postRest['pending'], 'postRestStates' => $postRest['states']]),

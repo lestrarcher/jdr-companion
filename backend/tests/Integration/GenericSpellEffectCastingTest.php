@@ -85,6 +85,233 @@ final class GenericSpellEffectCastingTest extends TestCase
         $this->kernel->shutdown();
     }
 
+    private function invocationRule(string $choice='player'): array
+    {
+        return ['kind'=>'summon','selectionMode'=>$choice,'durationMinutes'=>60,'concentrationEnd'=>'manual','zeroHp'=>'end','quantityTiers'=>[],
+            'options'=>[['key'=>'choice','label'=>'Deux créatures','quantity'=>2,'maximumChallengeRating'=>'1/4','challengeRatingPerLevel'=>0,
+                'creatureTypes'=>['beast'],'requiredSubtypes'=>[],'referenceSlugs'=>[]]]];
+    }
+
+    private function invocationProfile(string $slug,string $fp,?User $owner=null): \App\Entity\Beast
+    {
+        $profile=new \App\Entity\Beast($slug);
+        if ($owner) $profile->markCustom($owner);
+        $profile->edit($slug,$slug,$fp,null,['armorClass'=>13,'hitPoints'=>11,'hitDice'=>'2d8+2',
+            'abilities'=>['str'=>12,'dex'=>15,'con'=>12,'int'=>3,'wis'=>12,'cha'=>6],'speed'=>['walk'=>12]]);
+        $this->em->persist($profile);
+        return $profile;
+    }
+
+    public function testInvocationConfigurationUsesSpellPermissionsAndRejectsStaleRevision(): void
+    {
+        $owner=$this->caster->getCharacter()->getCampaign()->getOwner();
+        $configuration=$this->service(\App\Service\SpellInvocationConfiguration::class);
+        $id=$this->spell->getId();
+        $before=$configuration->editor($id,$owner,true);
+        self::assertNull($before['rule']);
+        $saved=$configuration->save($id,$owner,true,['rule'=>$this->invocationRule(),'expectedFingerprint'=>$before['fingerprint']]);
+        self::assertSame($this->invocationRule(),$saved['rule']);
+        self::assertNotSame($before['fingerprint'],$saved['fingerprint']);
+        self::assertTrue($this->service(\App\Service\SpellCatalogue::class)->get($id,$owner,true)['hasInvocationRule']);
+        $visitor=(new User())->setEmail('invocation-visitor@example.invalid')->setPassword('unused');
+        $this->em->persist($visitor); $this->em->flush();
+        self::assertFalse($configuration->editor($id,$visitor,false)['editable']);
+        try {
+            $configuration->save($id,$visitor,false,['rule'=>null,'expectedFingerprint'=>$saved['fingerprint']]);
+            self::fail('Official rule edited by non-admin.');
+        } catch (\Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException) {}
+        try {
+            $configuration->save($id,$owner,true,['rule'=>null,'expectedFingerprint'=>$before['fingerprint']]);
+            self::fail('Stale configuration was accepted.');
+        } catch (\Symfony\Component\HttpKernel\Exception\ConflictHttpException) {}
+        self::assertSame($saved['fingerprint'],$configuration->editor($id,$owner,true)['fingerprint']);
+        $removed=$configuration->save($id,$owner,true,['rule'=>null,'expectedFingerprint'=>$saved['fingerprint']]);
+        self::assertNull($removed['rule']);
+        self::assertFalse($this->service(\App\Service\SpellCatalogue::class)->get($id,$owner,true)['hasInvocationRule']);
+    }
+
+    public function testInvocationPreviewFiltersReferencesAndNeverConsumesTheSpell(): void
+    {
+        $owner=$this->caster->getCharacter()->getCampaign()->getOwner();
+        $foreignOwner=(new User())->setEmail('invocation-foreign@example.invalid')->setPassword('unused');
+        $this->em->persist($foreignOwner);
+        $wolf=$this->invocationProfile('fixture-wolf','1/4');
+        $owl=$this->invocationProfile('fixture-owl','0',$owner);
+        $foreign=$this->invocationProfile('foreign-profile','0',$foreignOwner);
+        $this->invocationProfile('too-high','1/2');
+        $incomplete=new \App\Entity\Beast('missing-profile'); $this->em->persist($incomplete); $this->em->flush();
+
+        $configuration=$this->service(\App\Service\SpellInvocationConfiguration::class);
+        $old=$configuration->editor($this->spell->getId(),$owner,true);
+        $saved=$configuration->save($this->spell->getId(),$owner,true,['rule'=>$this->invocationRule(),'expectedFingerprint'=>$old['fingerprint']]);
+        $options=$this->service(\App\Service\SpellInvocationOptions::class);
+        $intent=['sourceKey'=>$this->source,'method'=>'standard-slot','castingLevel'=>1];
+        $dbBefore=$this->db->fetchAssociative('SELECT revision,state FROM character_session_state WHERE id=?',[$this->caster->getId()]);
+        $preview=$options->preview($this->caster,$intent);
+        self::assertTrue($preview['canChoose']);
+        self::assertSame(2,$preview['options'][0]['quantity']);
+        self::assertEqualsCanonicalizing([$wolf->getId(),$owl->getId()],array_column($preview['options'][0]['references'],'id'));
+        $selection=['optionKey'=>'choice','entries'=>[['referenceId'=>$wolf->getId(),'quantity'=>1,'rolledHitPoints'=>[6]],['referenceId'=>$owl->getId(),'quantity'=>1]]];
+        $valid=$options->preview($this->caster,$intent+['selection'=>$selection,'expectedFingerprint'=>$saved['fingerprint']]);
+        self::assertEqualsCanonicalizing([[8],[11]],array_column($valid['selection'],'maximumHitPoints'));
+        foreach ([
+            array_replace($intent,['sourceKey'=>'acquisition:2147483647']),
+            $intent+['selection'=>['optionKey'=>'choice','entries'=>[['referenceId'=>$foreign->getId(),'quantity'=>2]]],'expectedFingerprint'=>$saved['fingerprint']],
+        ] as $bad) {
+            try { $options->preview($this->caster,$bad); self::fail('Invalid preview accepted.'); }
+            catch (\Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException) {}
+        }
+        $gmRule=$configuration->save($this->spell->getId(),$owner,true,['rule'=>$this->invocationRule('gm'),'expectedFingerprint'=>$saved['fingerprint']]);
+        $hidden=$options->preview($this->caster,$intent);
+        self::assertFalse($hidden['canChoose']);
+        self::assertSame([],$hidden['options'][0]['references']);
+        try {
+            $options->preview($this->caster,$intent+['selection'=>$selection,'expectedFingerprint'=>$gmRule['fingerprint']]);
+            self::fail('Player selected a GM-only option.');
+        } catch (\Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException) {}
+        self::assertTrue($options->preview($this->caster,$intent,true)['canChoose']);
+        self::assertSame($dbBefore,$this->db->fetchAssociative('SELECT revision,state FROM character_session_state WHERE id=?',[$this->caster->getId()]));
+        self::assertSame(0,(int)$this->db->fetchOne('SELECT COUNT(*) FROM controlled_creature_group'));
+    }
+
+    private function configureInvocation(string $concentrationEnd='end',string $selectionMode='player'): array
+    {
+        $owner=$this->caster->getCharacter()->getCampaign()->getOwner();
+        $configuration=$this->service(\App\Service\SpellInvocationConfiguration::class);
+        $previous=$configuration->editor($this->spell->getId(),$owner,true);
+        $rule=array_replace($this->invocationRule($selectionMode),['concentrationEnd'=>$concentrationEnd]);
+        return $configuration->save($this->spell->getId(),$owner,true,['rule'=>$rule,'expectedFingerprint'=>$previous['fingerprint']]);
+    }
+
+    private function summonCommand(array $config,\App\Entity\Beast $reference): array
+    {
+        $command=$this->command();
+        unset($command['targetCharacterIds']);
+        return $command+['invocation'=>['fingerprint'=>$config['fingerprint'],'selection'=>[
+            'optionKey'=>'choice','entries'=>[['referenceId'=>$reference->getId(),'quantity'=>2,'rolledHitPoints'=>[6,10]]],
+        ]]];
+    }
+
+    public function testInvocationIsAtomicAndReplayDoesNotDuplicateOrPayAgain(): void
+    {
+        $wolf=$this->invocationProfile('summon-wolf','1/4');
+        $this->em->flush();
+        self::assertFalse($this->view($this->caster)['hasControlledCreatures']);
+        $config=$this->configureInvocation();
+        $command=$this->summonCommand($config,$wolf);
+        $missing=$command; unset($missing['invocation']);
+        $this->reject($missing,'invocation_selection_required');
+        $stale=$command; $stale['invocation']['fingerprint']=str_repeat('0',64);
+        $this->reject($stale,'invocation_rule_changed');
+        $invalid=$command; $invalid['invocation']['selection']['entries'][0]['rolledHitPoints']=[1,10];
+        try { $this->cast($invalid); self::fail('Invalid physical roll accepted.'); }
+        catch (\Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException) {}
+        self::assertSame(2,$this->caster->getState()['resources'][0]['currentValue']);
+        self::assertSame(0,(int)$this->db->fetchOne('SELECT COUNT(*) FROM controlled_creature_group'));
+        $result=$this->cast($command);
+        $id=$result['cast']['invocationGroupId'];
+        self::assertTrue($this->view($this->caster)['hasControlledCreatures']);
+        self::assertFalse($this->view($this->target)['hasControlledCreatures']);
+        $group=$this->db->fetchAssociative('SELECT * FROM controlled_creature_group WHERE id=?',[$id]);
+        self::assertSame('spell',$group['source_type']);
+        self::assertSame($this->source,$group['source_key']);
+        self::assertSame($this->caster->getCharacter()->getConcentration()['id'],$group['concentration_id']);
+        self::assertSame([8,12],array_map('intval',$this->db->fetchFirstColumn('SELECT current_hit_points FROM controlled_creature WHERE creature_group_id=? ORDER BY id',[$id])));
+        self::assertSame(1,$this->caster->getState()['resources'][0]['currentValue']);
+        // The historical result survives rule edits, and does not consult the new configuration on replay.
+        $this->configureInvocation('manual');
+        $replay=$this->cast($command);
+        self::assertTrue($replay['replayed']);
+        self::assertSame($id,$replay['cast']['invocationGroupId']);
+        self::assertSame(1,$this->caster->getState()['resources'][0]['currentValue']);
+        self::assertSame(1,(int)$this->db->fetchOne('SELECT COUNT(*) FROM controlled_creature_group'));
+        $different=$command; $different['invocation']['selection']['entries'][0]['rolledHitPoints']=[7,10];
+        $this->reject($different,'request_id_conflict');
+        $this->db->transactional(function () {
+            \App\Service\PlayerCharacterAccess::lockForMutation($this->em,$this->caster);
+            $this->service(\App\Service\CharacterConcentration::class)->end($this->caster);
+            $this->em->flush();
+        });
+        self::assertNotNull($this->db->fetchOne('SELECT ended_at FROM controlled_creature_group WHERE id=?',[$id]));
+        self::assertFalse($this->view($this->caster)['hasControlledCreatures']);
+        self::assertSame(['ended','ended'],$this->db->fetchFirstColumn('SELECT presence FROM controlled_creature WHERE creature_group_id=? ORDER BY id',[$id]));
+    }
+
+    public function testInvocationReleaseAndZeroHpPreserveIndependentIndividuals(): void
+    {
+        $wolf=$this->invocationProfile('release-wolf','1/4');
+        $this->em->flush();
+        $config=$this->configureInvocation('release');
+        $first=$this->cast($this->summonCommand($config,$wolf))['cast']['invocationGroupId'];
+        $firstConcentration=$this->caster->getCharacter()->getConcentration()['id'];
+        $second=$this->cast($this->summonCommand($config,$wolf))['cast']['invocationGroupId'];
+        self::assertNotSame($first,$second);
+        self::assertSame(['independent','independent'],$this->db->fetchFirstColumn('SELECT control FROM controlled_creature WHERE creature_group_id=? ORDER BY id',[$first]));
+        self::assertSame(['present','present'],$this->db->fetchFirstColumn('SELECT presence FROM controlled_creature WHERE creature_group_id=? ORDER BY id',[$first]));
+        $service=$this->service(\App\Service\ControlledCreatureService::class);
+        $groups=$service->listForPlayer($this->caster);
+        self::assertFalse($groups[0]['concentrationActive']);
+        self::assertTrue($this->view($this->caster)['hasControlledCreatures']);
+        self::assertNull($groups[0]['creatures'][0]['hitPoints']);
+        self::assertTrue($groups[1]['concentrationActive']);
+        $group=$groups[1]; $creature=$group['creatures'][0];
+        $damaged=$service->actForPlayer($this->caster,$second,$creature['id'],['revision'=>$group['revision'],'action'=>'damage','amount'=>100]);
+        self::assertSame('ended',$damaged['creatures'][0]['presence']);
+        self::assertSame('present',$damaged['creatures'][1]['presence']);
+        self::assertNull($damaged['endedAt']);
+        // A stale concentration stop cannot alter the new occurrence.
+        $active=$this->caster->getCharacter()->getConcentration()['id'];
+        $this->db->transactional(function () use ($firstConcentration) {
+            \App\Service\PlayerCharacterAccess::lockForMutation($this->em,$this->caster);
+            $this->service(\App\Service\CharacterConcentration::class)->end($this->caster,$firstConcentration);
+            $this->em->flush();
+        });
+        self::assertSame($active,$this->caster->getCharacter()->getConcentration()['id']);
+        $ended=$service->actForPlayer($this->caster,$second,$damaged['creatures'][1]['id'],['revision'=>$damaged['revision'],'action'=>'damage','amount'=>100]);
+        self::assertNotNull($ended['endedAt']);
+        self::assertNull($this->caster->getCharacter()->getConcentration());
+    }
+
+    public function testInvocationRollsBackWhenConcentrationPersistenceFails(): void
+    {
+        $wolf=$this->invocationProfile('rollback-wolf','1/4');
+        $this->em->flush();
+        $config=$this->configureInvocation('end');
+        $before=$this->db->fetchAllAssociative('SELECT id,state,revision FROM character_session_state ORDER BY id');
+        // Fail after the group, individuals, debit and receipt have been flushed.
+        $this->db->executeStatement('ALTER TABLE character ADD CHECK (concentration IS NULL)');
+        try { $this->cast($this->summonCommand($config,$wolf)); self::fail('Constraint must reject concentration.'); }
+        catch (\Doctrine\DBAL\Exception\DriverException) {}
+        self::assertSame($before,$this->db->fetchAllAssociative('SELECT id,state,revision FROM character_session_state ORDER BY id'));
+        self::assertSame(0,(int)$this->db->fetchOne('SELECT COUNT(*) FROM controlled_creature_group'));
+        self::assertSame(0,(int)$this->db->fetchOne('SELECT COUNT(*) FROM controlled_creature'));
+    }
+
+    public function testGmOnlyInvocationCannotBeSelectedByPlayer(): void
+    {
+        $wolf=$this->invocationProfile('gm-wolf','1/4');
+        $this->em->flush();
+        $config=$this->configureInvocation('manual','gm');
+        $command=$this->summonCommand($config,$wolf);
+        $this->reject($command,'invocation_gm_selection_required');
+        $result=$this->service(CharacterSpellCastExecutor::class)->execute($this->caster,$command,true);
+        self::assertGreaterThan(0,$result['cast']['invocationGroupId']);
+        self::assertSame(1,$this->caster->getState()['resources'][0]['currentValue']);
+    }
+
+    public function testInvocationRuleMigrationIsAdditive(): void
+    {
+        $id=$this->spell->getId();
+        $name=$this->db->fetchOne('SELECT name FROM spell_definition WHERE id=?',[$id]);
+        $this->db->executeStatement('ALTER TABLE spell_definition DROP invocation_rule');
+        require_once dirname(__DIR__,2).'/migrations/Version20261219000000.php';
+        $migration=new \DoctrineMigrations\Version20261219000000($this->db,new \Psr\Log\NullLogger());
+        $migration->up(new \Doctrine\DBAL\Schema\Schema());
+        foreach ($migration->getSql() as $query) $this->db->executeStatement($query->getStatement());
+        self::assertSame($name,$this->db->fetchOne('SELECT name FROM spell_definition WHERE id=?',[$id]));
+        self::assertNull($this->db->fetchOne('SELECT invocation_rule FROM spell_definition WHERE id=?',[$id]));
+    }
+
     public function testGenericEffectImporterDryRunApplyAndPreservation(): void
     {
         $importer = new \App\Service\SpellEffect2014Importer($this->db, $this->service(\App\Service\TemporaryEffectCatalogue::class));
