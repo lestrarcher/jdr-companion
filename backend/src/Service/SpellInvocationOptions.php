@@ -16,6 +16,7 @@ final readonly class SpellInvocationOptions
         private CharacterSpellCastCommandValidator $validator,
         private BeastRepository $beasts,
         private TemporaryEffectRestrictions $temporaryRestrictions,
+        private SpellInvocationImages $images,
     ) {}
 
     public function preview(CharacterSessionState $session,array $payload,bool $gm=false): array
@@ -49,9 +50,13 @@ final readonly class SpellInvocationOptions
         $publicOptions = [];
         foreach ($options as $option) {
             $matching = array_values(array_filter($references, static fn(Beast $reference): bool => SpellInvocationRule::allows($option,$reference)));
+            // FP fractions are exact eighths; equal ratings retain the catalogue's alphabetical order.
+            usort($matching, static fn(Beast $a, Beast $b): int =>
+                (SpellInvocationRule::challengeUnits($b->getChallengeRating()) ?? -1)
+                <=> (SpellInvocationRule::challengeUnits($a->getChallengeRating()) ?? -1));
             $publicOptions[] = [
                 ...array_intersect_key($option,array_flip(['key','label','quantity','maximumChallengeRating'])),
-                'references'=>array_map(self::reference(...),$matching),
+                'references'=>array_map(fn(Beast $reference): array => $this->reference($reference, $session, $gm),$matching),
             ];
         }
         $selected = null;
@@ -69,11 +74,12 @@ final readonly class SpellInvocationOptions
             'concentrationEnd'=>$rule['concentrationEnd'],'zeroHp'=>$rule['zeroHp'],'canChoose'=>$allowedToChoose,'options'=>$publicOptions,'selection'=>$selected];
     }
 
-    private static function reference(Beast $reference): array
+    private function reference(Beast $reference, CharacterSessionState $session, bool $gm): array
     {
         $stats = $reference->getStatBlock();
         return ['id'=>$reference->getId(),'name'=>$reference->getName() ?? $reference->getSlug(),
             'creatureType'=>$reference->getCreatureType()->value,'creatureSubtypes'=>$reference->getCreatureSubtypes(),
-            'challengeRating'=>$reference->getChallengeRating(),'armorClass'=>$stats['armorClass'],'hitPoints'=>$stats['hitPoints'],'hitDice'=>$stats['hitDice'] ?? null];
+            'challengeRating'=>$reference->getChallengeRating(),'armorClass'=>$stats['armorClass'],'hitPoints'=>$stats['hitPoints'],'hitDice'=>$stats['hitDice'] ?? null,
+            'imageUrl'=>$this->images->url($reference, $session, $gm)];
     }
 }

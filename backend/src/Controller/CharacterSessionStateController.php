@@ -13,6 +13,7 @@ use App\Entity\ProgressionDefinition;
 use App\Security\Voter\CampaignVoter;
 use App\Repository\CharacterRepository;
 use App\Repository\CharacterSessionStateRepository;
+use App\Repository\ControlledCreatureGroupRepository;
 use App\Repository\GameSessionRepository;
 use App\Repository\CharacterActiveEffectRepository;
 use App\Repository\ProgressionDefinitionRepository;
@@ -44,6 +45,7 @@ final class CharacterSessionStateController extends AbstractController
         private readonly CharacterProfileSerializer $profileSerializer,
         private readonly CharacterSessionStateSynchronizer $stateSynchronizer,
         private readonly CharacterSessionStateSerializer $sessionStateSerializer,
+        private readonly ControlledCreatureGroupRepository $controlledCreatureGroups,
     ) {
     }
 
@@ -85,8 +87,14 @@ final class CharacterSessionStateController extends AbstractController
         // Include inactive states: the MJ can reactivate them without losing their state.
         $states = $stateRepository->findBy(['gameSession' => $gameSession], ['id' => 'ASC']);
 
+        $creatures = $this->controlledCreatureGroups->activeCreatureSummaries(array_map(
+            static fn (CharacterSessionState $state): int => $state->getCharacter()->getId(), $states,
+        ));
         return $this->json(['states' => array_map(
-            $this->sessionStateSerializer->serializeForDashboard(...), $states,
+            fn (CharacterSessionState $state): array => $this->sessionStateSerializer->serializeForDashboard($state)
+                + ['controlledCreatureCount' => count($creatures[$state->getCharacter()->getId()] ?? []),
+                    'controlledCreatures' => $creatures[$state->getCharacter()->getId()] ?? []],
+            $states,
         )]);
     }
 

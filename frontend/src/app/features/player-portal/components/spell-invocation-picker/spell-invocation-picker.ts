@@ -74,6 +74,10 @@ export class SpellInvocationPicker {
       error:()=>{if(generation===this.generation){this.loading.set(false);this.error.set('Impossible de charger les choix d’invocation. Vérifiez le sort, puis réessayez.');}},
     });
   }
+  protected imageFailed(event: Event): void {
+    const image = event.target as HTMLImageElement;
+    if (!image.src.endsWith('/assets/beast-placeholder.svg')) image.src = '/assets/beast-placeholder.svg';
+  }
   protected retry():void { if(!this.locked())this.load(this.key()); }
   protected select(key:string):void {
     if(this.locked() || !this.preview()?.options.some(option=>option.key===key))return;

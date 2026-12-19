@@ -105,9 +105,6 @@
         Ouvrir le portail
       </a>
     }
-    <a class="action" [href]="'/campaigns/' + campaignId() + '/characters/' + character().character.id + '?tab=controlled-creatures'" target="_blank" rel="noopener noreferrer">
-      Gérer les créatures
-    </a>
     <button type="button" class="action"
       [attr.aria-pressed]="character().sessionState?.state?.inspiration === true"
       [disabled]="changingInspirationId() !== null"

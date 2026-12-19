@@ -55,12 +55,19 @@ final class ControlledCreatureGroupRepository extends ServiceEntityRepository
             ->setParameter('request', $requestId)->getQuery()->getOneOrNullResult();
     }
 
-    /** Lightweight player tab projection; includes absent companions and released creatures. */
-    public function hasActiveFor(Character $character): bool
+    /** Only the player's accessible, non-ended creatures keep the tab visible;
+     * an absent familiar remains recallable.
+     */
+    public function hasPlayerControlledFor(Character $character): bool
     {
         return $this->getEntityManager()->getConnection()->fetchOne(
-            'SELECT 1 FROM controlled_creature_group WHERE character_id = ? AND ended_at IS NULL LIMIT 1',
-            [$character->getId()],
+            "SELECT 1 FROM controlled_creature_group g
+             JOIN controlled_creature c ON c.creature_group_id = g.id
+             JOIN beast b ON b.id = c.reference_id
+             WHERE g.character_id = ? AND g.ended_at IS NULL
+               AND c.presence <> 'ended' AND c.control = 'player'
+               AND (b.origin = 'OFFICIAL' OR b.owner_id = ?) LIMIT 1",
+            [$character->getId(), $character->getCampaign()->getOwner()->getId()],
         ) !== false;
     }
 
@@ -78,6 +85,37 @@ final class ControlledCreatureGroupRepository extends ServiceEntityRepository
             ->where('g.character = :character AND g.endedAt IS NULL AND c.presence <> :ended')
             ->setParameter('character', $character)->setParameter('ended', 'ended')
             ->getQuery()->getSingleScalarResult();
+    }
+
+    /** Lightweight MJ rows in one query; never hydrate group snapshots or spell profiles.
+     * @param list<int> $characterIds
+     * @return array<int, list<array<string, mixed>>>
+     */
+    public function activeCreatureSummaries(array $characterIds): array
+    {
+        if ($characterIds === []) return [];
+        $summaries = [];
+        foreach ($this->getEntityManager()->getConnection()->fetchAllAssociative(
+            "SELECT g.character_id, g.id AS group_id, g.name AS group_name,
+                    c.id, c.name, c.control, c.presence, c.current_hit_points,
+                    c.maximum_hit_points, c.temporary_hit_points, b.image_filename
+             FROM controlled_creature_group g
+             JOIN controlled_creature c ON c.creature_group_id = g.id
+             JOIN beast b ON b.id = c.reference_id
+             WHERE g.character_id IN (?) AND g.ended_at IS NULL AND c.presence <> 'ended'
+             ORDER BY g.id, c.id",
+            [array_values(array_unique($characterIds))], [\Doctrine\DBAL\ArrayParameterType::INTEGER],
+        ) as $row) {
+            $summaries[(int) $row['character_id']][] = [
+                'id' => (int) $row['id'], 'groupId' => (int) $row['group_id'],
+                'groupName' => $row['group_name'], 'name' => $row['name'],
+                'control' => $row['control'], 'presence' => $row['presence'],
+                'hitPoints' => ['current' => (int) $row['current_hit_points'], 'maximum' => (int) $row['maximum_hit_points'],
+                    'temporary' => (int) $row['temporary_hit_points']],
+                'imageUrl' => $row['image_filename'] === null ? null : '/api/public/beasts/images/'.$row['image_filename'].'/thumbnail',
+            ];
+        }
+        return $summaries;
     }
 
     private function detailsQuery(Character $character): QueryBuilder

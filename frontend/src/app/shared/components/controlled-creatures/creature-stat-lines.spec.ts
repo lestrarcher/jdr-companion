@@ -8,7 +8,7 @@ describe('Creature stat metadata', () => {
     const block = {proficiencies:[{proficiency:{index:'saving-throw-charisma'},value:-1},{proficiency:{index:'skill-perception'},value:5}],
       damage_resistances:['fire',{name:'cold',condition:'non magique'}],condition_immunities:['poisoned'],languages:'Abyssal, télépathie 36 m'};
     expect(creatureStatLines(block)).toEqual([
-      {label:'Jets de sauvegarde',text:'CHA -1'}, {label:'Maîtrises / compétences',text:'Perception +5'},
+      {label:'Jets de sauvegarde',text:'CHA -1'}, {label:'Compétences',text:'Perception +5'},
       {label:'Résistances aux dégâts',text:'Feu · Froid (non magique)'}, {label:'Immunités aux états',text:'Empoisonné'},
       {label:'Langues',text:'Abyssal, télépathie 36 m'},
     ]);

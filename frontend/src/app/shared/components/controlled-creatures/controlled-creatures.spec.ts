@@ -48,6 +48,7 @@ describe('Controlled creatures panel', () => {
     fixture.nativeElement.querySelectorAll('.individual')[1].click(); fixture.detectChanges();
     expect(fixture.nativeElement.querySelectorAll('.profile-sheet').length).toBe(1);
     expect(fixture.nativeElement.querySelector('.profile-sheet').textContent).toContain('Morsure');
+    expect(fixture.nativeElement.querySelector('.profile-spells')).toBeNull();
     expect(fixture.nativeElement.querySelector('.detail-heading').textContent).toContain('Loup 2');
     expect(fixture.nativeElement.textContent).not.toContain('Attribuer des créatures');
     http.expectNone(playerUrl+'/references'); http.expectNone(gmUrl+'/references');
@@ -76,6 +77,17 @@ describe('Controlled creatures panel', () => {
       expect(sheet.textContent).toContain(label);
     }
     expect(sheet.textContent).not.toContain('PV de référence');
+    const sections = Array.from(sheet.querySelectorAll('.profile-section'));
+    expect(sections.map(section=>section.querySelector('h4')?.textContent?.trim() ?? null))
+      .toEqual([null,'Attaques et actions','Capacités','Sorts']);
+    const facts = sheet.querySelector('.profile-facts')!;
+    expect(Array.from(facts.querySelectorAll('.stat-line b')).map(label=>label.textContent?.trim()))
+      .toEqual(['Déplacement :','Sens :','Jets de sauvegarde :','Compétences :','Immunités aux états :','Langues :']);
+    expect(facts.textContent).toContain('Perception +4');
+    expect(facts.querySelector('app-damage-affinities')).not.toBeNull();
+    expect(sheet.querySelector('.profile-attacks .rule')?.textContent).toContain('Morsure');
+    expect(sheet.querySelector('.profile-traits .rule')?.textContent).toContain('Tactique de groupe');
+    expect(sheet.querySelector('.profile-spells details summary')?.textContent).toContain('Sort test');
     expect(sheet.querySelectorAll('app-damage-affinities li').length).toBe(5);
     expect(sheet.querySelectorAll('app-damage-affinities .resistance').length).toBe(3);
     expect(sheet.querySelector('app-damage-affinities .immunity')).not.toBeNull();
@@ -110,10 +122,30 @@ describe('Controlled creatures panel', () => {
     http.expectOne(playerUrl).flush({groups:[updated]}); fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.detail-card .profile-sheet')).toBeNull();
     expect(fixture.nativeElement.querySelector('.detail-card .vitals')).toBeNull();
+    expect(panel.selection()).toBeNull();
+    expect(fixture.nativeElement.querySelectorAll('.group-list .individual').length).toBe(1);
+    expect(fixture.nativeElement.textContent).not.toContain('Loup 1');
+    expect(fixture.nativeElement.textContent).not.toContain('Hors de votre contrôle');
     panel.amount.set(3); panel.hpAction('damage');
     panel.confirmEnd(updated);
     expect(panel.confirmation()).toBeNull();
     http.expectNone(req=>req.method==='POST');
+  });
+
+  it('reports the player tab unavailable when all surviving creatures are outside their control', () => {
+    mount();
+    let available: boolean | undefined;
+    panel.activeGroupsChanged.subscribe((value: boolean) => available = value);
+    panel.reload();
+    const released = group(2);
+    released.creatures = released.creatures.map(creature=>({...creature,referenceId:null,hitPoints:null,
+      control:'independent' as const,canEdit:false,canEnd:false}));
+    released.canEnd = false;
+    http.expectOne(playerUrl).flush({groups:[released]}); fixture.detectChanges();
+    expect(available).toBe(false);
+    expect(fixture.nativeElement.querySelectorAll('.individual').length).toBe(0);
+    expect(fixture.nativeElement.textContent).not.toContain('Loup 1');
+    expect(fixture.nativeElement.textContent).toContain('Aucun compagnon ni invocation active');
   });
 
   it('prevents commands when the shell is readonly and requires confirmation for an end action', () => {

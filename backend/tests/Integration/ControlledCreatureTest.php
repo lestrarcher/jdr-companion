@@ -105,6 +105,37 @@ final class ControlledCreatureTest extends TestCase
         return (int)$this->db->fetchOne('SELECT current_hit_points FROM controlled_creature WHERE id = ?',[$id]);
     }
 
+    public function testDashboardSummariesAndPlayerAvailabilityAreIndependent(): void
+    {
+        [$state,$otherState,$wolf] = $this->fixture();
+        $character = $state->getCharacter();
+        $other = $otherState->getCharacter();
+        $groups = $this->em->getRepository(ControlledCreatureGroup::class);
+        self::assertSame([], $groups->activeCreatureSummaries([]));
+        self::assertSame([], $groups->activeCreatureSummaries([$character->getId(),$other->getId()]));
+        $group = $this->service->createManual($character,$this->payload($wolf))['group'];
+        $otherGroup = $this->service->createManual($other,$this->payload($wolf,2,'companion'))['group'];
+        $ids = [$character->getId(),$other->getId()];
+        $group = $this->service->actForGm($character,$group['id'],$group['creatures'][0]['id'],$this->action($group,'set-control',['control'=>'independent']));
+        $group = $this->service->actForGm($character,$group['id'],$group['creatures'][1]['id'],$this->action($group,'end'));
+        $otherGroup = $this->service->actForGm($other,$otherGroup['id'],$otherGroup['creatures'][0]['id'],$this->action($otherGroup,'set-presence',['presence'=>'absent']));
+        $summaries = $groups->activeCreatureSummaries($ids);
+        self::assertCount(2,$summaries[$character->getId()]);
+        self::assertCount(2,$summaries[$other->getId()]);
+        self::assertSame('independent',$summaries[$character->getId()][0]['control']);
+        self::assertSame('absent',$summaries[$other->getId()][0]['presence']);
+        self::assertSame(['current'=>11,'maximum'=>11,'temporary'=>0],$summaries[$character->getId()][0]['hitPoints']);
+        self::assertArrayNotHasKey('profiles',$summaries[$character->getId()][0]);
+        self::assertSame([$character->getId()=>$summaries[$character->getId()]],$groups->activeCreatureSummaries([$character->getId()]));
+        self::assertTrue($groups->hasPlayerControlledFor($character));
+        self::assertTrue($groups->hasPlayerControlledFor($other));
+        $group = $this->service->actForGm($character,$group['id'],$group['creatures'][2]['id'],$this->action($group,'set-control',['control'=>'gm']));
+        self::assertFalse($groups->hasPlayerControlledFor($character));
+        self::assertCount(2,$groups->activeCreatureSummaries($ids)[$character->getId()]);
+        $this->service->endForGm($character,$group['id'],['revision'=>$group['revision']]);
+        self::assertSame([$other->getId()=>$summaries[$other->getId()]],$groups->activeCreatureSummaries($ids));
+    }
+
     public function testSharedSnapshotIndependentIndividualsAndIdempotentCreation(): void
     {
         [$state,,$wolf] = $this->fixture();

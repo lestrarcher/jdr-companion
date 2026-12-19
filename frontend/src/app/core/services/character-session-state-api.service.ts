@@ -2,6 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable, map } from 'rxjs';
 import type { SpellCastingAvailability } from '../models/spell-cast.model';
+import type { ControlledCreatureSummary } from '../models/controlled-creature.model';
 
 import {
   CharacterSessionStatePayload,
@@ -191,6 +192,8 @@ interface CharacterSessionStateListResponse {
 
 /** MJ cards and details; full mutation responses remain structurally compatible. */
 export type DashboardCharacterSessionState = Omit<CharacterSessionStateApiResponse, 'character' | 'spells'> & {
+  controlledCreatureCount?: number;
+  controlledCreatures?: ControlledCreatureSummary[];
   character: Pick<CharacterProfile, 'id' | 'name' | 'hitPoints' | 'resources' | 'progressions'>;
 };
 

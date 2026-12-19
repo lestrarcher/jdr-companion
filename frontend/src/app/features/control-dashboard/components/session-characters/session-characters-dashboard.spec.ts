@@ -48,6 +48,79 @@ describe('MJ lightweight session projection', () => {
     expect(component.sessionStates()[0].spells).toBeUndefined();
   });
 
+  const releasedSummary = {id:10,groupId:5,groupName:'Convocation',name:'Démon libéré',
+    control:'independent',presence:'present',hitPoints:{current:61,maximum:68,temporary:0},imageUrl:null};
+  const companionSummary = {id:11,groupId:6,groupName:'Familiers',name:'Hibou',
+    control:'player',presence:'absent',hitPoints:{current:1,maximum:1,temporary:0},imageUrl:null};
+
+  it('lists all creatures below the character cards, opens the selected profile on demand and updates the list on ending', () => {
+    expect(fixture.nativeElement.querySelector('.session-creatures')).toBeNull();
+    http.expectNone(request=>request.url.includes('/controlled-creatures'));
+    component.refreshCharacters(true);
+    const dashboard = {states:[{...state(1),controlledCreatureCount:1,controlledCreatures:[releasedSummary]},
+      {...state(2),controlledCreatureCount:1,controlledCreatures:[companionSummary]}]};
+    http.expectOne(url).flush(dashboard); fixture.detectChanges();
+    const section = fixture.nativeElement.querySelector('.session-creatures') as HTMLElement;
+    expect(section).not.toBeNull();
+    expect(section.querySelectorAll('.session-creature-card').length).toBe(2);
+    expect(section.textContent).toContain('Hero 1');
+    expect(section.textContent).toContain('Hero 2');
+    expect(section.textContent).toContain('Hibou');
+    expect(section.textContent).toContain('Absente');
+    expect(fixture.nativeElement.querySelector('app-active-character-card .creatures-action')).toBeNull();
+    const button = section.querySelector('.session-creature-card--independent') as HTMLButtonElement;
+    expect(button.textContent).toContain('Démon libéré');
+    expect(button.textContent).toContain('Indépendante');
+    expect(button.textContent).toContain('61 / 68 PV');
+    http.expectNone(request=>request.url.includes('/controlled-creatures'));
+    button.click(); fixture.detectChanges();
+    const modal = fixture.nativeElement.querySelector('app-character-creatures-modal dialog') as HTMLDialogElement;
+    expect(modal.open).toBe(true);
+    const creaturesUrl = '/api/characters/1/controlled-creatures';
+    const group = {
+      id:5, name:'Convocation', kind:'summon', revision:1, source:{type:'spell',label:'Convocation',key:null,castId:'cast',castingLevel:5},
+      concentrationId:'cast', concentrationActive:false, durationMinutes:60, createdAt:'2026-12-19T13:00:00Z', endedAt:null,
+      profiles:[{id:7,slug:'demon',name:'Démon',creatureType:'fiend',creatureSubtypes:['demon'],challengeRating:'5',imageUrl:null,
+        statBlock:{armorClass:15,hitPoints:68,abilities:{str:18,dex:15,con:16,int:7,wis:14,cha:9},speed:{walk:12}},
+        naturalWeapons:[],features:[]}],
+      creatures:[{id:10,referenceId:7,name:'Démon libéré',appearance:null,personality:null,presence:'present',control:'independent',
+        hitPoints:{current:60,maximum:68,temporary:0},canEdit:true,canEnd:true,canSetPresence:true,canSetControl:true}],canEnd:true,
+    };
+    http.expectOne(creaturesUrl).flush({groups:[group]}); fixture.detectChanges();
+    expect(modal.textContent).toContain('Démon libéré');
+    expect(modal.textContent).not.toContain('Attribuer des créatures');
+    expect(modal.querySelector('.profile-sheet')?.textContent).toContain('Démon');
+    expect(modal.textContent).toContain('Changer le contrôle');
+    expect(section.textContent).toContain('60 / 68 PV');
+    http.expectNone(creaturesUrl+'/references');
+    (modal.querySelector('.group-heading button') as HTMLButtonElement).click(); fixture.detectChanges();
+    (modal.querySelector('.confirmation .danger') as HTMLButtonElement).click(); fixture.detectChanges();
+    expect((modal.querySelector('.close-button') as HTMLButtonElement).disabled).toBe(true);
+    const request = http.expectOne(creaturesUrl+'/5/end');
+    expect(request.request.body).toEqual({revision:1});
+    component.refreshCharacters(true);
+    const staleDashboard = http.expectOne(url);
+    request.flush({group:{...group,endedAt:'2026-12-19T13:05:00Z',revision:2}}); fixture.detectChanges();
+    staleDashboard.flush(dashboard); fixture.detectChanges();
+    expect(modal.textContent).toContain('Aucun compagnon ni invocation active');
+    expect(section.querySelectorAll('.session-creature-card').length).toBe(1);
+    expect(section.textContent).not.toContain('Démon libéré');
+    expect(section.textContent).toContain('Hibou');
+    (modal.querySelector('.close-button') as HTMLButtonElement).click();
+    modal.dispatchEvent(new Event('close')); fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('app-character-creatures-modal')).toBeNull();
+    http.expectNone(request=>request.url.includes('/controlled-creatures'));
+  });
+
+  it('keeps independent creatures through full mutation responses even when the player tab is unavailable', () => {
+    component.refreshCharacters(true);
+    http.expectOne(url).flush({states:[{...state(1),controlledCreatureCount:1,controlledCreatures:[releasedSummary]},state(2,false)]});
+    component.toggleLevelUpPermission(component.activeCharacters()[0]);
+    http.expectOne('/api/sessions/2/characters/1/level-up-permission').flush({...state(1),revision:5,hasControlledCreatures:false,spells:[]});
+    expect(component.sessionStates()[0].controlledCreatureCount).toBe(1);
+    expect(component.sessionStates()[0].controlledCreatures).toEqual([releasedSummary]);
+  });
+
   it('ends a caster concentration and refreshes the other beneficiaries', () => {
     component.refreshCharacters(true);
     http.expectOne(url).flush({states:[{...state(1), concentration:{id:'cast-1', spellId:12, name:'Bénédiction'}}, state(2, false)]});

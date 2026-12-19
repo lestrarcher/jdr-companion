@@ -120,7 +120,7 @@ final readonly class CharacterSessionStateSerializer
             'character' => $profile,
             ...($dashboard ? [] : [
                 'spells' => $this->spellDirectory->forCharacter($character, $sessionState),
-                'hasControlledCreatures' => $this->controlledCreatureGroups->hasActiveFor($character),
+                'hasControlledCreatures' => $this->controlledCreatureGroups->hasPlayerControlledFor($character),
             ]),
             ...$effectProjection,
             'concentration' => CharacterConcentration::summary($character),

@@ -854,6 +854,8 @@ final class CustomFeatureEffectsTest extends TestCase
             self::assertSame(200, $response->getStatusCode());
             self::assertCount(1, $data['states']);
             self::assertFalse($data['states'][0]['participating']);
+            self::assertSame(0, $data['states'][0]['controlledCreatureCount']);
+            self::assertSame([], $data['states'][0]['controlledCreatures']);
             self::assertSame($session->getAccessToken(), $data['states'][0]['accessToken']);
             $tokens->setToken(new \Symfony\Component\Security\Core\Authentication\Token\UsernamePasswordToken($foreign, 'main', ['ROLE_USER']));
             $this->expectException(\Symfony\Component\Security\Core\Exception\AccessDeniedException::class);

@@ -17,7 +17,7 @@
         </label>
       }
       @if (option(); as selected) {
-        <div class="summary"><strong>{{ selected.label }}</strong><span>{{ total() }} / {{ selected.quantity }} sélectionnée(s)</span></div>
+        <div class="summary"><strong>{{ selected.label }}</strong><span class="selection-total" [class.complete]="total() === selected.quantity" aria-live="polite">{{ total() }} / {{ selected.quantity }} sélectionnée(s)</span></div>
         @if (selected.references.length === 0) {
           <p role="alert">Aucune fiche complète ne correspond à cette option. Le MJ doit compléter le bestiaire.</p>
         } @else {
@@ -26,8 +26,19 @@
           }
           <div class="references">
             @for (ref of visible(); track ref.id) {
-              <div class="reference">
-                <div class="identity"><strong>{{ ref.name }}</strong><small>FP {{ ref.challengeRating ?? '—' }} · CA {{ ref.armorClass }} · {{ ref.hitPoints }} PV moyens</small></div>
+              <div class="reference" [class.reference--selected]="(counts()[ref.id] ?? 0) > 0">
+                <div class="identity">
+                  <img class="reference-image" [src]="ref.imageUrl || '/assets/beast-placeholder.svg'" alt="" width="58" height="58"
+                    (error)="imageFailed($event)" loading="lazy" decoding="async" />
+                  <div class="identity-text">
+                    <strong>{{ ref.name }}</strong>
+                    <div class="facts">
+                      <span class="rating">FP {{ ref.challengeRating ?? '—' }}</span>
+                      <span>CA {{ ref.armorClass }}</span>
+                      <span>{{ ref.hitPoints }} PV moyens</span>
+                    </div>
+                  </div>
+                </div>
                 <div class="quantity">
                   <button type="button" [attr.aria-label]="'Retirer ' + ref.name" [disabled]="locked() || !(counts()[ref.id] > 0)" (click)="setQuantity(ref, counts()[ref.id]-1)">−</button>
                   <input class="count" type="number" step="1" min="0" [max]="maximum(ref)" [value]="counts()[ref.id] ?? 0"
@@ -45,7 +56,7 @@
           @if (total() === selected.quantity && !choice()) { <p role="alert">Vérifiez les totaux de dés de vie : un total valide pour chaque individu, ou laissez vide.</p> }
         }
       }
-      @if (result.durationMinutes !== null) { <p>Durée indicative : {{ result.durationMinutes }} min.</p> }
+      @if (result.durationMinutes !== null) { <p class="duration">Durée indicative : {{ result.durationMinutes }} min.</p> }
     }
   }
 </section>

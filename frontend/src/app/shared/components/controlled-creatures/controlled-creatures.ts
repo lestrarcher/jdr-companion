@@ -4,7 +4,7 @@ import { afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyR
 import { FormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Observable, Subscription, timer } from 'rxjs';
-import type { ControlledCreature, ControlledCreatureAction, ControlledCreatureGroup, ControlledCreatureOption, ControlledCreatureProfile, ControlledCreatureSpell, CreatureControl, CreatureGroupKind, CreaturePresence, CreatureTextRule } from '../../../core/models/controlled-creature.model';
+import type { ControlledCreature, ControlledCreatureAction, ControlledCreatureGroup, ControlledCreatureOption, ControlledCreatureProfile, ControlledCreatureSpell, ControlledCreatureSummary, CreatureControl, CreatureGroupKind, CreaturePresence, CreatureTextRule } from '../../../core/models/controlled-creature.model';
 import { ControlledCreaturesApi, ControlledCreatureScope } from '../../../core/services/controlled-creatures-api.service';
 import { CREATURE_TYPES } from '../../../features/dnd-reference/components/beast-feature-manager/creature-types';
 import { DamageAffinities, DAMAGE_TYPES } from '../damage-affinities/damage-affinities';
@@ -33,7 +33,11 @@ export class ControlledCreatures {
   readonly characterId = input<number | null>(null);
   readonly token = input<string | null>(null);
   readonly readOnly = input(false);
+  readonly allowCreation = input(true);
+  readonly initialCreatureId = input<number | null>(null);
   readonly activeGroupsChanged = output<boolean>();
+  readonly creatureSummariesChanged = output<ControlledCreatureSummary[]>();
+  readonly concentrationMayHaveChanged = output<void>();
   private readonly api = inject(ControlledCreaturesApi);
   private readonly destroyRef = inject(DestroyRef);
   private readonly document = inject(DOCUMENT);
@@ -50,6 +54,7 @@ export class ControlledCreatures {
   protected readonly loaded = signal(false);
   protected readonly refreshing = signal(false);
   protected readonly busy = signal(false);
+  readonly mutationPending = this.busy.asReadonly();
   protected readonly listError = signal('');
   protected readonly commandError = signal('');
   protected readonly notice = signal('');
@@ -58,7 +63,11 @@ export class ControlledCreatures {
   protected readonly selectedCreature = computed(() => this.selectedGroup()?.creatures.find(creature => creature.id === this.selection()?.creatureId) ?? null);
   protected readonly selectedProfile = computed(() => this.selectedGroup()?.profiles.find(profile => profile.id === this.selectedCreature()?.referenceId) ?? null);
   protected readonly blocked = computed(() => this.readOnly() || this.busy() || !this.loaded() || !!this.listError());
-  protected readonly creatureCount = computed(() => this.groups().reduce((sum, group) => sum + group.creatures.filter(creature => creature.presence !== 'ended').length, 0));
+  protected readonly visibleGroups = computed(() => this.gm() ? this.groups()
+    : this.groups().map(group => ({...group, creatures:group.creatures.filter(creature => this.isPlayerCreature(creature))}))
+      .filter(group => group.creatures.length > 0));
+  protected readonly visibleCreatureCount = computed(() => this.visibleGroups().reduce((sum, group) =>
+    sum + group.creatures.filter(creature => creature.presence !== 'ended').length, 0));
   protected readonly confirmation = signal<EndConfirmation | null>(null);
   protected readonly amount = signal<number | null>(null);
   protected readonly renameValue = signal('');
@@ -78,6 +87,7 @@ export class ControlledCreatures {
   private commandSubscription?: Subscription;
   private optionsSubscription?: Subscription;
   private generation = 0;
+  private pendingInitialCreatureId: number | null = null;
 
   protected readonly kinds = KINDS;
   protected readonly presenceLabels = PRESENCE;
@@ -117,6 +127,7 @@ export class ControlledCreatures {
         this.creationOpen.set(false); this.options.set([]); this.optionsLoaded.set(false); this.optionsLoading.set(false);
         this.optionsError.set(''); this.filterText.set(''); this.filterType.set(''); this.draft = newDraft();
         this.creationAttempt = null;
+        this.pendingInitialCreatureId = this.initialCreatureId();
         if (scope) this.reload();
       });
       if (!scope) return;
@@ -146,7 +157,15 @@ export class ControlledCreatures {
         this.loaded.set(true); this.listError.set('');
         this.groups.set(groups.filter(group => !group.endedAt));
         this.reconcileSelection();
-        this.activeGroupsChanged.emit(this.groups().length > 0);
+        if (this.pendingInitialCreatureId !== null) {
+          const id = this.pendingInitialCreatureId;
+          this.pendingInitialCreatureId = null;
+          for (const group of this.visibleGroups()) {
+            const creature = group.creatures.find(item => item.id === id && item.presence !== 'ended');
+            if (creature) { this.choose(group, creature, true); break; }
+          }
+        }
+        this.emitSummary();
       },
       error: () => {
         if (generation !== this.generation) return;
@@ -157,7 +176,29 @@ export class ControlledCreatures {
     });
   }
 
+  private emitSummary(): void {
+    this.activeGroupsChanged.emit(this.visibleGroups().length > 0);
+    if (!this.gm()) return;
+    const summaries: ControlledCreatureSummary[] = [];
+    for (const group of this.groups()) {
+      for (const creature of group.creatures) {
+        if (creature.presence === 'ended' || !creature.hitPoints) continue;
+        summaries.push({
+          id: creature.id, groupId: group.id, groupName: group.name, name: creature.name,
+          control: creature.control, presence: creature.presence, hitPoints: creature.hitPoints,
+          imageUrl: group.profiles.find(profile => profile.id === creature.referenceId)?.imageUrl ?? null,
+        });
+      }
+    }
+    this.creatureSummariesChanged.emit(summaries);
+  }
+
+  private isPlayerCreature(creature: ControlledCreature): boolean {
+    return creature.presence !== 'ended' && creature.control === 'player' && creature.referenceId !== null;
+  }
+
   protected choose(group: ControlledCreatureGroup, creature: ControlledCreature, navigateToDetail = false): void {
+    if (!this.gm() && !this.isPlayerCreature(creature)) return;
     this.selection.set({groupId:group.id, creatureId:creature.id});
     this.renameValue.set(creature.name); this.nextControl.set(creature.control); this.amount.set(null);
     this.confirmation.set(null);
@@ -179,7 +220,7 @@ export class ControlledCreatures {
       this.commandError.set('Le groupe a changé. Vérifiez son nouvel état avant de confirmer.');
     }
     const creature = this.selectedCreature();
-    if (this.selection() && !creature) this.closeSelection();
+    if (this.selection() && (!creature || (!this.gm() && !this.isPlayerCreature(creature)))) this.closeSelection();
     else if (creature && !creature.canEdit) {
       this.amount.set(null); this.renameValue.set(creature.name); this.nextControl.set(creature.control);
     }
@@ -256,6 +297,8 @@ export class ControlledCreatures {
       next: ({group}) => {
         if (generation !== this.generation) return;
         this.busy.set(false);
+        const endedConcentration = !!group.endedAt && this.groups().some(previous =>
+          previous.id === group.id && previous.concentrationActive === true);
         this.groups.update(groups => {
           const next = groups.filter(item => item.id !== group.id);
           if (!group.endedAt) next.push(group);
@@ -271,7 +314,8 @@ export class ControlledCreatures {
         }
         this.reconcileSelection();
         this.notice.set(message);
-        this.activeGroupsChanged.emit(this.groups().length > 0);
+        if (endedConcentration) this.concentrationMayHaveChanged.emit();
+        this.emitSummary();
       },
       error: (error: HttpErrorResponse) => {
         if (generation !== this.generation) return;
@@ -286,6 +330,7 @@ export class ControlledCreatures {
   }
 
   protected openCreation(): void {
+    if (!this.allowCreation()) return;
     if (!this.gm() || this.blocked()) return;
     this.creationOpen.set(true); this.commandError.set('');
     if (!this.optionsLoaded()) this.loadOptions();
@@ -326,7 +371,7 @@ export class ControlledCreatures {
   }
   protected submitCreation(): void {
     const id = this.characterId();
-    if (id === null || !this.gm() || this.blocked() || !this.optionsLoaded()) return;
+    if (id === null || !this.gm() || !this.allowCreation() || this.blocked() || !this.optionsLoaded()) return;
     const prepared = prepareCreatureCreation(this.draft, this.options());
     if (typeof prepared === 'string') { this.commandError.set(prepared); return; }
     const fingerprint = JSON.stringify(prepared);
