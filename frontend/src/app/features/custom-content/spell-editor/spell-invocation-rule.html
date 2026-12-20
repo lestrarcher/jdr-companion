@@ -20,21 +20,26 @@
       <p class="hint">Niveau de base : {{ config.baseLevel }} · {{ config.concentration ? 'Avec concentration' : 'Sans concentration' }}</p>
       <fieldset [disabled]="!writable()">
         <div class="grid">
-          <label>Type de groupe<select [(ngModel)]="rule.kind"><option value="summon">Invocation</option><option value="companion">Compagnon / familier</option><option value="controlled">Créature contrôlée</option></select></label>
+          <label>Type de groupe<select [ngModel]="rule.kind" (ngModelChange)="setKind($event)"><option value="summon">Invocation</option><option value="companion">Compagnon</option><option value="familiar" [disabled]="config.concentration">Familier</option><option value="mount" [disabled]="config.concentration">Destrier lié</option><option value="controlled">Créature contrôlée</option></select></label>
           <label>Qui choisit les profils ?<select [(ngModel)]="rule.selectionMode"><option value="player">Joueur</option><option value="gm">MJ</option></select></label>
-          <label>Durée indicative (minutes)<input type="number" min="1" max="1000000" step="1" [(ngModel)]="rule.durationMinutes" placeholder="Indéfinie" /></label>
+          <label>Durée indicative (minutes)<input type="number" min="1" max="1000000" step="1" [(ngModel)]="rule.durationMinutes" [disabled]="rule.kind === 'familiar' || rule.kind === 'mount'" placeholder="Indéfinie" /></label>
           @if (config.concentration) {
             <label>Fin de concentration<select [(ngModel)]="rule.concentrationEnd">
               <option value="manual">Décision manuelle du MJ</option><option value="end">Terminer le groupe</option><option value="release">Retirer le contrôle, conserver la présence</option>
             </select></label>
           }
-          <label>À 0 PV<select [(ngModel)]="rule.zeroHp"><option value="manual">Décision manuelle</option><option value="end">Terminer la créature</option></select></label>
+          <label>À 0 PV<select [(ngModel)]="rule.zeroHp" [disabled]="rule.kind === 'familiar' || rule.kind === 'mount'"><option value="manual">{{ rule.kind === 'mount' ? 'Disparaître (lien conservé)' : 'Décision manuelle' }}</option><option value="end">Terminer la créature</option></select></label>
         </div>
+        @if (rule.kind === 'mount') {
+          <p class="hint">Un seul destrier lié, rappelé avec tous ses PV par son sort. Les références autorisées sont obligatoires.</p>
+        } @else if (rule.kind === 'familiar') {
+          <p class="hint">Les profils admissibles sont déterminés par le tag Familier du bestiaire et le Pacte de la chaîne du personnage.</p>
+        } @else {
         <section class="block">
           <div class="heading"><h4>Multiplicateurs de quantité</h4>
             <button type="button" class="secondary" [disabled]="rule.quantityTiers.length>=9-config.baseLevel" (click)="addTier()">Ajouter un palier</button>
           </div>
-          <p class="hint">Le dernier palier atteint remplace le multiplicateur précédent. Sans palier : ×1.</p>
+          <p class="hint">Le dernier palier atteint remplace le multiplicateur précédent. Sans palier : ×1. Incompatible avec une progression additive.</p>
           @for (tier of rule.quantityTiers; track tier; let index=$index) {
             <div class="tier">
               <label>Niveau effectif à partir de<input type="number" [min]="config.baseLevel+1" max="9" step="1" [(ngModel)]="tier.level" /></label>
@@ -43,6 +48,7 @@
             </div>
           }
         </section>
+        }
         <div class="heading"><h4>Options de sélection</h4><button type="button" class="secondary" [disabled]="rule.options.length>=16" (click)="addOption()">Ajouter une option</button></div>
         @for (option of rule.options; track option; let index=$index) {
           <section class="block">
@@ -52,21 +58,63 @@
             <div class="grid">
               <label>Identifiant technique<input [(ngModel)]="option.key" maxlength="40" pattern="[a-z0-9]+(-[a-z0-9]+)*" /></label>
               <label>Libellé affiché<input [(ngModel)]="option.label" maxlength="120" placeholder="Ex. Un démon" /></label>
-              <label>Quantité exacte<input type="number" min="1" max="64" step="1" [(ngModel)]="option.quantity" /></label>
+              @if (rule.kind !== 'familiar' && rule.kind !== 'mount') {
+                <label>Action<select [ngModel]="option.action ?? 'create'" (ngModelChange)="setAction(option,$event)">
+                  <option value="create">Créer des créatures</option>
+                  <option value="renew" [disabled]="config.concentration || rule.durationMinutes === null">Renouveler le contrôle</option>
+                  <option value="skip">Lancer sans création</option>
+                </select></label>
+                <label>Niveau d'incantation minimum<input type="number" [min]="config.baseLevel" max="9" step="1" [ngModel]="option.minimumCastingLevel ?? config.baseLevel" (ngModelChange)="option.minimumCastingLevel=$event ?? config.baseLevel" /></label>
+              }
+              @if (option.action !== 'skip') {
+              <label>{{ option.quantityMode === 'budget' ? 'Budget de base' : option.quantityMode === 'up-to' ? 'Quantité maximale' : 'Quantité exacte' }}<input type="number" min="1" max="64" step="1" [(ngModel)]="option.quantity" [disabled]="rule.kind === 'familiar' || rule.kind === 'mount'" /></label>
+              @if (rule.kind !== 'familiar' && rule.kind !== 'mount') {
+                <label>Mode de quantité<select [ngModel]="option.quantityMode ?? 'exact'" (ngModelChange)="setQuantityMode(option,$event)" [disabled]="option.action === 'renew'">
+                  <option value="exact">Quantité exacte</option><option value="up-to">Jusqu’à une quantité</option>
+                  <option value="budget" [disabled]="option.profileMode === 'spirit'">Budget par taille</option>
+                </select></label>
+                <label>Unités supplémentaires par niveau d’incantation<input type="number" min="0" max="64" step="1" [ngModel]="option.quantityPerLevel ?? 0" (ngModelChange)="option.quantityPerLevel=$event ?? 0" /></label>
+              }
+              @if (rule.kind === 'summon' && option.action !== 'renew') {
+                <label>Profils à invoquer<select [ngModel]="option.profileMode ?? 'catalogue'" (ngModelChange)="setProfileMode(option,$event)">
+                  <option value="catalogue">Créatures du bestiaire (statistiques fixes)</option><option value="spirit">Esprits évolutifs</option>
+                </select></label>
+              }
+              @if (rule.kind === 'mount') {
+                <label>Nature de la monture<select [(ngModel)]="option.mountType"><option value="celestial">Céleste</option><option value="fey">Fée</option><option value="fiend">Fiélon</option></select></label>
+              }
+              @if (option.profileMode !== 'spirit' && option.action !== 'renew' && rule.kind !== 'mount') {
               <label>FP maximum au niveau de base<select [(ngModel)]="option.maximumChallengeRating">
                 <option [ngValue]="null">Sans limite de FP</option>
                 @for (fp of challengeRatings; track fp) { <option [ngValue]="fp">{{ fp }}</option> }
               </select></label>
               <label>FP supplémentaires par niveau d’incantation<input type="number" min="0" max="30" step="1" [(ngModel)]="option.challengeRatingPerLevel" /></label>
+              }
+              @if (option.action !== 'renew' && option.profileMode !== 'spirit' && rule.kind !== 'familiar' && rule.kind !== 'mount') {
+                <label class="check"><input type="checkbox" [ngModel]="option.casterDamageBonus ?? false" (ngModelChange)="option.casterDamageBonus=$event" /> Ajouter le modificateur d’incantation aux attaques et dégâts</label>
+              }
+              }
             </div>
+            @if (option.action !== 'skip') {
+            @if (option.quantityMode === 'budget') {
+              <p class="hint">Coût par individu. Laissez vide pour exclure une taille. Renseignez les slugs autorisés ci-dessous.</p>
+              <div class="grid">
+                @for (size of sizes; track size.key) {
+                  <label>Coût {{ size.label }}<input type="number" min="1" max="64" step="1" [ngModel]="option.sizeCosts?.[size.key] ?? null" (ngModelChange)="setSizeCost(option,size.key,$event)" /></label>
+                }
+              </div>
+            }
             <div class="types" role="group" aria-label="Types admissibles">
               @for (type of creatureTypes; track type.value) {
                 <label class="check"><input type="checkbox" [checked]="option.creatureTypes.includes(type.value)" (change)="setType(option,type.value,$any($event.target).checked)" /> {{ type.label }}</label>
               }
             </div>
             <label>Sous-types requis (tous doivent être présents)<input [(ngModel)]="option.requiredSubtypesText" placeholder="Ex. demon" /></label>
-            <label>Slugs autorisés (facultatif, séparés par des virgules ou espaces)<input [(ngModel)]="option.referenceSlugsText" placeholder="Ex. chouette, chat" /></label>
-            <p class="hint">Le type doit correspondre à un des types cochés ; les sous-types et la liste de références restreignent ce choix. Une quantité supérieure à 1 autorise un mélange de profils admissibles.</p>
+            <label>{{ option.profileMode === 'spirit' ? 'Slugs des variantes d’esprit (obligatoires)' : 'Slugs autorisés (facultatif)' }}<input [(ngModel)]="option.referenceSlugsText" placeholder="Séparés par des virgules ou espaces" /></label>
+            @if (option.profileMode === 'spirit') { <p class="hint">Seuls ces profils évolutifs seront proposés, et leur niveau de base doit correspondre à celui du sort.</p> }
+            <p class="hint">Le type doit correspondre à un des types cochés ; les sous-types et la liste de références restreignent ce choix. Les profils admissibles peuvent être mélangés dans la limite de la quantité ou du budget.</p>
+            @if (option.action === 'renew') { <p class="hint">Les slugs sont obligatoires pour le renouvellement des créatures déjà contrôlées par ce sort.</p> }
+            }
           </section>
         }
         <div class="actions">
@@ -81,6 +129,6 @@
           <button type="button" class="danger" [disabled]="!writable()" (click)="save(true)">Confirmer le retrait</button></div>
       </div>
     }
-    <p class="hint">Cette étape configure les choix. La création automatique lors du lancement et les politiques de fin seront raccordées au moteur de sorts dans le lot suivant.</p>
+    <p class="hint">La règle détermine les choix admissibles au lancement du sort.</p>
   }
 </section>

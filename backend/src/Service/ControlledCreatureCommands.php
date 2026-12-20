@@ -23,6 +23,7 @@ final class ControlledCreatureCommands
             self::invalid('Identifiant de création invalide.');
         }
         $kind = self::enumValue($payload['kind'], ControlledCreatureKind::class, 'Type de groupe');
+        if (in_array($kind,[ControlledCreatureKind::Familiar,ControlledCreatureKind::Mount],true)) self::invalid('Un familier ou un destrier doit être invoqué par son sort.');
         $duration = $payload['durationMinutes'] ?? null;
         if ($duration !== null) self::integer($duration, 1, 1000000, 'Durée');
         $entries = $payload['entries'];

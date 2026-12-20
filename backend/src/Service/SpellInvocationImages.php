@@ -25,7 +25,7 @@ final readonly class SpellInvocationImages
     {
         $filename = $reference->getImageFilename();
         if ($filename === null || !$reference->isAccessibleTo($state->getCharacter()->getCampaign()->getOwner())) return null;
-        if ($gm || ($reference->getOrigin() === ReferenceOrigin::Official && $reference->getCreatureType() === CreatureType::Beast)) {
+        if ($gm || ($reference->getOrigin() === ReferenceOrigin::Official && $reference->getCreatureType() === CreatureType::Beast && $reference->getSpiritScaling() === null)) {
             return '/api/public/beasts/images/'.$filename.'/thumbnail';
         }
         // Never issue forgeable signatures when the application secret is not configured.

@@ -7,10 +7,16 @@ namespace App\Service;
 use App\Entity\Character;
 use Doctrine\DBAL\Connection;
 
-/** Checks active, persisted invocation choices (not character level alone). */
+/** Checks persisted pact choices or resolved pact capabilities (not character level alone). */
 final readonly class PactInvocationAccess
 {
-    public function __construct(private Connection $db) {}
+    public function __construct(private Connection $db, private CharacterFeatureResolver $features) {}
+
+    /** Use the same resolved capabilities as the character sheet, including valid choices and MJ grants. */
+    public function hasChainPact(Character $character): bool
+    {
+        return isset($this->features->resolve($character)['pact-of-the-chain']);
+    }
 
     public function hasAncientSecrets(Character $character): bool
     {

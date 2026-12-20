@@ -1,4 +1,4 @@
-import type { CreatureGroupKind } from './controlled-creature.model';
+import type { CreatureGroupKind, CreatureTextRule, SpiritCombatSnapshot, ControlledCreatureProfile } from './controlled-creature.model';
 
 export interface InvocationRuleOption {
   key: string;
@@ -9,6 +9,14 @@ export interface InvocationRuleOption {
   creatureTypes: string[];
   requiredSubtypes: string[];
   referenceSlugs: string[];
+  action?: 'create' | 'renew' | 'skip';
+  minimumCastingLevel?: number;
+  casterDamageBonus?: boolean;
+  mountType?: 'celestial' | 'fey' | 'fiend';
+  profileMode?: 'catalogue' | 'spirit';
+  quantityMode?: 'exact' | 'up-to' | 'budget';
+  quantityPerLevel?: number;
+  sizeCosts?: Record<string, number>;
 }
 export interface SpellInvocationRule {
   kind: CreatureGroupKind;
@@ -30,6 +38,7 @@ export interface SpellInvocationConfiguration {
 }
 export interface SpellInvocationSelection {
   optionKey: string;
+  creatureIds?: number[];
   entries: {referenceId: number; quantity: number; rolledHitPoints?: number[]}[];
 }
 export interface InvocationReference {
@@ -42,6 +51,16 @@ export interface InvocationReference {
   hitPoints: number;
   hitDice: string | null;
   imageUrl: string | null;
+  selectionCost?: number;
+  currentHitPoints?: number;
+  groupName?: string;
+  casterAttackDamageBonus?: number;
+  shepherd?: ControlledCreatureProfile['shepherd'];
+  spirit?: SpiritCombatSnapshot;
+  features?: ControlledCreatureProfile['features'];
+  traits?: CreatureTextRule[];
+  naturalWeapons?: ControlledCreatureProfile['naturalWeapons'];
+  actions?: CreatureTextRule[];
 }
 export interface SpellInvocationPreview {
   fingerprint: string;
@@ -53,8 +72,9 @@ export interface SpellInvocationPreview {
   concentrationEnd: SpellInvocationRule['concentrationEnd'];
   zeroHp: SpellInvocationRule['zeroHp'];
   canChoose: boolean;
-  options: {key:string; label:string; quantity:number; maximumChallengeRating:string|null; references: InvocationReference[]}[];
-  selection: {referenceId:number; quantity:number; maximumHitPoints:number[]}[] | null;
+  notice?: string;
+  options: {action?: InvocationRuleOption['action']; key:string; label:string; quantity:number; maximumChallengeRating:string|null; profileMode?: 'catalogue' | 'spirit'; quantityMode?: InvocationRuleOption['quantityMode']; references: InvocationReference[]}[];
+  selection: ({referenceId:number; quantity:number; maximumHitPoints:number[]} | {creatureId:number})[] | null;
 }
 
 export interface SpellInvocationIntent {
@@ -68,6 +88,7 @@ export interface SpellInvocationCastChoice {
   readonly fingerprint: string;
   readonly selection: {
     readonly optionKey: string;
+    readonly creatureIds?: readonly number[];
     readonly entries: readonly { readonly referenceId: number; readonly quantity: number; readonly rolledHitPoints?: readonly number[] }[];
   };
 }

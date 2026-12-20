@@ -38,7 +38,7 @@ final class PublicWildShapeController extends AbstractController
         // Ne pas persister ces données de catalogue dans l'état de session.
         if (is_array($wildShape['active'] ?? null) && !empty($wildShape['active']['beastId'])) {
             $beast = $this->beasts->find((int) $wildShape['active']['beastId']);
-            $wildShape['active']['naturalWeapons'] = $beast && $beast->getCreatureType() === CreatureType::Beast
+            $wildShape['active']['naturalWeapons'] = $beast && $beast->getCreatureType() === CreatureType::Beast && $beast->getSpiritScaling() === null
                 && $beast->isAccessibleTo($session->getCharacter()->getCampaign()->getOwner())
                 ? $this->naturalWeapons->forBeast((int) $wildShape['active']['beastId']) : [];
         }
@@ -56,7 +56,7 @@ final class PublicWildShapeController extends AbstractController
         $beastId = (int) $active['beastId'];
         $features = [];
         $beast = $this->beasts->find($beastId);
-        if (!$beast || $beast->getCreatureType() !== CreatureType::Beast || !$beast->isAccessibleTo($session->getCharacter()->getCampaign()->getOwner())) {
+        if (!$beast || $beast->getCreatureType() !== CreatureType::Beast || $beast->getSpiritScaling() !== null || !$beast->isAccessibleTo($session->getCharacter()->getCampaign()->getOwner())) {
             return $this->json(['beastId' => null, 'features' => []]);
         }
         foreach ($beast->getFeatures() as $link) {
@@ -92,7 +92,7 @@ final class PublicWildShapeController extends AbstractController
                     }
                     if (!is_int($id) || $id < 1 || !is_string($equipment)) throw new \DomainException('Bête ou équipement invalide.');
                     $entity = $this->beasts->find($id, \Doctrine\DBAL\LockMode::PESSIMISTIC_READ);
-                    if (!$entity || $entity->getCreatureType() !== CreatureType::Beast || !$entity->isAccessibleTo($character->getCampaign()->getOwner())) throw new \DomainException('Bête indisponible.');
+                    if (!$entity || $entity->getCreatureType() !== CreatureType::Beast || $entity->getSpiritScaling() !== null || !$entity->isAccessibleTo($character->getCampaign()->getOwner())) throw new \DomainException('Bête indisponible.');
                     $beast = $this->beastSerializer->catalogue($entity);
                     $seen = (bool) $this->db->fetchOne('SELECT 1 FROM character_seen_beast WHERE character_id = ? AND beast_id = ?', [$character->getId(), $id]);
                     $state = $this->wildShape->transform($state, $beast, $profile['level'], $profile['moon'], $seen, $equipment, $rolledHitPoints);

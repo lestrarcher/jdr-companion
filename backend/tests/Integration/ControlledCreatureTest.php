@@ -414,6 +414,35 @@ final class ControlledCreatureTest extends TestCase
         $policies = new \DoctrineMigrations\Version20261219010000($this->db,new \Psr\Log\NullLogger());
         $policies->up(new \Doctrine\DBAL\Schema\Schema());
         foreach ($policies->getSql() as $query) $this->db->executeStatement($query->getStatement(),$query->getParameters(),$query->getTypes());
+        // Apply the latest controlled creature schema migrations.
+        foreach ([
+            'Version20261220010000',
+            'Version20261220140000',
+            'Version20261220150000',
+        ] as $version) {
+            require_once dirname(__DIR__, 2).'/migrations/'.$version.'.php';
+
+            $class = '\\DoctrineMigrations\\'.$version;
+            $migration = new $class($this->db, new \Psr\Log\NullLogger());
+            $migration->up(new \Doctrine\DBAL\Schema\Schema());
+
+            foreach ($migration->getSql() as $query) {
+                $sql = $query->getStatement();
+
+                if (!preg_match(
+                    '/^(ALTER TABLE controlled_creature(?:_group)?\s|CREATE UNIQUE INDEX .* ON controlled_creature_group\s)/i',
+                    $sql
+                )) {
+                    continue;
+                }
+
+                $this->db->executeStatement(
+                    $sql,
+                    $query->getParameters(),
+                    $query->getTypes()
+                );
+            }
+}
         [$state,,$wolf] = $this->fixture();
         $group = $this->service->createManual($state->getCharacter(),$this->payload($wolf,1))['group'];
         self::assertSame('manual',$group['concentrationEndPolicy']);

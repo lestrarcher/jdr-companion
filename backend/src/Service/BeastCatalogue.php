@@ -37,7 +37,7 @@ final readonly class BeastCatalogue
             // A concurrent reclassification or deletion cannot race this operation.
             $placeholders = implode(',', array_fill(0, count($ids), '?'));
             $valid = $this->db->fetchFirstColumn(
-                "SELECT id FROM beast WHERE id IN (".$placeholders.") AND creature_type = 'beast'
+                "SELECT id FROM beast WHERE id IN (".$placeholders.") AND creature_type = 'beast' AND spirit_scaling IS NULL
                  AND (origin = 'OFFICIAL' OR (origin = 'CUSTOM' AND owner_id = ?))
                  ORDER BY id FOR SHARE",
                 [...$ids, $ownerId],

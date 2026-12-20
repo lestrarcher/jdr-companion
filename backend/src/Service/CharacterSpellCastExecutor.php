@@ -222,12 +222,29 @@ final readonly class CharacterSpellCastExecutor
                     throw new UnprocessableEntityHttpException('invalid_cast_cost');
                 }
                 $cast = array_intersect_key($validation, array_flip(['source','method','castingLevel','poolSlug','cost','metamagic','metamagics']));
-                if ($invocation !== null) {
+                if (isset($invocation['group'])) {
                     $mutated = true;
-                    $this->em->persist($invocation);
+                    $group = $invocation['group'];
+                    if ($group->getKind() === \App\Enum\ControlledCreatureKind::Familiar) {
+                        $this->invocations->replacePreviousFamiliar($group);
+                        // Release the unique active-familiar index before inserting the replacement.
+                        $this->em->flush();
+                    }
+                    $this->em->persist($group);
                     // Obtain the occurrence ID before writing the immutable receipt, still in the same transaction.
                     $this->em->flush();
-                    $cast['invocationGroupId'] = $invocation->getId();
+                    $cast['invocationGroupId'] = $group->getId();
+                } elseif (isset($invocation['recallMount'])) {
+                    $mutated = true;
+                    $mount = $invocation['recallMount'];
+                    $mount->recallMount();
+                    $cast['invocationGroupId'] = $mount->getCreatureGroup()->getId();
+                } elseif (isset($invocation['renewals'])) {
+                    $mutated = true;
+                    foreach ($invocation['renewals'] as $creature) $creature->renewControl();
+                    $cast['invocationRenewedCreatureIds'] = array_map(static fn($creature): int => $creature->getId(),$invocation['renewals']);
+                } elseif (isset($invocation['skipped'])) {
+                    $cast['invocationSkipped'] = true;
                 }
                 $state[SpellCastReceipts::STATE_KEY][$command['requestId']] = SpellCastReceipts::create($command, $cast);
                 $mutated = true;

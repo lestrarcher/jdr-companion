@@ -43,7 +43,7 @@
               <label>Type
                 <select [(ngModel)]="draft.kind">
                   <option value="summon">Invocation</option>
-                  <option value="companion">Compagnon / familier</option>
+                  <option value="companion">Compagnon</option>
                   <option value="controlled">Créature contrôlée</option>
                 </select>
               </label>
@@ -126,13 +126,13 @@
                 <div>
                   <span class="kind">{{ kinds[group.kind] }}</span>
                   <h3>{{ group.name }}</h3>
-                  <p>{{ group.source.label }} @if (group.source.castingLevel !== null) { · Niv. {{ group.source.castingLevel }} } @if (group.durationMinutes !== null) { · {{ group.durationMinutes }} min (indicatif) }</p>
+                  <p>{{ group.source.label }} @if (group.source.castingLevel !== null) { · Niv. {{ group.source.castingLevel }} } @if (group.renewableControl) { · Contrôle de 24 h (suivi MJ) } @else if (group.durationMinutes !== null) { · {{ group.durationMinutes }} min (indicatif) }</p>
                   @if (group.concentrationId && group.concentrationActive === true) { <p>Concentration active</p> }
                   @if (group.concentrationId && group.concentrationActive === false) {
                     <p>Concentration terminée @if (group.concentrationEndPolicy === 'manual') { · Décision du MJ requise }</p>
                   }
                 </div>
-                @if (group.canEnd) { <button type="button" class="danger compact" [disabled]="blocked()" (click)="confirmEnd(group)">Terminer le groupe</button> }
+                @if (group.canEnd) { <button type="button" class="danger compact" [disabled]="blocked()" (click)="confirmEnd(group)">{{ group.kind === 'mount' ? 'Libérer le lien' : 'Terminer le groupe' }}</button> }
               </header>
               <div class="individual-list">
                 @for (creature of group.creatures; track creature.id) {
@@ -146,6 +146,7 @@
                     }
                     <div class="individual-summary">
                       <strong>{{ creature.name }}</strong>
+                      @if (creature.controlRenewalCount !== undefined) { <small>Renouvellements : {{ creature.controlRenewalCount }}</small> }
                       <small>{{ presenceLabels[creature.presence] }} @if (creature.control !== 'player' || gm()) { · {{ controlLabels[creature.control] }} }</small>
                       @if (creature.hitPoints; as hp) {
                         <span class="health-label"><b>{{ hp.current }} / {{ hp.maximum }} PV</b> @if (hp.temporary > 0) { <span class="temp">+{{ hp.temporary }} temp.</span> }</span>
@@ -184,7 +185,7 @@
                   <div class="vitals-heading"><h4>Points de vie</h4><strong>{{ hp.current }} / {{ hp.maximum }}</strong></div>
                   <span class="health-track" [class.health-track--critical]="hpPercent(creature) <= 25" aria-hidden="true"><span [style.width.%]="hpPercent(creature)"></span></span>
                   <p class="temp">PV temporaires : {{ hp.temporary }}</p>
-                  @if (creature.canEdit) {
+                  @if (creature.canEdit && (group.kind !== 'mount' || creature.presence === 'present')) {
                     <fieldset [disabled]="blocked()">
                       <label>Montant <input type="number" min="0" max="100000" step="1" [ngModel]="amount()" (ngModelChange)="amount.set($event)" /></label>
                       <div class="toolbar">
@@ -192,15 +193,22 @@
                         <button class="heal" type="button" [disabled]="!amountValid('heal')" (click)="hpAction('heal')">Soins</button>
                         <button class="secondary" type="button" [disabled]="!amountValid('temporary-hp')" (click)="hpAction('temporary-hp')">Fixer PV temp.</button>
                       </div>
+                      @if (selectedProfile()?.shepherd?.guardianHealing; as healing) {
+                        @if (creature.presence === 'present') {
+                          <p class="muted">Esprit gardien : à la fin du tour dans l’aura du totem.</p>
+                          <button class="heal" type="button" [disabled]="hp.current >= hp.maximum || hp.current === 0" (click)="guardianHeal()">Esprit gardien (+{{ healing }} PV)</button>
+                        }
+                      }
                     </fieldset>
-                    @if (hp.current === 0 && creature.presence !== 'ended') { <p class="muted">À 0 PV : la fin de la créature reste à décider.</p> }
+                    @if (group.kind !== 'mount' && hp.current === 0 && creature.presence !== 'ended') { <p class="muted">À 0 PV : la fin de la créature reste à décider.</p> }
                   }
                 </section>
               }
+              @if (group.kind === 'mount' && creature.presence === 'absent') { <p class="muted">Lien conservé : relancez le sort pour rappeler votre destrier avec tous ses PV.</p> }
               @if (creature.canEdit && (creature.canSetPresence || (gm() && creature.canSetControl))) {
                 <fieldset class="individual-actions" [disabled]="blocked()">
                   @if (creature.canSetPresence) {
-                    <button type="button" class="secondary" (click)="togglePresence()">{{ creature.presence === 'present' ? 'Renvoyer (absence)' : 'Rappeler' }}</button>
+                    <button type="button" class="secondary" (click)="togglePresence()">{{ creature.presence === 'present' ? (group.kind === 'mount' ? 'Renvoyer le destrier' : 'Renvoyer (absence)') : 'Rappeler' }}</button>
                   }
                   @if (gm() && creature.canSetControl) {
                     <label>Contrôle
@@ -216,11 +224,20 @@
               @if (selectedProfile(); as profile) {
                 <section class="profile-sheet">
                   <h4>{{ profile.name || profile.slug }}</h4>
-                  <p class="muted">{{ typeLabel(profile.creatureType) }} @if (profile.statBlock.size) { · {{ sizeLabel(profile.statBlock.size) }} } · FP {{ profile.challengeRating ?? '?' }}
+                  <p class="muted">{{ typeLabel(profile.creatureType) }} @if (profile.statBlock.size) { · {{ sizeLabel(profile.statBlock.size) }} } @if (profile.spirit) { · Esprit · Niv. {{ profile.spirit.castingLevel }} } @else { · FP {{ profile.challengeRating ?? '?' }} }
                     @if (profile.creatureSubtypes.length) { · {{ profile.creatureSubtypes.join(', ') }} }</p>
+                  @if (profile.shepherd; as shepherd) {
+                    <p class="stat-line"><b>Bonus du Berger :</b> @if (shepherd.bonusHitPoints > 0) { +{{ shepherd.bonusHitPoints }} PV inclus dans le maximum. } @else { Aucun dé de vie renseigné : pas de PV supplémentaires. }</p>
+                  }
                   <div class="stat-grid">
                     <div><small>CA</small><strong>{{ profile.statBlock.armorClass }}</strong></div>
-                    <div><small>Dés de vie</small><strong>{{ profile.statBlock.hitDice || '—' }}</strong></div>
+                    @if (profile.spirit; as spirit) {
+                      @if (spirit.attackCount !== null) { <div><small>Attaques multiples</small><strong>{{ spirit.attackCount }}</strong></div> }
+                      @if (spirit.spellAttackBonus !== null) { <div><small>Attaque du sort</small><strong>{{ spirit.spellAttackBonus >= 0 ? '+' : '' }}{{ spirit.spellAttackBonus }}</strong></div> }
+                      @if (spirit.spellSaveDc !== null) { <div><small>DD du sort</small><strong>{{ spirit.spellSaveDc }}</strong></div> }
+                    } @else {
+                      <div><small>Dés de vie</small><strong>{{ profile.statBlock.hitDice || '—' }}</strong></div>
+                    }
                   </div>
                   <div class="abilities-grid">
                     @for (ability of abilities; track ability.key) {
@@ -244,6 +261,12 @@
                   @if (profile.naturalWeapons.length || legacyRules(profile,'actions').length) {
                     <section class="profile-section profile-attacks">
                       <h4>Attaques et actions</h4>
+                      @if (profile.shepherd) {
+                        <p class="muted">Les dégâts des armes naturelles comptent comme magiques pour les résistances et immunités.</p>
+                      }
+                      @if (group.kind === 'familiar') {
+                        <p class="muted">Un familier ne peut pas attaquer, sauf si une capacité comme le Pacte de la chaîne l’y autorise.</p>
+                      }
                       @for (weapon of profile.naturalWeapons; track $index) {
                         <div class="rule"><strong>{{ weapon.name }}</strong>
                           @if (weapon.attackBonus !== null) { <p>Au toucher : {{ weapon.attackBonus >= 0 ? '+' : '' }}{{ weapon.attackBonus }}</p> }
@@ -290,7 +313,7 @@
               }
               @if (creature.canEdit && creature.canEnd) {
                 <div class="end-actions">
-                  <button type="button" class="danger" [disabled]="blocked()" (click)="confirmEnd(group, creature)">Terminer la créature</button>
+                  <button type="button" class="danger" [disabled]="blocked()" (click)="confirmEnd(group, creature)">{{ group.kind === 'mount' ? 'Libérer le lien' : 'Terminer la créature' }}</button>
                 </div>
               }
             </article>

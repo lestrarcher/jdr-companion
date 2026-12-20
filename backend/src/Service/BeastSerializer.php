@@ -9,8 +9,8 @@ final class BeastSerializer
     public function catalogue(Beast $beast, ?string $accessToken = null): array
     {
         return ['id' => $beast->getId(), 'slug' => $beast->getSlug(), 'name' => $beast->getName(), 'origin' => $beast->getOrigin()->value, 'ownerId' => $beast->getOwner()?->getId(),
-            'creatureType' => $beast->getCreatureType()->value, 'creatureSubtypes' => $beast->getCreatureSubtypes(),
-            'challengeRating' => $beast->getChallengeRating(), 'sourceUrl' => $beast->getSourceUrl(),
+            'creatureType' => $beast->getCreatureType()->value, 'creatureSubtypes' => $beast->getCreatureSubtypes(), 'familiarEligibility' => $beast->getFamiliarEligibility(),
+            'spiritScaling' => $beast->getSpiritScaling(), 'challengeRating' => $beast->getChallengeRating(), 'sourceUrl' => $beast->getSourceUrl(),
             'imageUrl' => $beast->getImageFilename() ? ($accessToken !== null && ($beast->getOrigin() !== ReferenceOrigin::Official || $beast->getCreatureType() !== CreatureType::Beast) ? '/api/public/characters/'.$accessToken.'/beasts/images/' : '/api/public/beasts/images/').$beast->getImageFilename().'/thumbnail' : null,
             'statBlock' => $beast->getStatBlock(),
             'naturalWeapons' => array_values(array_map(fn (BeastNaturalWeapon $w) => $w->toArray(), $beast->getNaturalWeapons()->toArray())),

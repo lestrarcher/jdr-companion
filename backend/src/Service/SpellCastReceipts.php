@@ -94,7 +94,7 @@ final class SpellCastReceipts
     {
         $command = self::normalizeCommand($command);
         $id = $command['requestId']; unset($command['requestId']);
-        $receipt = ['version'=>isset($command['invocation']) ? 6 : ($command['method']==='progression' ? 5 : (isset($command['metamagics']) ? 4 : (isset($command['metamagic']) ? 3 : (isset($command['targetCharacterIds']) ? 2 : 1)))), 'command'=>$command, 'cast'=>$cast];
+        $receipt = ['version'=>isset($command['invocation']) ? ($command['invocation']['selection']['entries'] === [] ? 7 : 6) : ($command['method']==='progression' ? 5 : (isset($command['metamagics']) ? 4 : (isset($command['metamagic']) ? 3 : (isset($command['targetCharacterIds']) ? 2 : 1)))), 'command'=>$command, 'cast'=>$cast];
         self::validateState([self::STATE_KEY=>[$id=>$receipt]]);
         return $receipt;
     }
@@ -109,25 +109,30 @@ final class SpellCastReceipts
             try {
                 if (self::normalizeUuid($id) !== $id || !is_array($receipt)
                     || !self::keys($receipt, ['version','command','cast'])) throw new \InvalidArgumentException();
-                if (!in_array($receipt['version'], [1, 2, 3, 4, 5, 6], true)) throw new \UnexpectedValueException('unsupported_spell_cast_receipt_version');
+                if (!in_array($receipt['version'], [1, 2, 3, 4, 5, 6, 7], true)) throw new \UnexpectedValueException('unsupported_spell_cast_receipt_version');
                 if (!is_array($receipt['command']) || array_key_exists('requestId', $receipt['command'])) throw new \InvalidArgumentException();
                 if ($receipt['version'] === 1 && !self::keys($receipt['command'], ['revision','sourceKey','method','castingLevel'])) throw new \InvalidArgumentException();
                 if ($receipt['version'] === 2 && !array_key_exists('targetCharacterIds', $receipt['command'])) throw new \InvalidArgumentException();
-                if (!in_array($receipt['version'],[5,6],true) && ($receipt['version'] === 3) !== array_key_exists('metamagic', $receipt['command'])) throw new \InvalidArgumentException();
-                if (!in_array($receipt['version'],[5,6],true) && ($receipt['version'] === 4) !== array_key_exists('metamagics', $receipt['command'])) throw new \InvalidArgumentException();
+                if (!in_array($receipt['version'],[5,6,7],true) && ($receipt['version'] === 3) !== array_key_exists('metamagic', $receipt['command'])) throw new \InvalidArgumentException();
+                if (!in_array($receipt['version'],[5,6,7],true) && ($receipt['version'] === 4) !== array_key_exists('metamagics', $receipt['command'])) throw new \InvalidArgumentException();
                 $command = self::normalizeCommand($receipt['command'] + ['requestId'=>$id]);
                 if ($receipt['version'] === 4 && !isset($command['metamagics'])) throw new \InvalidArgumentException();
-                if (($receipt['version']===6) !== isset($command['invocation'])) throw new \InvalidArgumentException();
-                if ($receipt['version']!==6 && ($receipt['version']===5) !== ($command['method']==='progression')) throw new \InvalidArgumentException();
+                if (in_array($receipt['version'],[6,7],true) !== isset($command['invocation'])) throw new \InvalidArgumentException();
+                $selection = $command['invocation']['selection'] ?? null;
+                if ($selection !== null && ($receipt['version']===7) !== ($selection['entries']===[])) throw new \InvalidArgumentException();
+                $invocationKey = $selection === null ? null : ($selection['entries'] !== [] ? 'invocationGroupId' : (isset($selection['creatureIds']) ? 'invocationRenewedCreatureIds' : 'invocationSkipped'));
+                if (!in_array($receipt['version'],[6,7],true) && ($receipt['version']===5) !== ($command['method']==='progression')) throw new \InvalidArgumentException();
                 $cast = $receipt['cast'];
-                if (!is_array($cast) || !self::keys($cast, ['source','method','castingLevel','poolSlug','cost', ...(isset($command['metamagics']) ? ['metamagics'] : (isset($command['metamagic']) ? ['metamagic'] : [])), ...(isset($command['invocation']) ? ['invocationGroupId'] : [])])
+                if (!is_array($cast) || !self::keys($cast, ['source','method','castingLevel','poolSlug','cost', ...(isset($command['metamagics']) ? ['metamagics'] : (isset($command['metamagic']) ? ['metamagic'] : [])), ...($invocationKey !== null ? [$invocationKey] : [])])
                     || !is_array($cast['source']) || !self::keys($cast['source'], ['key','spellId','policyId','sourceType'])
                     || $cast['source']['key'] !== $command['sourceKey']
                     || !is_int($cast['source']['spellId']) || $cast['source']['spellId'] < 1
                     || ($cast['source']['policyId'] !== null && (!is_int($cast['source']['policyId']) || $cast['source']['policyId'] < 1))
                     || !in_array($cast['source']['sourceType'], ['class','subclass','feature','item'], true)
                     || $cast['method'] !== $command['method'] || $cast['castingLevel'] !== $command['castingLevel']) throw new \InvalidArgumentException();
-                if (isset($command['invocation']) && (!is_int($cast['invocationGroupId']) || $cast['invocationGroupId'] < 1)) throw new \InvalidArgumentException();
+                if ($invocationKey === 'invocationGroupId' && (!is_int($cast['invocationGroupId']) || $cast['invocationGroupId'] < 1)) throw new \InvalidArgumentException();
+                if ($invocationKey === 'invocationRenewedCreatureIds' && $cast[$invocationKey] !== $selection['creatureIds']) throw new \InvalidArgumentException();
+                if ($invocationKey === 'invocationSkipped' && $cast[$invocationKey] !== true) throw new \InvalidArgumentException();
                 $metas = isset($command['metamagics']) ? $cast['metamagics'] : (isset($command['metamagic']) ? [$cast['metamagic']] : []);
                 $keys = $command['metamagics'] ?? (isset($command['metamagic']) ? [$command['metamagic']] : []);
                 if (!is_array($metas) || !array_is_list($metas) || count($metas) !== count($keys)) throw new \InvalidArgumentException();

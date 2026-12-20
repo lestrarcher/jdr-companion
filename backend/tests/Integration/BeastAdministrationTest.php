@@ -342,7 +342,7 @@ final class BeastAdministrationTest extends TestCase
     public function testNonBeastProfilesCanBeEditedWithoutChangingTheirIdentity(): void
     {
         $beast = new Beast('test-fiend');
-        $data = $this->data('test-fiend') + ['creatureType'=>'fiend', 'creatureSubtypes'=>['demon']];
+        $data = $this->data('test-fiend') + ['creatureType'=>'fiend', 'creatureSubtypes'=>['demon'], 'familiarEligibility'=>'chain'];
         $this->editor->save($beast, $data);
         $id = $beast->getId();
         $this->em->clear();
@@ -351,6 +351,7 @@ final class BeastAdministrationTest extends TestCase
         $dto = (new BeastSerializer())->detail($beast);
         self::assertSame('fiend', $dto['creatureType']);
         self::assertSame(['demon'], $dto['creatureSubtypes']);
+        self::assertSame('chain', $dto['familiarEligibility']);
         foreach ([
             ['creatureType'=>'unknown'],
             ['creatureSubtypes'=>['demon','demon']],
@@ -369,6 +370,28 @@ final class BeastAdministrationTest extends TestCase
         self::assertSame($id, $beast->getId());
         self::assertSame('test-fiend', $beast->getSlug());
         self::assertSame(['demon'], $beast->getCreatureSubtypes());
+    }
+
+    public function testSpiritProfilePersistsScalingAndCannotBeObservedForWildShape(): void
+    {
+        $ordinary = $this->fixture();
+        $owner = $this->owner();
+        $character = $this->characterFor($owner);
+        $spirit = new Beast('fixture-spirit');
+        $data = array_replace($this->data('fixture-spirit'),['challengeRating'=>null,
+            'spiritScaling'=>['baseLevel'=>2,'hitPointsPerLevel'=>5,'armorClassPerLevel'=>1,
+                'multiattack'=>'half-level','useCasterAttackBonus'=>true,'useCasterSaveDc'=>true]]);
+        $data['naturalWeapons'][0]['damageComponents'][0]['perLevel'] = 1;
+        $this->editor->save($spirit,$data);
+        $dto = (new BeastSerializer())->detail($spirit);
+        self::assertSame($data['spiritScaling'],$dto['spiritScaling']);
+        self::assertNull($dto['statBlock']['hitDice']);
+        self::assertSame(1,$dto['naturalWeapons'][0]['damageComponents'][0]['perLevel']);
+        self::assertEquals($data['spiritScaling'],json_decode($this->db->fetchOne('SELECT spirit_scaling FROM beast WHERE id=?',[$spirit->getId()]),true));
+        $catalogue = new \App\Service\BeastCatalogue($this->db,$this->beasts,new BeastSerializer());
+        self::assertSame([$ordinary->getId()],array_column($catalogue->listForCharacter($character),'id'));
+        $this->expectException(\Symfony\Component\HttpKernel\Exception\NotFoundHttpException::class);
+        $catalogue->setSeen($character,$spirit->getId(),true);
     }
 
     public function testWildShapeCatalogueAndObservationsRejectForeignAndNonBeastReferences(): void

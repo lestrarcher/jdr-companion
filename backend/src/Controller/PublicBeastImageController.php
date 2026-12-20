@@ -29,7 +29,7 @@ final class PublicBeastImageController extends AbstractController
     {
         $character = $access->requireParticipating($accessToken)->getCharacter();
         $beast = $this->beasts->findOneBy(['imageFilename' => $filename]);
-        if (!$beast || $beast->getCreatureType() !== CreatureType::Beast || !$beast->isAccessibleTo($character->getCampaign()->getOwner())) {
+        if (!$beast || $beast->getCreatureType() !== CreatureType::Beast || $beast->getSpiritScaling() !== null || !$beast->isAccessibleTo($character->getCampaign()->getOwner())) {
             throw $this->createNotFoundException('Illustration inconnue.');
         }
         return $this->thumbnailResponse($filename, false);
@@ -72,7 +72,7 @@ final class PublicBeastImageController extends AbstractController
 
     private function isPublic(Beast $beast): bool
     {
-        return $beast->getOrigin() === ReferenceOrigin::Official && $beast->getCreatureType() === CreatureType::Beast;
+        return $beast->getOrigin() === ReferenceOrigin::Official && $beast->getCreatureType() === CreatureType::Beast && $beast->getSpiritScaling() === null;
     }
 
     private function requireImage(string $filename): Beast

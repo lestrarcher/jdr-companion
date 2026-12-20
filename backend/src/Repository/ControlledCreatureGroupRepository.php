@@ -25,6 +25,26 @@ final class ControlledCreatureGroupRepository extends ServiceEntityRepository
             ->getQuery()->getResult();
     }
 
+    /** Same character lock as other creature mutations for the write-side caller. */
+    public function renewableFor(Character $character, int $spellId): array
+    {
+        return $this->detailsQuery($character)->andWhere('g.endedAt IS NULL AND g.renewalSpellId = :spell')
+            ->setParameter('spell',$spellId)->getQuery()->setHint(\Doctrine\ORM\Query::HINT_REFRESH,true)->getResult();
+    }
+
+    public function activeMount(Character $character): ?ControlledCreatureGroup
+    {
+        return $this->detailsQuery($character)->andWhere("g.endedAt IS NULL AND g.kind = :kind")
+            ->setParameter('kind','mount')->getQuery()->setHint(\Doctrine\ORM\Query::HINT_REFRESH,true)->getOneOrNullResult();
+    }
+
+    /** The caller holds the character lock for replacement. */
+    public function activeFamiliars(Character $character): array
+    {
+        return $this->detailsQuery($character)->andWhere("g.endedAt IS NULL AND g.kind = :kind")
+            ->setParameter('kind', 'familiar')->getQuery()->getResult();
+    }
+
     /** The caller already holds the character lock, shared with every creature mutation. */
     public function activeForConcentration(Character $character, string $concentrationId): array
     {

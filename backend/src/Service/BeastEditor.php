@@ -25,6 +25,8 @@ final readonly class BeastEditor
         if ($cr !== null && (!is_string($cr) || strlen($cr) > 12 || !preg_match('/^(0|[1-9][0-9]*|1\/[248])$/D', $cr))) $this->invalid('FP invalide.');
         $url = $data['sourceUrl'] ?? null;
         if ($url !== null && (!is_string($url) || strlen($url) > 300 || !preg_match('~^https?://~', $url) || !filter_var($url, FILTER_VALIDATE_URL))) $this->invalid('URL source invalide.');
+        $familiar = array_key_exists('familiarEligibility', $data) ? $data['familiarEligibility'] : $beast->getFamiliarEligibility();
+        if (!in_array($familiar, ['none', 'standard', 'chain'], true)) $this->invalid('Éligibilité de familier invalide.');
         $type = $beast->getCreatureType();
         if (array_key_exists('creatureType', $data)) {
             $type = is_string($data['creatureType']) ? CreatureType::tryFrom($data['creatureType']) : null;
@@ -59,6 +61,15 @@ final readonly class BeastEditor
                 $this->validateStats($block);
             }
         }
+        $scaling = SpiritScaling::normalize(array_key_exists('spiritScaling',$data) ? $data['spiritScaling'] : $beast->getSpiritScaling(), $block);
+        if ($scaling !== null) {
+            if ($familiar !== 'none' || $cr !== null) $this->invalid('Un esprit évolutif n’a ni FP ni tag de familier.');
+            if ($beast->getSpiritScaling() === null && $beast->getId() !== null && $this->beasts->isReferenced($beast->getId())) {
+                throw new ConflictHttpException('Créez un nouveau profil d’esprit : cette créature est déjà utilisée.');
+            }
+            $block['hitDice'] = null;
+            $this->validateStats($block);
+        }
         $habitats = $data['habitats'] ?? array_map(fn ($h) => $h->getHabitat(), $beast->getHabitats()->toArray());
         $this->list($habitats, 'Habitats', 10);
         foreach ($habitats as $habitat) if (!is_string($habitat) || !in_array($habitat, BeastHabitat::VALUES, true)) $this->invalid('Habitat inconnu.');
@@ -68,6 +79,11 @@ final readonly class BeastEditor
         $weapons = $data['naturalWeapons'] ?? null;
         $existing = [];
         foreach ($beast->getNaturalWeapons() as $weapon) $existing[$weapon->getId()] = $weapon;
+        if ($weapons === null && $beast->getSpiritScaling() !== null && $scaling === null) {
+            foreach ($existing as $weapon) foreach ($weapon->toArray()['damageComponents'] as $component) {
+                if (($component['perLevel'] ?? 0) !== 0) $this->invalid('Retirez la progression de dégâts avant de désactiver le profil d’esprit.');
+            }
+        }
         if ($weapons !== null) {
             $this->list($weapons, 'Armes naturelles', 100);
             $ids = [];
@@ -85,15 +101,22 @@ final readonly class BeastEditor
                 $damage = $weapon['damageComponents'] ?? null;
                 $this->list($damage, 'Dégâts', 20);
                 foreach ($damage as $component) {
+                    if (is_array($component) && array_key_exists('perLevel',$component)) {
+                        $this->integer($component['perLevel'],0,1000,'Dégâts supplémentaires par niveau');
+                        if ($component['perLevel'] !== 0 && $scaling === null) $this->invalid('Progression de dégâts réservée aux esprits évolutifs.');
+                    }
                     if (!is_array($component) || !is_string($component['dice'] ?? null)
                         || !preg_match('/^(?:[1-9][0-9]*d[1-9][0-9]*(?:[+-][0-9]+)?|[0-9]+)$/D', $component['dice'])
                         || (($component['type'] ?? null) !== null && (!is_string($component['type']) || mb_strlen($component['type']) > 80))) $this->invalid('Composante de dégâts invalide.');
+                    if ($scaling !== null && ($component['perLevel'] ?? 0) > 0) SpiritScaling::scaleDamage($component['dice'], $component['perLevel'] * (9 - $scaling['baseLevel']));
                 }
             }
         }
         if (is_array($block)) unset($block['type']);
         $beast->edit($slug, $name, $cr, $url, $block);
         $beast->classify($type, $subtypes);
+        $beast->setFamiliarEligibility($familiar);
+        $beast->setSpiritScaling($scaling);
         $beast->replaceHabitats($habitats);
         if ($definitions !== null) $beast->replaceFeatures($definitions);
         if ($weapons !== null) {

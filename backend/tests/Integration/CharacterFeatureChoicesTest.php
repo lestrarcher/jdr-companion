@@ -1047,6 +1047,7 @@ final class CharacterFeatureChoicesTest extends TestCase
         ]);
         self::assertArrayNotHasKey('eldritch-invocation-armor-of-shadows',$this->resolver->resolve($this->character));
         self::assertArrayHasKey('eldritch-invocation-voice-of-the-chain-master',$this->resolver->resolve($this->character));
+        self::assertTrue((new \App\Service\PactInvocationAccess($this->db,$this->resolver))->hasChainPact($this->character));
         self::assertFalse($this->db->fetchOne('SELECT active FROM character_feature_choice WHERE key=?',[$old['key']]));
         self::assertSame(4,(int)$this->db->fetchOne('SELECT count(*) FROM character_feature_choice'));
     }

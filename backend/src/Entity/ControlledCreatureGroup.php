@@ -56,6 +56,13 @@ class ControlledCreatureGroup
     #[ORM\Column(nullable: true)]
     private ?int $durationMinutes;
 
+    // Stable spell definition identity, not a particular acquisition/source key.
+    #[ORM\Column(nullable: true)]
+    private ?int $renewalSpellId = null;
+
+    #[ORM\Column(nullable: true)]
+    private ?int $mountSpellId = null;
+
     #[ORM\Column(length: 36)]
     private string $requestId;
 
@@ -154,6 +161,20 @@ class ControlledCreatureGroup
     public function getCastId(): ?string { return $this->castId; }
     public function getConcentrationId(): ?string { return $this->concentrationId; }
     public function getCastingLevel(): ?int { return $this->castingLevel; }
+    public function enableRenewal(int $spellId): void
+    {
+        if ($this->id !== null || $this->sourceType !== 'spell' || $this->concentrationId !== null
+            || $this->durationMinutes === null || $spellId < 1) throw new \LogicException('Invalid renewable occurrence.');
+        $this->renewalSpellId = $spellId;
+    }
+    public function bindMount(int $spellId): void
+    {
+        if ($this->id !== null || $this->kind !== ControlledCreatureKind::Mount || $this->sourceType !== 'spell'
+            || $this->concentrationId !== null || $this->durationMinutes !== null || $spellId < 1) throw new \LogicException('Invalid mount bond.');
+        $this->mountSpellId = $spellId;
+    }
+    public function getMountSpellId(): ?int { return $this->mountSpellId; }
+    public function getRenewalSpellId(): ?int { return $this->renewalSpellId; }
     public function getDurationMinutes(): ?int { return $this->durationMinutes; }
     public function getCreationFingerprint(): string { return $this->creationFingerprint; }
     public function getRevision(): int { return $this->revision; }

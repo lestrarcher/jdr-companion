@@ -5,9 +5,17 @@ import { CREATURE_TYPES, CreatureType } from './creature-types';
 import { applyCreatureStatEdits, CREATURE_STAT_FIELDS, creatureStatEditorValues } from '../../../../shared/components/controlled-creatures/creature-stat-lines';
 import { REFERENCE_READ_ONLY } from '@core/services/reference-editor-context';
 
+interface SpiritScaling {
+  baseLevel: number;
+  hitPointsPerLevel: number;
+  armorClassPerLevel: number;
+  multiattack: 'none' | 'half-level';
+  useCasterAttackBonus: boolean;
+  useCasterSaveDc: boolean;
+}
 interface Weapon {
   id?: number; name: string; attackType: string; attackBonus: number | null;
-  damageComponents: { dice: string; type: string | null }[]; description: string;
+  damageComponents: { dice: string; type: string | null; perLevel?: number }[]; description: string;
 }
 interface Stats {
   type?: string; size?: string; armorClass: number; hitPoints: number; hitDice?: string | null;
@@ -17,7 +25,8 @@ interface Stats {
 export interface BeastProfile {
   id?: number; name: string | null; slug: string; challengeRating: string | null;
   sourceUrl: string | null; statBlock: Stats | null; habitats: string[];
-  creatureType: CreatureType; creatureSubtypes: string[];
+  creatureType: CreatureType; creatureSubtypes: string[]; familiarEligibility?: 'none' | 'standard' | 'chain';
+  spiritScaling?: SpiritScaling | null;
   naturalWeapons: Weapon[]; imageFilename?: string | null;
 }
 
@@ -64,15 +73,29 @@ export class BeastProfileEditor {
     });
   }
   private adopt(beast: BeastProfile): void {
-    this.model.set({...beast, name: beast.name ?? beast.slug, creatureType: beast.creatureType ?? 'beast', creatureSubtypes: beast.creatureSubtypes ?? []});
+    this.model.set({...beast, name: beast.name ?? beast.slug, creatureType: beast.creatureType ?? 'beast', creatureSubtypes: beast.creatureSubtypes ?? [], familiarEligibility: beast.familiarEligibility ?? 'none', spiritScaling: beast.spiritScaling ?? null});
     this.subtypeText = (beast.creatureSubtypes ?? []).join(', ');
     this.senses = Object.entries(beast.statBlock?.senses ?? {}).map(([key,value]) => ({key,value}));
     this.initialStatMetadata = creatureStatEditorValues(beast.statBlock ?? {});
     this.statMetadata = {...this.initialStatMetadata};
   }
+  protected setSpiritTemplate(enabled: boolean): void {
+    const beast = this.model(); if (!beast || this.readOnly) return;
+    if (enabled) {
+      beast.spiritScaling = {baseLevel:2, hitPointsPerLevel:0, armorClassPerLevel:0, multiattack:'half-level',
+        useCasterAttackBonus:true, useCasterSaveDc:true};
+      beast.challengeRating = null;
+      beast.familiarEligibility = 'none';
+      if (beast.statBlock) beast.statBlock.hitDice = null;
+    } else {
+      beast.spiritScaling = null;
+      for (const weapon of beast.naturalWeapons) for (const damage of weapon.damageComponents) delete damage.perLevel;
+    }
+    this.model.set({...beast});
+  }
   protected initializeStats(): void {
     const beast = this.model(); if (!beast) return;
-    beast.statBlock = {size:'Medium',armorClass:10,hitPoints:1,hitDice:'1d4',abilities:{str:10,dex:10,con:10,int:10,wis:10,cha:10},speed:{walk:9},senses:{},actions:[],traits:[]};
+    beast.statBlock = {size:'Medium',armorClass:10,hitPoints:1,hitDice:beast.spiritScaling ? null : '1d4',abilities:{str:10,dex:10,con:10,int:10,wis:10,cha:10},speed:{walk:9},senses:{},actions:[],traits:[]};
     this.model.set({...beast});
   }
   protected toggleHabitat(value: string, checked: boolean): void {
@@ -90,7 +113,7 @@ export class BeastProfileEditor {
         || creatureSubtypes.some(s => s.length > 40 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(s))) {
       this.message.set('Sous-types invalides : utilisez des identifiants distincts sans espace (ex. demon, shapechanger).'); return;
     }
-    const data = structuredClone({name, slug, challengeRating, sourceUrl, creatureType, creatureSubtypes, statBlock, habitats, naturalWeapons});
+    const data = structuredClone({name, slug, challengeRating, sourceUrl, creatureType, creatureSubtypes, familiarEligibility: beast.familiarEligibility ?? 'none', spiritScaling: beast.spiritScaling ?? null, statBlock, habitats, naturalWeapons});
     data.sourceUrl = data.sourceUrl?.trim() || null;
     data.challengeRating = data.challengeRating?.trim() || null;
     if (data.statBlock) {

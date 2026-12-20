@@ -92,7 +92,7 @@ final class GenericSpellEffectCastingTest extends TestCase
                 'creatureTypes'=>['beast'],'requiredSubtypes'=>[],'referenceSlugs'=>[]]]];
     }
 
-    private function invocationProfile(string $slug,string $fp,?User $owner=null): \App\Entity\Beast
+    private function invocationProfile(string $slug,?string $fp,?User $owner=null): \App\Entity\Beast
     {
         $profile=new \App\Entity\Beast($slug);
         if ($owner) $profile->markCustom($owner);
@@ -205,8 +205,12 @@ final class GenericSpellEffectCastingTest extends TestCase
         $beasts = $this->em->getRepository(\App\Entity\Beast::class);
         $images = new \App\Service\SpellInvocationImages($beasts, 'fixture-signing-secret');
         $options = new \App\Service\SpellInvocationOptions(
-            $configuration, $this->service(\App\Service\CharacterSpellCastCommandValidator::class),
+            $configuration, $this->service(\App\Service\PactInvocationAccess::class),
+            $this->service(\App\Service\CharacterSpellCastCommandValidator::class),
             $beasts, $this->service(\App\Service\TemporaryEffectRestrictions::class), $images,
+            $this->service(\App\Service\ControlledCreatureProfiles::class),
+            $this->service(\App\Service\SpellInvocationRenewal::class),
+            $this->service(\App\Service\SpellMountBond::class),
         );
         $intent = ['sourceKey'=>$this->source, 'method'=>'standard-slot', 'castingLevel'=>1];
         $preview = $options->preview($this->caster, $intent);
@@ -264,6 +268,40 @@ final class GenericSpellEffectCastingTest extends TestCase
         ]]];
     }
 
+    public function testShepherdPreviewAndCastAgreeAndDoNotModifyCatalogue(): void
+    {
+        $character = $this->caster->getCharacter();
+        $druid = new CharacterClass('druid','Druide',8,2,SpellcastingProgressionType::Full);
+        $subclass = new \App\Entity\CharacterSubclass($druid,'shepherd','Cercle du Berger');
+        $this->em->persist($druid);
+        $this->em->persist($subclass);
+        // Keep the acquired wizard spell: the feature is not limited to druid spell sources.
+        for ($i=1; $i<=10; ++$i) {
+            $level = new CharacterClassLevel($character,$druid,$i+1,$i>=2 ? $subclass : null,5,HitPointGainMethod::Average);
+            $character->addClassLevel($level);
+            $this->em->persist($level);
+        }
+        $wolf = $this->invocationProfile('shepherd-wolf','1/4');
+        $this->em->flush();
+        $config = $this->configureInvocation();
+        $command = $this->summonCommand($config,$wolf);
+        $options = $this->service(\App\Service\SpellInvocationOptions::class);
+        $intent = ['sourceKey'=>$this->source,'method'=>'standard-slot','castingLevel'=>1];
+        $preview = $options->preview($this->caster,$intent+[
+            'selection'=>$command['invocation']['selection'],'expectedFingerprint'=>$config['fingerprint'],
+        ]);
+        self::assertSame(15,$preview['options'][0]['references'][0]['hitPoints']);
+        self::assertSame(['bonusHitPoints'=>4,'guardianHealing'=>5],$preview['options'][0]['references'][0]['shepherd']);
+        self::assertSame([12,16],$preview['selection'][0]['maximumHitPoints']);
+        $id = $this->cast($command)['cast']['invocationGroupId'];
+        $group = $this->service(\App\Service\ControlledCreatureService::class)->listForPlayer($this->caster)[0];
+        self::assertSame($id,$group['id']);
+        self::assertSame([12,16],array_column(array_column($group['creatures'],'hitPoints'),'maximum'));
+        self::assertSame(['bonusHitPoints'=>4,'guardianHealing'=>5],$group['profiles'][0]['shepherd']);
+        self::assertSame(11,$wolf->getStatBlock()['hitPoints']);
+        self::assertTrue($this->cast($command)['replayed']);
+    }
+
     public function testInvocationIsAtomicAndReplayDoesNotDuplicateOrPayAgain(): void
     {
         $wolf=$this->invocationProfile('summon-wolf','1/4');
@@ -307,6 +345,292 @@ final class GenericSpellEffectCastingTest extends TestCase
         self::assertNotNull($this->db->fetchOne('SELECT ended_at FROM controlled_creature_group WHERE id=?',[$id]));
         self::assertFalse($this->view($this->caster)['hasControlledCreatures']);
         self::assertSame(['ended','ended'],$this->db->fetchFirstColumn('SELECT presence FROM controlled_creature WHERE creature_group_id=? ORDER BY id',[$id]));
+    }
+
+    public function testNecromancyRenewalPreservesIndividualsAndIsReplaySafe(): void
+    {
+        $profile = $this->invocationProfile('fixture-zombi','1/4');
+        $profile->classify(\App\Enum\CreatureType::Undead,[]);
+        $this->spell->setConcentration(false);
+        $this->em->flush();
+        $owner = $this->caster->getCharacter()->getCampaign()->getOwner();
+        $configuration = $this->service(\App\Service\SpellInvocationConfiguration::class);
+        $previous = $configuration->editor($this->spell->getId(),$owner,true);
+        $rule = array_replace($this->invocationRule(), ['kind'=>'controlled','durationMinutes'=>1440,'concentrationEnd'=>'none']);
+        $rule['options'][0] = array_replace($rule['options'][0],['quantity'=>1,'quantityMode'=>'up-to','maximumChallengeRating'=>null,'creatureTypes'=>['undead'],'referenceSlugs'=>['fixture-zombi']]);
+        $rule['options'][] = array_replace($rule['options'][0],['key'=>'renew','label'=>'Renouveler','action'=>'renew','quantity'=>4]);
+        $config = $configuration->save($this->spell->getId(),$owner,true,['rule'=>$rule,'expectedFingerprint'=>$previous['fingerprint']]);
+        $command = $this->command(); unset($command['targetCharacterIds']);
+        $command['invocation'] = ['fingerprint'=>$config['fingerprint'],'selection'=>['optionKey'=>'choice','entries'=>[['referenceId'=>$profile->getId(),'quantity'=>1]]]];
+        $created = $this->cast($command);
+        $group = $created['cast']['invocationGroupId'];
+        $id = (int)$this->db->fetchOne('SELECT id FROM controlled_creature WHERE creature_group_id=?',[$group]);
+        $this->db->executeStatement('UPDATE controlled_creature SET name=?,current_hit_points=5 WHERE id=?',['Pépito',$id]);
+        $command = $this->command(); unset($command['targetCharacterIds']);
+        $command['invocation'] = ['fingerprint'=>$config['fingerprint'],'selection'=>['optionKey'=>'renew','entries'=>[],'creatureIds'=>[$id]]];
+        $bad = $command; $bad['invocation']['selection']['creatureIds'] = [$id+10000];
+        try { $this->cast($bad); self::fail('Foreign creature renewed.'); }
+        catch (\Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException) {}
+        self::assertSame(1,$this->caster->getState()['resources'][0]['currentValue']);
+        $renewed = $this->cast($command);
+        self::assertSame([$id],$renewed['cast']['invocationRenewedCreatureIds']);
+        self::assertSame('Pépito',$this->db->fetchOne('SELECT name FROM controlled_creature WHERE id=?',[$id]));
+        self::assertSame(5,(int)$this->db->fetchOne('SELECT current_hit_points FROM controlled_creature WHERE id=?',[$id]));
+        self::assertSame(1,(int)$this->db->fetchOne('SELECT control_renewal_count FROM controlled_creature WHERE id=?',[$id]));
+        self::assertSame(1,(int)$this->db->fetchOne('SELECT count(*) FROM controlled_creature_group'));
+        self::assertTrue($this->cast($command)['replayed']);
+        self::assertSame(1,(int)$this->db->fetchOne('SELECT control_renewal_count FROM controlled_creature WHERE id=?',[$id]));
+        self::assertSame(0,$this->caster->getState()['resources'][0]['currentValue']);
+    }
+
+    public function testOptionalInvocationCanPayWithoutCreatingACreature(): void
+    {
+        $this->spell->setConcentration(false);
+        $this->em->flush();
+        $owner = $this->caster->getCharacter()->getCampaign()->getOwner();
+        $configuration = $this->service(\App\Service\SpellInvocationConfiguration::class);
+        $previous = $configuration->editor($this->spell->getId(),$owner,true);
+        $rule = array_replace($this->invocationRule(), ['kind'=>'controlled','durationMinutes'=>null,'concentrationEnd'=>'none']);
+        $rule['options'][] = array_replace($rule['options'][0],['key'=>'skip','label'=>'Aucun mort-vivant','action'=>'skip','quantity'=>0,
+            'maximumChallengeRating'=>null,'creatureTypes'=>[]]);
+        $config = $configuration->save($this->spell->getId(),$owner,true,['rule'=>$rule,'expectedFingerprint'=>$previous['fingerprint']]);
+        $command = $this->command(); unset($command['targetCharacterIds']);
+        $command['invocation'] = ['fingerprint'=>$config['fingerprint'],'selection'=>['optionKey'=>'skip','entries'=>[]]];
+        self::assertTrue($this->cast($command)['cast']['invocationSkipped']);
+        self::assertSame(0,(int)$this->db->fetchOne('SELECT count(*) FROM controlled_creature_group'));
+        self::assertSame(1,$this->caster->getState()['resources'][0]['currentValue']);
+        self::assertTrue($this->cast($command)['replayed']);
+        self::assertSame(1,$this->caster->getState()['resources'][0]['currentValue']);
+    }
+
+    public function testWeightedInvocationPreviewAndCastAgreeAndCreateOnlySelectedIndividuals(): void
+    {
+        $owner = $this->caster->getCharacter()->getCampaign()->getOwner();
+        $tiny = $this->invocationProfile('fixture-object-tiny',null);
+        $huge = $this->invocationProfile('fixture-object-huge',null);
+        foreach ([[$tiny,'Tiny',20],[$huge,'Huge',80]] as [$profile,$size,$hp]) {
+            $profile->classify(\App\Enum\CreatureType::Construct,[]);
+            $profile->edit($profile->getSlug(),$profile->getSlug(),null,null,array_replace($profile->getStatBlock(),
+                ['size'=>$size,'hitPoints'=>$hp,'hitDice'=>null]));
+        }
+        $this->em->flush();
+        $configuration = $this->service(\App\Service\SpellInvocationConfiguration::class);
+        $old = $configuration->editor($this->spell->getId(),$owner,true);
+        $rule = $this->invocationRule();
+        $rule['durationMinutes'] = 1; $rule['concentrationEnd'] = 'end';
+        $rule['options'][0] = array_replace($rule['options'][0],[
+            'quantity'=>10,'quantityMode'=>'budget','quantityPerLevel'=>2,'sizeCosts'=>['Tiny'=>1,'Huge'=>8],
+            'creatureTypes'=>['construct'],'maximumChallengeRating'=>null,
+            'referenceSlugs'=>[$tiny->getSlug(),$huge->getSlug()],
+        ]);
+        $saved = $configuration->save($this->spell->getId(),$owner,true,['rule'=>$rule,'expectedFingerprint'=>$old['fingerprint']]);
+        $options = $this->service(\App\Service\SpellInvocationOptions::class);
+        $intent = ['sourceKey'=>$this->source,'method'=>'standard-slot','castingLevel'=>1];
+        $preview = $options->preview($this->caster,$intent);
+        self::assertSame('budget',$preview['options'][0]['quantityMode']);
+        self::assertSame(10,$preview['options'][0]['quantity']);
+        $costs = array_column($preview['options'][0]['references'],'selectionCost','id');
+        self::assertSame(1,$costs[$tiny->getId()]);
+        self::assertSame(8,$costs[$huge->getId()]);
+        $selection = ['optionKey'=>'choice','entries'=>[
+            ['referenceId'=>$tiny->getId(),'quantity'=>3],['referenceId'=>$huge->getId(),'quantity'=>1],
+        ]];
+        $command = $this->command(); unset($command['targetCharacterIds']);
+        $command['invocation'] = ['fingerprint'=>$saved['fingerprint'],'selection'=>$selection];
+        try { $this->cast($command); self::fail('Over-budget cast accepted.'); }
+        catch (\Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException) {}
+        self::assertSame(2,$this->caster->getState()['resources'][0]['currentValue']);
+        self::assertSame(0,(int)$this->db->fetchOne('SELECT COUNT(*) FROM controlled_creature_group'));
+        $selection['entries'][0]['quantity'] = 1;
+        $valid = $options->preview($this->caster,$intent+['selection'=>$selection,'expectedFingerprint'=>$saved['fingerprint']]);
+        self::assertEqualsCanonicalizing([[20],[80]],array_column($valid['selection'],'maximumHitPoints'));
+        $command['invocation']['selection'] = $selection;
+        $result = $this->cast($command);
+        $id = $result['cast']['invocationGroupId'];
+        self::assertEqualsCanonicalizing([20,80],array_map('intval',$this->db->fetchFirstColumn('SELECT current_hit_points FROM controlled_creature WHERE creature_group_id=?',[$id])));
+        self::assertSame(1,$this->caster->getState()['resources'][0]['currentValue']);
+    }
+
+    public function testSpiritVariantsUseServerCastingLevelAndPreserveChosenProfile(): void
+    {
+        $character = $this->caster->getCharacter();
+        $owner = $character->getCampaign()->getOwner();
+        $class = $character->getClassLevels()->first()->getCharacterClass();
+        foreach ([2,3] as $number) {
+            $level = new CharacterClassLevel($character,$class,$number,null,4,HitPointGainMethod::Average);
+            $character->addClassLevel($level); $this->em->persist($level);
+        }
+        $state = $this->caster->getState();
+        $state['resources'][] = ['id'=>'spell-slot-2','currentValue'=>2];
+        $this->caster->setState($state);
+        $scaling = ['baseLevel'=>1,'hitPointsPerLevel'=>10,'armorClassPerLevel'=>1,
+            'multiattack'=>'none','useCasterAttackBonus'=>true,'useCasterSaveDc'=>true];
+        $mist = $this->invocationProfile('fixture-mist',null);
+        $earth = $this->invocationProfile('fixture-earth',null);
+        foreach ([$mist,$earth] as $profile) {
+            $profile->setSpiritScaling($scaling);
+            $feature = new \App\Entity\CharacterFeatureDefinition($profile->getSlug().'-trait', 'Trait '.$profile->getSlug());
+            $feature->setDescription('Capacité propre à cette variante.');
+            $this->em->persist($feature);
+            $profile->replaceFeatures([$feature]);
+            $weapon = new \App\Entity\BeastNaturalWeapon($profile);
+            $weapon->edit('Frappe','melee',0,[['dice'=>'1d6+3','type'=>'force','perLevel'=>1]],'',0);
+            $profile->addNaturalWeapon($weapon);
+            $this->em->persist($weapon);
+        }
+        $this->em->flush();
+        $configuration = $this->service(\App\Service\SpellInvocationConfiguration::class);
+        $old = $configuration->editor($this->spell->getId(),$owner,true);
+        $rule = $this->invocationRule();
+        $rule['options'][0] = array_replace($rule['options'][0],['profileMode'=>'spirit','quantity'=>1,
+            'maximumChallengeRating'=>null,'referenceSlugs'=>[$mist->getSlug(),$earth->getSlug()]]);
+        $saved = $configuration->save($this->spell->getId(),$owner,true,['rule'=>$rule,'expectedFingerprint'=>$old['fingerprint']]);
+        $options = $this->service(\App\Service\SpellInvocationOptions::class);
+        $intent = ['sourceKey'=>$this->source,'method'=>'standard-slot','castingLevel'=>2];
+        $preview = $options->preview($this->caster,$intent);
+        $byId = array_column($preview['options'][0]['references'],null,'id');
+        self::assertCount(2,$byId);
+        $selected = $byId[$earth->getId()];
+        self::assertSame('Trait fixture-mist',$byId[$mist->getId()]['features'][0]['name']);
+        self::assertSame('Trait fixture-earth',$selected['features'][0]['name']);
+        self::assertSame(21,$selected['hitPoints']);
+        self::assertSame(14,$selected['armorClass']);
+        self::assertNull($selected['hitDice']);
+        self::assertIsInt($selected['spirit']['spellAttackBonus']);
+        self::assertIsInt($selected['spirit']['spellSaveDc']);
+        self::assertSame($selected['spirit']['spellAttackBonus'],$selected['naturalWeapons'][0]['attackBonus']);
+        self::assertSame('1d6+4',$selected['naturalWeapons'][0]['damageComponents'][0]['dice']);
+        $command = $this->command(null,['castingLevel'=>2]);
+        unset($command['targetCharacterIds']);
+        $command['invocation'] = ['fingerprint'=>$saved['fingerprint'],'selection'=>[
+            'optionKey'=>'choice','entries'=>[['referenceId'=>$earth->getId(),'quantity'=>1]]]];
+        $result = $this->cast($command);
+        $id = $result['cast']['invocationGroupId'];
+        $profiles = json_decode($this->db->fetchOne('SELECT profiles FROM controlled_creature_group WHERE id=?',[$id]),true,512,JSON_THROW_ON_ERROR);
+        self::assertCount(1,$profiles);
+        $snapshot = $profiles[$earth->getId()];
+        self::assertEquals($selected['spirit'],$snapshot['spirit']);
+        self::assertSame(21,$snapshot['statBlock']['hitPoints']);
+        self::assertSame('1d6+4',$snapshot['naturalWeapons'][0]['damageComponents'][0]['dice']);
+        self::assertSame('Trait fixture-earth',$snapshot['features'][0]['name']);
+        self::assertSame(21,(int)$this->db->fetchOne('SELECT current_hit_points FROM controlled_creature WHERE creature_group_id=?',[$id]));
+        self::assertSame(11,$earth->getStatBlock()['hitPoints']);
+        self::assertSame('1d6+3',$earth->getNaturalWeapons()->first()->toArray()['damageComponents'][0]['dice']);
+        self::assertSame(1,$this->caster->getState()['resources'][1]['currentValue']);
+    }
+
+    public function testFamiliarPreviewReplacementRecallAndZeroHp(): void
+    {
+        $this->spell->setConcentration(false);
+        $standard = $this->invocationProfile('familiar-owl','0');
+        $standard->setFamiliarEligibility('standard');
+        $chain = $this->invocationProfile('familiar-quasit','1');
+        $chain->classify(\App\Enum\CreatureType::Fiend,['demon']);
+        $chain->setFamiliarEligibility('chain');
+        $this->invocationProfile('untagged-fixture','0');
+        $this->em->flush();
+        $owner = $this->caster->getCharacter()->getCampaign()->getOwner();
+        $configuration = $this->service(\App\Service\SpellInvocationConfiguration::class);
+        $previous = $configuration->editor($this->spell->getId(),$owner,true);
+        $rule = array_replace($this->invocationRule(), ['kind'=>'familiar','durationMinutes'=>null,'concentrationEnd'=>'none']);
+        $rule['options'][0] = array_replace($rule['options'][0], [
+            'quantity'=>1,'maximumChallengeRating'=>null,'creatureTypes'=>['beast','fiend'],
+        ]);
+        $config = $configuration->save($this->spell->getId(),$owner,true,['rule'=>$rule,'expectedFingerprint'=>$previous['fingerprint']]);
+        $options = $this->service(\App\Service\SpellInvocationOptions::class);
+        $intent = ['sourceKey'=>$this->source,'method'=>'standard-slot','castingLevel'=>1];
+        self::assertSame([$standard->getId()],array_column($options->preview($this->caster,$intent)['options'][0]['references'],'id'));
+        $command = function ($reference) use ($config): array {
+            $command = $this->command();
+            unset($command['targetCharacterIds']);
+            return $command + ['invocation'=>['fingerprint'=>$config['fingerprint'],'selection'=>[
+                'optionKey'=>'choice','entries'=>[['referenceId'=>$reference->getId(),'quantity'=>1]],
+            ]]];
+        };
+        $first = $this->cast($command($standard))['cast']['invocationGroupId'];
+        $creatures = $this->service(\App\Service\ControlledCreatureService::class);
+        $group = $creatures->listForPlayer($this->caster)[0];
+        $id = $group['creatures'][0]['id'];
+        self::assertTrue($group['creatures'][0]['canSetPresence']);
+        self::assertNull($group['durationMinutes']);
+        self::assertNull($group['concentrationId']);
+        $absent = $creatures->actForPlayer($this->caster,$first,$id,['revision'=>$group['revision'],'action'=>'set-presence','presence'=>'absent']);
+        self::assertSame('absent',$absent['creatures'][0]['presence']);
+        self::assertTrue($this->view($this->caster)['hasControlledCreatures']);
+        $recalled = $creatures->actForPlayer($this->caster,$first,$id,['revision'=>$absent['revision'],'action'=>'set-presence','presence'=>'present']);
+        self::assertSame('present',$recalled['creatures'][0]['presence']);
+        $this->reject($command($chain),'Une créature sélectionnée est indisponible ou inadmissible.');
+        self::assertNull($this->db->fetchOne('SELECT ended_at FROM controlled_creature_group WHERE id=?',[$first]));
+        self::assertSame(1,$this->caster->getState()['resources'][0]['currentValue']);
+        // Real resolved feature (also used for normal selected Pact choices).
+        $feature = new \App\Entity\CharacterFeatureDefinition('pact-of-the-chain','Pacte de la chaîne');
+        $this->em->persist($feature);
+        $this->em->persist(new \App\Entity\CharacterFeatureAssignment($this->caster->getCharacter(),$feature));
+        $this->em->flush();
+        self::assertSame([$chain->getId(),$standard->getId()],array_column($options->preview($this->caster,$intent)['options'][0]['references'],'id'));
+        $secondCommand = $command($chain);
+        $second = $this->cast($secondCommand)['cast']['invocationGroupId'];
+        self::assertNotSame($first,$second);
+        self::assertNotNull($this->db->fetchOne('SELECT ended_at FROM controlled_creature_group WHERE id=?',[$first]));
+        self::assertSame('ended',$this->db->fetchOne('SELECT presence FROM controlled_creature WHERE id=?',[$id]));
+        self::assertTrue($this->cast($secondCommand)['replayed']);
+        self::assertSame(0,$this->caster->getState()['resources'][0]['currentValue']);
+        $groups = $creatures->listForPlayer($this->caster);
+        self::assertCount(1,$groups);
+        $group = $groups[0];
+        self::assertSame($second,$group['id']);
+        $ended = $creatures->actForPlayer($this->caster,$second,$group['creatures'][0]['id'],['revision'=>$group['revision'],'action'=>'damage','amount'=>100]);
+        self::assertNotNull($ended['endedAt']);
+        self::assertFalse($this->view($this->caster)['hasControlledCreatures']);
+    }
+
+    public function testSteedBondSurvivesZeroHpAndRecallsSameCreatureOnlyThroughCast(): void
+    {
+        $mount = $this->invocationProfile('fixture-steed','1/4');
+        $this->spell->setConcentration(false);
+        $this->em->flush();
+        $owner = $this->caster->getCharacter()->getCampaign()->getOwner();
+        $configuration = $this->service(\App\Service\SpellInvocationConfiguration::class);
+        $previous = $configuration->editor($this->spell->getId(),$owner,true);
+        $rule = array_replace($this->invocationRule(), ['kind'=>'mount','durationMinutes'=>null,'concentrationEnd'=>'none','zeroHp'=>'manual']);
+        $rule['options'][0] = array_replace($rule['options'][0],['quantity'=>1,'maximumChallengeRating'=>null,'referenceSlugs'=>['fixture-steed'],'mountType'=>'fey']);
+        $config = $configuration->save($this->spell->getId(),$owner,true,['rule'=>$rule,'expectedFingerprint'=>$previous['fingerprint']]);
+        $command = $this->command(); unset($command['targetCharacterIds']);
+        $selection = ['optionKey'=>'choice','entries'=>[['referenceId'=>$mount->getId(),'quantity'=>1]]];
+        $command['invocation'] = ['fingerprint'=>$config['fingerprint'],'selection'=>$selection];
+        $groupId = $this->cast($command)['cast']['invocationGroupId'];
+        $service = $this->service(\App\Service\ControlledCreatureService::class);
+        $group = $service->listForPlayer($this->caster)[0];
+        $id = $group['creatures'][0]['id'];
+        self::assertSame('fey',$group['profiles'][0]['creatureType']);
+        self::assertSame(6,$group['profiles'][0]['statBlock']['abilities']['int']);
+        $group = $service->actForPlayer($this->caster,$groupId,$id,['revision'=>$group['revision'],'action'=>'rename','name'=>'Éclair']);
+        $group = $service->actForPlayer($this->caster,$groupId,$id,['revision'=>$group['revision'],'action'=>'damage','amount'=>100]);
+        self::assertNull($group['endedAt']);
+        self::assertSame('absent',$group['creatures'][0]['presence']);
+        self::assertFalse($group['creatures'][0]['canSetPresence']);
+        self::assertTrue($this->view($this->caster)['hasControlledCreatures']);
+        $intent=['sourceKey'=>$this->source,'method'=>'standard-slot','castingLevel'=>1];
+        $preview=$this->service(\App\Service\SpellInvocationOptions::class)->preview($this->caster,$intent);
+        self::assertSame('recall-mount-'.$groupId,$preview['options'][0]['key']);
+        self::assertSame('Éclair',$preview['options'][0]['references'][0]['name']);
+        self::assertNull($preview['options'][0]['references'][0]['hitDice']);
+        $second=$this->command(); unset($second['targetCharacterIds']);
+        $second['invocation']=['fingerprint'=>$config['fingerprint'],'selection'=>array_replace($selection,['optionKey'=>'recall-mount-'.$groupId])];
+        $wrong=$second; $wrong['invocation']['selection']=$selection;
+        $this->reject($wrong,'Le choix du destrier lié a changé. Rechargez les choix.');
+        self::assertSame(1,$this->caster->getState()['resources'][0]['currentValue']);
+        self::assertSame($groupId,$this->cast($second)['cast']['invocationGroupId']);
+        $group=$service->listForPlayer($this->caster)[0];
+        self::assertSame($id,$group['creatures'][0]['id']);
+        self::assertSame('Éclair',$group['creatures'][0]['name']);
+        self::assertSame('present',$group['creatures'][0]['presence']);
+        self::assertSame(11,$group['creatures'][0]['hitPoints']['current']);
+        self::assertSame(0,$this->caster->getState()['resources'][0]['currentValue']);
+        self::assertTrue($this->cast($second)['replayed']);
+        self::assertSame(1,(int)$this->db->fetchOne('SELECT count(*) FROM controlled_creature_group'));
+        $service->endForPlayer($this->caster,$groupId,['revision'=>$group['revision']]);
+        self::assertFalse($this->view($this->caster)['hasControlledCreatures']);
     }
 
     public function testInvocationReleaseAndZeroHpPreserveIndependentIndividuals(): void

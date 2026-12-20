@@ -33,6 +33,20 @@ final class MetamagicReceiptTest extends TestCase
         }
     }
 
+    public function testInvocationRenewalAndSkipReceiptsAreHistoricalAndIdempotent(): void
+    {
+        foreach ([
+            [['optionKey'=>'create','entries'=>[['referenceId'=>8,'quantity'=>1]]],['invocationGroupId'=>1],6],
+            [['optionKey'=>'renew','entries'=>[],'creatureIds'=>[9,4]],['invocationRenewedCreatureIds'=>[4,9]],7],
+            [['optionKey'=>'skip','entries'=>[]],['invocationSkipped'=>true],7],
+        ] as [$selection,$result,$version]) {
+            $command = $this->command()+['invocation'=>['fingerprint'=>str_repeat('a',64),'selection'=>$selection]];
+            $receipt = SpellCastReceipts::create($command,$this->cast()+$result);
+            self::assertSame($version,$receipt['version']);
+            self::assertSame('identical',SpellCastReceipts::compare([SpellCastReceipts::STATE_KEY=>[$command['requestId']=>$receipt]],$command));
+        }
+    }
+
     public function testMalformedMetamagicCommandsAreRejected(): void
     {
         foreach ([null, 1, [], ['metamagic-subtle-spell'], '', 'subtle', str_repeat('x', 200)] as $value) {

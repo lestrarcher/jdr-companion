@@ -38,6 +38,22 @@ describe('Spell invocation rule editor',()=>{
     fixture.componentRef.setInput('spell',{id:4,level:4,name:'Spell renamed',origin:'OFFICIAL',hasInvocationRule:true});
     fixture.detectChanges();http.expectNone(url);
   });
+  it('saves an explicit size budget and additive progression',()=>{
+    mount();editor.configure();
+    const option=editor.draft.options[0];
+    option.label='Objets';option.quantity=10;option.quantityPerLevel=2;
+    option.creatureTypes=['construct'];option.referenceSlugsText='tiny-object, huge-object';
+    editor.setQuantityMode(option,'budget');
+    editor.setSizeCost(option,'Huge',8); editor.setSizeCost(option,'Small',null);
+    editor.save();
+    const request=http.expectOne({method:'PUT',url});
+    const rule=request.request.body.rule;
+    expect(rule.options[0]).toMatchObject({quantity:10,quantityMode:'budget',quantityPerLevel:2,
+      sizeCosts:{Tiny:1,Medium:2,Large:4,Huge:8},referenceSlugs:['tiny-object','huge-object']});
+    expect(rule.options[0].sizeCosts.Small).toBeUndefined();
+    request.flush({...unloaded,rule,fingerprint:'b'.repeat(64)});
+    fixture.detectChanges();expect(editor.dirty()).toBe(false);
+  });
   it('does not allow rule writes for readonly or unsaved spells',()=>{
     mount({...unloaded,editable:false});editor.configure();editor.save();expect(editor.draft).toBeNull();
     http.expectNone({method:'PUT',url});
