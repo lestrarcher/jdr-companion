@@ -96,3 +96,7 @@ button:disabled,input:disabled,select:disabled { opacity:.45; cursor:not-allowed
   .reference { grid-template-columns:minmax(0,1fr); }
   .quantity { justify-self:end; }
 }
+.spirit-details { grid-column:1 / -1; border-top:1px solid var(--inv-border); padding-top:.45rem; min-width:0; }
+.spirit-details summary { color:var(--inv-accent); font-size:.84rem; cursor:pointer; }
+.spirit-details p { margin:.4rem 0 0; overflow-wrap:anywhere; }
+.spirit-details .facts { margin-top:.4rem; }

@@ -206,7 +206,7 @@ export class PlayerSpells implements OnInit, OnChanges {
         this.castCompleted.emit(response);
         this.view.update(view => view ? { ...view, spells: response.spells, revision: response.revision } : null);
         this.pendingCast.set(null); this.castChoice.set(''); this.castUncertain.set(false);
-        this.castSuccess.set(`${pending.name} · ${pending.source} : lancement confirmé${response.replayed ? ' (déjà enregistré)' : ''}.${response.cast?.invocationGroupId ? ' Consultez l’onglet Créatures.' : ''}`);
+        this.castSuccess.set(`${pending.name} · ${pending.source} : lancement confirmé${response.replayed ? ' (déjà enregistré)' : ''}.${response.cast?.invocationGroupId ? ' Consultez l’onglet Créatures.' : response.cast?.invocationRenewedCreatureIds ? ' Contrôle renouvelé sur '+response.cast.invocationRenewedCreatureIds.length+' créature(s).' : ''}`);
         this.castSaving.set(false); this.casting.emit(false);
       },
       error: (error: HttpErrorResponse) => {

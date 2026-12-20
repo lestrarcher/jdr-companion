@@ -13,7 +13,7 @@ import { CreatureEntryDraft, hitDiceBounds, integerIn, newCreatureRequestId, new
 
 type Selection = {groupId: number; creatureId: number};
 type EndConfirmation = {groupId: number; creatureId: number | null; revision: number; label: string};
-const KINDS: Record<CreatureGroupKind, string> = {companion: 'Compagnon', summon: 'Invocation', controlled: 'Créature contrôlée'};
+const KINDS: Record<CreatureGroupKind, string> = {companion: 'Compagnon', familiar: 'Familier', mount: 'Destrier', summon: 'Invocation', controlled: 'Créature contrôlée'};
 const PRESENCE: Record<CreaturePresence, string> = {present: 'Présente', absent: 'Absente', ended: 'Terminée'};
 const CONTROL: Record<CreatureControl, string> = {player: 'Joueur', gm: 'MJ', independent: 'Indépendante'};
 const ABILITIES = [{key: 'str', label: 'FOR'}, {key: 'dex', label: 'DEX'}, {key: 'con', label: 'CON'}, {key: 'int', label: 'INT'}, {key: 'wis', label: 'SAG'}, {key: 'cha', label: 'CHA'}];
@@ -246,6 +246,14 @@ export class ControlledCreatures {
   protected hpAction(action: 'damage' | 'heal' | 'temporary-hp'): void {
     const amount = this.amount();
     if (integerIn(amount, action === 'temporary-hp' ? 0 : 1, 100000)) this.act({action, amount});
+  }
+  protected guardianHeal(): void {
+    const creature = this.selectedCreature();
+    const healing = this.selectedProfile()?.shepherd?.guardianHealing;
+    if (healing && creature?.presence === 'present' && creature.hitPoints
+      && creature.hitPoints.current > 0 && creature.hitPoints.current < creature.hitPoints.maximum) {
+      this.act({action:'heal',amount:healing});
+    }
   }
   protected rename(): void {
     const name = this.renameValue().trim();

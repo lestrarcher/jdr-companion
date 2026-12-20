@@ -36,7 +36,7 @@ final class BeastFeatureAdminController extends AbstractController
         foreach ($this->beasts->catalogue($this->getUser(), $scope) as $beast) {
             if (!$beast->isAccessibleTo($this->getUser())) continue;
             if ($scope !== 'all' && $beast->getOrigin()->value !== strtoupper($scope)) continue;
-            $beasts[] = ['id' => $beast->getId(), 'slug' => $beast->getSlug(), 'name' => $beast->getName() ?? $beast->getSlug(), 'imageFilename' => $beast->getImageFilename(), 'origin' => $beast->getOrigin()->value, 'creatureType' => $beast->getCreatureType()->value, 'creatureSubtypes' => $beast->getCreatureSubtypes()];
+            $beasts[] = ['id' => $beast->getId(), 'slug' => $beast->getSlug(), 'name' => $beast->getName() ?? $beast->getSlug(), 'imageFilename' => $beast->getImageFilename(), 'origin' => $beast->getOrigin()->value, 'creatureType' => $beast->getCreatureType()->value, 'creatureSubtypes' => $beast->getCreatureSubtypes(), 'familiarEligibility' => $beast->getFamiliarEligibility(), 'spiritTemplate' => $beast->getSpiritScaling() !== null];
             foreach ($beast->getFeatures() as $link) if (\App\Service\ReferenceVisibility::allows($link->getDefinition(), $beast->getOwner())) $links[] = ['beastId' => $beast->getId(), 'featureId' => $link->getDefinition()->getId()];
         }
         $definitions = $this->em->getRepository(CharacterFeatureDefinition::class)->findBy(['visible' => true], ['name' => 'ASC']);

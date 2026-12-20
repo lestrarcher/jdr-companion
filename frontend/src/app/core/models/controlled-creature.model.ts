@@ -1,4 +1,4 @@
-export type CreatureGroupKind = 'companion' | 'summon' | 'controlled';
+export type CreatureGroupKind = 'companion' | 'familiar' | 'mount' | 'summon' | 'controlled';
 export type CreaturePresence = 'present' | 'absent' | 'ended';
 export type CreatureControl = 'player' | 'gm' | 'independent';
 
@@ -38,7 +38,20 @@ export interface ControlledCreatureSpell {
   higherLevels: string | null;
   usage: {kind: 'at-will'} | {kind: 'limited'; maximum: number; recharge: string | null} | {kind: 'configured'} | null;
 }
+export interface SpiritCombatSnapshot {
+  castingLevel: number;
+  attackCount: number | null;
+  spellAttackBonus: number | null;
+  spellSaveDc: number | null;
+}
+export interface ShepherdInvocationBenefits {
+  bonusHitPoints: number;
+  guardianHealing: number | null;
+}
 export interface ControlledCreatureProfile extends ControlledCreatureReference {
+  spirit?: SpiritCombatSnapshot;
+  casterAttackDamageBonus?: number;
+  shepherd?: ShepherdInvocationBenefits;
   statBlock: {
     armorClass: number;
     hitPoints: number;
@@ -70,6 +83,7 @@ export interface ControlledCreature {
   control: CreatureControl;
   hitPoints: {current: number; maximum: number; temporary: number} | null;
   canEdit: boolean;
+  controlRenewalCount?: number;
   canSetControl: boolean;
   canSetPresence: boolean;
   canEnd: boolean;
@@ -94,6 +108,7 @@ export interface ControlledCreatureGroup {
   source: {type: string; label: string; key: string | null; castId: string | null; castingLevel: number | null};
   concentrationId: string | null;
   concentrationActive?: boolean;
+  renewableControl?: boolean;
   concentrationEndPolicy?: 'none' | 'manual' | 'end' | 'release';
   zeroHpPolicy?: 'manual' | 'end';
   durationMinutes: number | null;

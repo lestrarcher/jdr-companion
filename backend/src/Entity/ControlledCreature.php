@@ -44,6 +44,9 @@ class ControlledCreature
     #[ORM\Column]
     private int $temporaryHitPoints = 0;
 
+    #[ORM\Column(options: ['default'=>0])]
+    private int $controlRenewalCount = 0;
+
     #[ORM\Column(length: 16, enumType: ControlledCreaturePresence::class)]
     private ControlledCreaturePresence $presence = ControlledCreaturePresence::Present;
 
@@ -79,6 +82,31 @@ class ControlledCreature
     public function getCurrentHitPoints(): int { return $this->currentHitPoints; }
     public function getTemporaryHitPoints(): int { return $this->temporaryHitPoints; }
     public function getPresence(): ControlledCreaturePresence { return $this->presence; }
+    public function getControlRenewalCount(): int { return $this->controlRenewalCount; }
+    public function renewControl(): void
+    {
+        $this->assertMutable();
+        if ($this->creatureGroup->getRenewalSpellId() === null || $this->control !== ControlledCreatureControl::Player
+            || $this->presence !== ControlledCreaturePresence::Present || $this->currentHitPoints < 1) throw new \LogicException('Control cannot be renewed.');
+        ++$this->controlRenewalCount;
+        $this->creatureGroup->touch();
+    }
+    public function recallMount(): void
+    {
+        $this->assertMutable();
+        if ($this->creatureGroup->getMountSpellId() === null || $this->control !== ControlledCreatureControl::Player) throw new \LogicException('Mount cannot be recalled.');
+        $this->presence = ControlledCreaturePresence::Present;
+        $this->currentHitPoints = $this->maximumHitPoints;
+        $this->temporaryHitPoints = 0;
+        $this->creatureGroup->touch();
+    }
+    public function dismissMount(): void
+    {
+        $this->assertMutable();
+        if ($this->creatureGroup->getMountSpellId() === null) throw new \LogicException('No mount bond.');
+        $this->presence = ControlledCreaturePresence::Absent;
+        $this->temporaryHitPoints = 0;
+    }
     public function getControl(): ControlledCreatureControl { return $this->control; }
     public function isEnded(): bool { return $this->presence === ControlledCreaturePresence::Ended; }
 

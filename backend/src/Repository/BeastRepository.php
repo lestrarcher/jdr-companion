@@ -24,7 +24,7 @@ class BeastRepository extends ServiceEntityRepository
     public function wildShapeCatalogue(User $owner): array
     {
         return ReferenceVisibility::scope($this->catalogueQuery(), 'b', $owner)
-            ->andWhere('b.creatureType = :type')->setParameter('type', CreatureType::Beast->value)
+            ->andWhere('b.spiritScaling IS NULL')->andWhere('b.creatureType = :type')->setParameter('type', CreatureType::Beast->value)
             ->getQuery()->getResult();
     }
     /** MJ-only selection, without hydrating all catalogue associations. */

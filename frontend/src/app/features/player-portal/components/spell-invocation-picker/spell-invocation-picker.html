@@ -3,6 +3,11 @@
   @if (loading()) { <p role="status">Recherche des créatures admissibles…</p> }
   @if (error()) { <p role="alert">{{ error() }}</p><button type="button" [disabled]="locked()" (click)="retry()">Réessayer</button> }
   @if (preview(); as result) {
+    @if (result.kind === 'mount' && !result.notice) { <p>Choisissez une nature puis la forme de votre destrier.</p> }
+    @if (result.notice) { <p>{{ result.notice }}</p> }
+    @if (result.kind === 'familiar') {
+      <p>Un nouveau familier remplace le précédent, même s’il est temporairement absent.</p>
+    }
     @if (!result.canChoose) {
       <p>Le choix des créatures appartient au MJ. Demandez-lui de résoudre ce lancement. Aucun emplacement n’a été dépensé.</p>
     } @else {
@@ -11,18 +16,30 @@
           <select [value]="selectedKey()" (change)="select($any($event.target).value)" [disabled]="locked()">
             <option value="" disabled>Choisir une option</option>
             @for (candidate of result.options; track candidate.key) {
-              <option [value]="candidate.key">{{ candidate.label }} · {{ candidate.quantity }} créature(s) · FP {{ candidate.maximumChallengeRating ?? 'libre' }}</option>
+              <option [value]="candidate.key">{{ optionLabel(candidate) }}</option>
             }
           </select>
         </label>
       }
       @if (option(); as selected) {
-        <div class="summary"><strong>{{ selected.label }}</strong><span class="selection-total" [class.complete]="total() === selected.quantity" aria-live="polite">{{ total() }} / {{ selected.quantity }} sélectionnée(s)</span></div>
-        @if (selected.references.length === 0) {
-          <p role="alert">Aucune fiche complète ne correspond à cette option. Le MJ doit compléter le bestiaire.</p>
+        <div class="summary"><strong>{{ selected.label }}</strong>@if (selected.action !== 'skip') {<span class="selection-total" [class.complete]="validQuantity()" aria-live="polite">{{ total() }} / {{ selected.quantity }} {{ selected.quantityMode === 'budget' ? 'points utilisés' : 'sélectionnée(s)' }}</span>}</div>
+        @if (selected.quantityMode === 'budget') { <p>Combinez les profils selon leur coût, sans dépasser le budget.</p> }
+        @if (selected.action === 'skip') {
+          <p>Le sort est lancé sans créer de créature.</p>
+        } @else if (selected.references.length === 0) {
+          @if (selected.action === 'renew') { <p>Aucune créature admissible encore sous votre contrôle.</p> } @else {
+          <p role="alert">Aucune fiche complète ne correspond à cette option. Le MJ doit compléter le bestiaire.</p> }
         } @else {
           @if (selected.references.length > 6) {
             <label>Rechercher une créature<input type="search" [value]="filter()" (input)="filter.set($any($event.target).value)" [disabled]="locked()" /></label>
+          }
+          @if (challengeRatings().length > 1) {
+            <label>Facteur de puissance
+              <select aria-label="Filtrer par FP" [value]="fpFilter()" (change)="fpFilter.set($any($event.target).value)" [disabled]="locked()">
+                <option value="">Tous les FP</option>
+                @for (fp of challengeRatings(); track fp) { <option [value]="fp">FP {{ fp }}</option> }
+              </select>
+            </label>
           }
           <div class="references">
             @for (ref of visible(); track ref.id) {
@@ -32,10 +49,16 @@
                     (error)="imageFailed($event)" loading="lazy" decoding="async" />
                   <div class="identity-text">
                     <strong>{{ ref.name }}</strong>
+                    @if (ref.groupName) { <small>{{ ref.groupName }}</small> }
                     <div class="facts">
-                      <span class="rating">FP {{ ref.challengeRating ?? '—' }}</span>
+                      @if (ref.spirit) { <span class="rating">Niv. {{ ref.spirit.castingLevel }}</span> } @else if (selected.quantityMode === 'budget') { <span class="rating">{{ ref.selectionCost }} pt{{ ref.selectionCost === 1 ? '' : 's' }}</span> } @else if (ref.challengeRating !== null) { <span class="rating">FP {{ ref.challengeRating }}</span> }
                       <span>CA {{ ref.armorClass }}</span>
-                      <span>{{ ref.hitPoints }} PV moyens</span>
+                      <span>@if (ref.currentHitPoints !== undefined) { {{ ref.currentHitPoints }} / }{{ ref.hitPoints }} PV{{ ref.hitDice ? ' moyens' : '' }}</span>
+                      @if (ref.shepherd; as shepherd) {
+                        @if (shepherd.bonusHitPoints > 0) { <span>Berger : +{{ shepherd.bonusHitPoints }} PV inclus</span> }
+                        <span>Armes naturelles magiques</span>
+                      }
+                      @if (ref.casterAttackDamageBonus !== undefined) { <span>Attaque et dégâts : {{ ref.casterAttackDamageBonus >= 0 ? '+' : '' }}{{ ref.casterAttackDamageBonus }}</span> }
                     </div>
                   </div>
                 </div>
@@ -45,18 +68,44 @@
                     [attr.aria-label]="'Quantité de ' + ref.name" [disabled]="locked()" (change)="changeQuantity(ref,$any($event.target))" />
                   <button type="button" [attr.aria-label]="'Ajouter ' + ref.name" [disabled]="locked() || (counts()[ref.id] ?? 0) >= maximum(ref)" (click)="setQuantity(ref, (counts()[ref.id] ?? 0)+1)">+</button>
                 </div>
+                @if (ref.spirit; as spirit) {
+                  <details class="spirit-details">
+                    <summary>Capacités et attaques</summary>
+                    <div class="facts">
+                      @if (spirit.attackCount !== null) { <span>{{ spirit.attackCount }} attaque(s)</span> }
+                      @if (spirit.spellAttackBonus !== null) { <span>Attaque du sort : {{ spirit.spellAttackBonus >= 0 ? '+' : '' }}{{ spirit.spellAttackBonus }}</span> }
+                      @if (spirit.spellSaveDc !== null) { <span>DD {{ spirit.spellSaveDc }}</span> }
+                    </div>
+                    @for (feature of (ref.features ?? []); track feature.id) {
+                      <p><strong>{{ feature.name }}</strong> @if (feature.description) { · {{ feature.description }} }</p>
+                    }
+                    @for (trait of (ref.traits ?? []); track $index) {
+                      <p><strong>{{ trait.translatedName || trait.name }}</strong> · {{ trait.translatedDescription || trait.description || trait.desc }}</p>
+                    }
+                    @for (weapon of (ref.naturalWeapons ?? []); track $index) {
+                      <p><strong>{{ weapon.name }}</strong> @if (weapon.attackBonus !== null) { · {{ weapon.attackBonus >= 0 ? '+' : '' }}{{ weapon.attackBonus }} }
+                        @for (part of weapon.damageComponents; track $index) { · {{ part.dice }} {{ damageLabel(part.type ?? '') }} }
+                        @if (weapon.description) { · {{ weapon.description }} }
+                      </p>
+                    }
+                    @for (action of (ref.actions ?? []); track $index) {
+                      <p><strong>{{ action.translatedName || action.name }}</strong> · {{ action.translatedDescription || action.description || action.desc }}</p>
+                    }
+                  </details>
+                }
                 @if (counts()[ref.id] > 0 && diceBounds(ref.hitDice); as bounds) {
                   <label class="roll">Dés de vie physiques (facultatif, sans modificateur : {{ bounds.min }} à {{ bounds.max }})
+                    @if (ref.shepherd?.bonusHitPoints) { <small>Le bonus du Berger s’ajoute automatiquement au résultat.</small> }
                     <input type="text" [value]="rolls()[ref.id] ?? ''" [disabled]="locked()" (input)="setRoll(ref,$any($event.target).value)" [placeholder]="'Un total par créature, ou vide pour les PV moyens'" />
                   </label>
                 }
               </div>
-            } @empty { <p>Aucune créature correspondant à la recherche.</p> }
+            } @empty { <p>Aucune créature correspondant aux filtres.</p> }
           </div>
-          @if (total() === selected.quantity && !choice()) { <p role="alert">Vérifiez les totaux de dés de vie : un total valide pour chaque individu, ou laissez vide.</p> }
+          @if (validQuantity() && !choice()) { <p role="alert">Vérifiez les totaux de dés de vie : un total valide pour chaque individu, ou laissez vide.</p> }
         }
       }
-      @if (result.durationMinutes !== null) { <p class="duration">Durée indicative : {{ result.durationMinutes }} min.</p> }
+      @if (result.durationMinutes !== null) { <p class="duration">@if (result.durationMinutes === 1440 && result.kind === 'controlled') { Contrôle : 24 h en jeu (suivi manuel). } @else { Durée indicative : {{ result.durationMinutes }} min. }</p> }
     }
   }
 </section>

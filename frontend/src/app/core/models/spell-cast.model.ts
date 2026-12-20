@@ -91,6 +91,8 @@ export function availableSpellCastMethods(spell: PlayerSpell | undefined): Avail
 
 export interface SpellCastResult {
   invocationGroupId?: number;
+  invocationRenewedCreatureIds?: number[];
+  invocationSkipped?: boolean;
   metamagics?: Pick<SpellMetamagic, 'key' | 'poolSlug' | 'cost'>[];
   metamagic?: Pick<SpellMetamagic, 'key' | 'poolSlug' | 'cost'>;
   source: {
@@ -139,6 +141,7 @@ export function createSpellCastCommand(intent: Omit<SpellCastCommand, 'requestId
     ...(intent.invocation ? { invocation: Object.freeze({
       fingerprint: intent.invocation.fingerprint,
       selection: Object.freeze({ optionKey: intent.invocation.selection.optionKey,
+        ...(intent.invocation.selection.creatureIds ? { creatureIds: Object.freeze([...intent.invocation.selection.creatureIds]) } : {}),
         entries: Object.freeze(intent.invocation.selection.entries.map(entry => Object.freeze({
           referenceId: entry.referenceId, quantity: entry.quantity,
           ...(entry.rolledHitPoints ? { rolledHitPoints: Object.freeze([...entry.rolledHitPoints]) } : {}),

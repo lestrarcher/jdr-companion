@@ -37,3 +37,6 @@ article > label { margin:1rem 0; }
   .actions button { flex:1 1 100%; }
   .row { align-items:stretch; }
 }
+.spirit-toggle { display:flex; flex-direction:row; align-items:center; gap:.5rem; margin:.6rem 0; }
+.spirit-toggle input { width:auto; }
+.spirit-settings { border:1px solid var(--admin-border,rgba(201,168,95,.3)); padding:.75rem; margin:.75rem 0; }

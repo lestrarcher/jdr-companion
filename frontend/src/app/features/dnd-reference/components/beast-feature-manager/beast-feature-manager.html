@@ -12,7 +12,7 @@
     <div class="beast-manager__beasts">
       @for (beast of filteredBeasts(); track beast.id) {
         <button type="button" class="beast-manager__beast" [class.beast-manager__beast--selected]="selectedBeast() === beast.id" (click)="selectBeast(beast.id)">
-          <strong>{{ beast.name }}</strong><small>{{ typeLabel(beast.creatureType) }}@if (beast.creatureSubtypes.length) { · {{ beast.creatureSubtypes.join(", ") }} }</small>
+          <strong>{{ beast.name }}</strong><small>{{ typeLabel(beast.creatureType) }}@if (beast.creatureSubtypes.length) { · {{ beast.creatureSubtypes.join(", ") }} } @if (beast.spiritTemplate) { · Esprit évolutif } @if (beast.familiarEligibility === 'standard') { · Familier } @if (beast.familiarEligibility === 'chain') { · Familier (Chaîne) }</small>
         </button>
       } @empty { <p class="empty-state">Aucune créature trouvée.</p> }
     </div>

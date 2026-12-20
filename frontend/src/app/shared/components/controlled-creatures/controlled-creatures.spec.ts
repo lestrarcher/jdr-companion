@@ -100,6 +100,26 @@ describe('Controlled creatures panel', () => {
     http.expectNone(req=>req.url.includes('/spells'));
   });
 
+  it('shows the shepherd bonus and applies guardian healing to the selected creature only', () => {
+    mount(); panel.choose(group(),group().creatures[0]); panel.reload();
+    const updated = group();
+    updated.profiles = [{...profile,shepherd:{bonusHitPoints:4,guardianHealing:5}}];
+    updated.creatures[0].hitPoints = {current:7,maximum:15,temporary:0};
+    http.expectOne(playerUrl).flush({groups:[updated]}); fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('+4 PV inclus');
+    expect(fixture.nativeElement.textContent).toContain('comptent comme magiques');
+    const button = Array.from(fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>)
+      .find(b=>b.textContent?.includes('Esprit gardien (+5 PV)'))!;
+    expect(button.disabled).toBe(false);
+    button.click();
+    const req = http.expectOne(playerUrl+'/5/creatures/10/actions');
+    expect(req.request.body).toEqual({action:'heal',amount:5,revision:1});
+    updated.revision = 2;
+    updated.creatures[0].hitPoints.current = 12;
+    req.flush({group:updated}); fixture.detectChanges();
+    expect(panel.groups()[0].creatures.map((c:ControlledCreature)=>c.hitPoints?.current)).toEqual([12,11]);
+  });
+
   it('cancels the old read and refreshes on conflict without resending damage', () => {
     mount(); panel.choose(group(),group().creatures[0]); panel.reload();
     const old = http.expectOne(playerUrl);

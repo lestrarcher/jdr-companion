@@ -46,6 +46,12 @@ describe('Shared casting dialog', () => {
       ]}]};
     request.flush(preview);fixture.detectChanges();
     expect(c.canConfirm()).toBe(false);
+    const fp = fixture.nativeElement.querySelector('[aria-label="Filtrer par FP"]') as HTMLSelectElement;
+    expect(Array.from(fp.options, option => option.value)).toEqual(['', '5', '1/8']);
+    fp.value = '1/8'; fp.dispatchEvent(new Event('change')); fixture.detectChanges();
+    expect(fixture.nativeElement.querySelectorAll('.invocation-picker .reference')).toHaveLength(1);
+    expect(fixture.nativeElement.querySelector('.invocation-picker .reference strong').textContent).toContain('Démon sans image');
+    fp.value = ''; fp.dispatchEvent(new Event('change')); fixture.detectChanges();
     const cards = fixture.nativeElement.querySelectorAll('.invocation-picker .reference') as NodeListOf<HTMLElement>;
     expect([...cards].map(card => card.querySelector('.identity-text strong')!.textContent!.trim()))
       .toEqual(['Démon de test','Démon sans image']);
@@ -57,6 +63,9 @@ describe('Shared casting dialog', () => {
     fixture.nativeElement.querySelector('[aria-label="Ajouter Démon de test"]').click();fixture.detectChanges();
     expect(cards[0].classList.contains('reference--selected')).toBe(true);
     expect(cards[1].classList.contains('reference--selected')).toBe(false);
+    fp.value = '1/8'; fp.dispatchEvent(new Event('change')); fixture.detectChanges();
+    expect(fixture.nativeElement.querySelectorAll('.invocation-picker .reference')).toHaveLength(2);
+    expect(fixture.nativeElement.querySelector('.invocation-picker .reference--selected strong').textContent).toContain('Démon de test');
     expect(c.canConfirm()).toBe(true);
     const roll=fixture.nativeElement.querySelector('.invocation-picker .roll input') as HTMLInputElement;
     roll.value='1';roll.dispatchEvent(new Event('input'));fixture.detectChanges();expect(c.canConfirm()).toBe(false);
@@ -73,6 +82,76 @@ describe('Shared casting dialog', () => {
       options:[{...preview.options[0],references:[]}]});
     fixture.detectChanges();expect(c.canConfirm()).toBe(false);
     expect(fixture.nativeElement.textContent).toContain('choix des créatures appartient au MJ');
+    http.verify();
+  });
+
+  it('shows spirit variants and their scaled attacks without requesting physical HP rolls',()=>{
+    TestBed.configureTestingModule({providers:[provideHttpClient(),provideHttpClientTesting()]});
+    const http=TestBed.inject(HttpTestingController);
+    const entry=spell('acquisition:4',[method('pact-slot',4)]);
+    entry.details!.hasInvocationRule=true;
+    const fixture=TestBed.createComponent(SpellCastDialog),c=fixture.componentInstance;
+    fixture.componentRef.setInput('spell',entry);fixture.componentRef.setInput('sources',[entry]);
+    fixture.componentRef.setInput('accessToken','token');fixture.detectChanges();
+    const request=http.expectOne('/api/public/characters/token/spells/invocation-options');
+    const template={creatureType:'elemental',creatureSubtypes:[],challengeRating:null,armorClass:15,hitPoints:40,hitDice:null,imageUrl:null,
+      spirit:{castingLevel:4,attackCount:2,spellAttackBonus:8,spellSaveDc:16}};
+    const preview={fingerprint:'a'.repeat(64),sourceKey:'acquisition:4',castingLevel:4,kind:'summon',durationMinutes:60,
+      selectionMode:'player',concentrationEnd:'end',zeroHp:'end',canChoose:true,selection:null,
+      options:[{key:'one',label:'Un esprit',profileMode:'spirit',quantity:1,maximumChallengeRating:null,references:[
+        {...template,id:8,name:'Esprit de brume',features:[{id:1,name:'Ailes de brume',description:'Vol'}]},
+        {...template,id:9,name:'Esprit de pierre',features:[{id:2,name:'Peau de roche',description:'Protection'}],
+          naturalWeapons:[{name:'Frappe',attackBonus:8,damageComponents:[{dice:'1d8+6',type:'force'}],description:''}]}
+      ]}]};
+    request.flush(preview);fixture.detectChanges();
+    const cards=fixture.nativeElement.querySelectorAll('.invocation-picker .reference') as NodeListOf<HTMLElement>;
+    expect(cards).toHaveLength(2);
+    expect(cards[0].textContent).toContain('Ailes de brume');
+    expect(cards[0].textContent).not.toContain('Peau de roche');
+    expect(cards[1].textContent).toContain('Peau de roche');
+    expect(cards[1].textContent).toContain('1d8+6');
+    expect(cards[1].textContent).toContain('40 PV');
+    expect(cards[1].textContent).not.toContain('PV moyens');
+    fixture.nativeElement.querySelector('[aria-label="Ajouter Esprit de pierre"]').click();fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.invocation-picker .roll input')).toBeNull();
+    expect(c.canConfirm()).toBe(true);
+    const done=vi.fn();c.confirmed.subscribe(done);c.confirm();
+    expect(done).toHaveBeenLastCalledWith({sourceKey:'acquisition:4',method:'pact-slot',castingLevel:4,
+      invocation:{fingerprint:preview.fingerprint,selection:{optionKey:'one',entries:[{referenceId:9,quantity:1}]}}});
+    http.verify();
+  });
+
+  it('enforces a mixed size budget and allows a partial selection',()=>{
+    TestBed.configureTestingModule({providers:[provideHttpClient(),provideHttpClientTesting()]});
+    const http=TestBed.inject(HttpTestingController);
+    const entry=spell('acquisition:4',[method('standard-slot',5)]);
+    entry.level=5; entry.details!.hasInvocationRule=true;
+    const fixture=TestBed.createComponent(SpellCastDialog),c=fixture.componentInstance;
+    fixture.componentRef.setInput('spell',entry);fixture.componentRef.setInput('sources',[entry]);
+    fixture.componentRef.setInput('accessToken','token');fixture.detectChanges();
+    const ref={creatureType:'construct',creatureSubtypes:[],challengeRating:null,hitDice:null,imageUrl:null};
+    const preview={fingerprint:'a'.repeat(64),sourceKey:'acquisition:4',castingLevel:5,kind:'summon',durationMinutes:1,
+      selectionMode:'player',concentrationEnd:'end',zeroHp:'end',canChoose:true,selection:null,
+      options:[{key:'objects',label:'Objets animés',quantity:10,quantityMode:'budget',maximumChallengeRating:null,references:[
+        {...ref,id:8,name:'Objet TP',armorClass:18,hitPoints:20,selectionCost:1},
+        {...ref,id:9,name:'Objet TG',armorClass:10,hitPoints:80,selectionCost:8}
+      ]}]};
+    http.expectOne('/api/public/characters/token/spells/invocation-options').flush(preview);fixture.detectChanges();
+    const button=(label:string)=>fixture.nativeElement.querySelector('[aria-label="'+label+'"]') as HTMLButtonElement;
+    expect(c.canConfirm()).toBe(false);
+    button('Ajouter Objet TG').click();fixture.detectChanges();
+    expect(c.canConfirm()).toBe(true);
+    expect(button('Ajouter Objet TG').disabled).toBe(true);
+    expect(fixture.nativeElement.querySelector('.selection-total').textContent).toContain('8 / 10');
+    button('Ajouter Objet TP').click();fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.selection-total').textContent).toContain('9 / 10');
+    button('Ajouter Objet TP').click();fixture.detectChanges();
+    expect(button('Ajouter Objet TP').disabled).toBe(true);
+    expect(fixture.nativeElement.querySelector('.selection-total').textContent).toContain('10 / 10');
+    expect(fixture.nativeElement.querySelector('.invocation-picker .roll input')).toBeNull();
+    const done=vi.fn();c.confirmed.subscribe(done);c.confirm();
+    expect(done).toHaveBeenLastCalledWith({sourceKey:'acquisition:4',method:'standard-slot',castingLevel:5,
+      invocation:{fingerprint:preview.fingerprint,selection:{optionKey:'objects',entries:[{referenceId:8,quantity:2},{referenceId:9,quantity:1}]}}});
     http.verify();
   });
 

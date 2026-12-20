@@ -42,7 +42,7 @@ final readonly class ControlledCreatureService
 
     public function referenceOptions(Character $character): array
     {
-        $references = array_filter($this->beasts->controlledReferences($character->getCampaign()->getOwner()), ControlledCreatureProfiles::isComplete(...));
+        $references = array_filter($this->beasts->controlledReferences($character->getCampaign()->getOwner()), static fn ($reference) => $reference->getSpiritScaling() === null && ControlledCreatureProfiles::isComplete($reference));
         return array_values(array_map($this->serializer->referenceOption(...), $references));
     }
 
@@ -68,6 +68,7 @@ final readonly class ControlledCreatureService
             $references = [];
             $snapshots = [];
             foreach ($this->beasts->lockControlledReferences($character->getCampaign()->getOwner(), $ids) as $reference) {
+                if ($reference->getSpiritScaling() !== null) throw new UnprocessableEntityHttpException('Invoquez cet esprit via un sort configuré.');
                 $references[$reference->getId()] = $reference;
                 $snapshots[$reference->getId()] = $this->profiles->capture($reference);
             }
@@ -149,21 +150,31 @@ final readonly class ControlledCreatureService
             if ($creature->isEnded()) throw new ConflictHttpException('Cette créature n’est plus active.');
             if ($state !== null) {
                 if (!ControlledCreatureSerializer::playerCanSee($creature) || $command['action'] === 'set-control'
-                    || ($command['action'] === 'set-presence' && $group->getKind() !== ControlledCreatureKind::Companion)) {
+                    || ($command['action'] === 'set-presence' && !in_array($group->getKind(), [ControlledCreatureKind::Companion, ControlledCreatureKind::Familiar, ControlledCreatureKind::Mount], true))) {
                     throw new AccessDeniedHttpException('Cette action est réservée au MJ.');
                 }
             }
             $value = $command['value'];
+            $mount = $group->getKind() === ControlledCreatureKind::Mount;
+            if ($mount && $command['action'] === 'set-presence' && ($value !== 'absent' || $creature->getPresence() !== ControlledCreaturePresence::Present)) {
+                throw new UnprocessableEntityHttpException('Relancez le sort pour rappeler votre destrier.');
+            }
+            if ($mount && $creature->getPresence() !== ControlledCreaturePresence::Present && in_array($command['action'],['damage','heal','temporary-hp'],true)) {
+                throw new UnprocessableEntityHttpException('Le destrier est absent.');
+            }
             switch ($command['action']) {
                 case 'damage': $creature->damage($value); break;
                 case 'heal': $creature->heal($value); break;
                 case 'temporary-hp': $creature->setTemporaryHitPoints($value); break;
                 case 'rename': $creature->rename($value); break;
-                case 'set-presence': $creature->setPresence(ControlledCreaturePresence::from($value)); break;
+                case 'set-presence': if ($mount) $creature->dismissMount(); else $creature->setPresence(ControlledCreaturePresence::from($value)); break;
                 case 'set-control': $creature->setControl(ControlledCreatureControl::from($value)); break;
                 case 'end': $creature->end(); break;
             }
-            if ($command['action'] === 'damage' && $group->getZeroHpPolicy() === 'end' && $creature->getCurrentHitPoints() === 0) $creature->end();
+            if ($command['action'] === 'damage' && $creature->getCurrentHitPoints() === 0) {
+                if ($mount) $creature->dismissMount();
+                elseif ($group->getZeroHpPolicy() === 'end') $creature->end();
+            }
             $group->endIfEmpty();
             $group->touch();
             $this->stopEmptyInvocation($group,$state);

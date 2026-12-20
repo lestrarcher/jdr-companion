@@ -51,10 +51,12 @@ final class ControlledCreatureSerializer
                 'presence'=>$creature->getPresence()->value, 'control'=>$creature->getControl()->value,
                 'hitPoints'=>$visible ? ['current'=>$creature->getCurrentHitPoints(), 'maximum'=>$creature->getMaximumHitPoints(), 'temporary'=>$creature->getTemporaryHitPoints()] : null,
                 'canEdit'=>$editable,
-                'canSetPresence'=>$editable && ($gm || $group->getKind() === ControlledCreatureKind::Companion),
+                'canSetPresence'=>$editable && ($group->getKind() === ControlledCreatureKind::Mount
+                    ? $creature->getPresence() === \App\Enum\ControlledCreaturePresence::Present
+                    : ($gm || in_array($group->getKind(), [ControlledCreatureKind::Companion, ControlledCreatureKind::Familiar], true))),
                 'canSetControl'=>$editable && $gm,
                 'canEnd'=>$editable,
-            ];
+            ] + ($visible && $group->getRenewalSpellId() !== null ? ['controlRenewalCount'=>$creature->getControlRenewalCount()] : []);
         }
         return [
             'id'=>$group->getId(), 'name'=>$group->getName(), 'kind'=>$group->getKind()->value,
@@ -66,6 +68,7 @@ final class ControlledCreatureSerializer
             'concentrationEndPolicy'=>$group->getConcentrationEndPolicy(),
             'zeroHpPolicy'=>$group->getZeroHpPolicy(),
             'durationMinutes'=>$group->getDurationMinutes(),
+            'renewableControl'=>$group->getRenewalSpellId() !== null,
             'createdAt'=>$group->getCreatedAt()->format(DATE_ATOM),
             'endedAt'=>$group->getEndedAt()?->format(DATE_ATOM),
             'profiles'=>array_values($profiles),

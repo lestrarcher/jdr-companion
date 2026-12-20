@@ -52,6 +52,10 @@ export class SpellInvocationRuleEditor {
   protected readonly confirmRemove = signal(false);
   protected readonly creatureTypes = CREATURE_TYPES;
   protected readonly challengeRatings = FP;
+  protected readonly sizes = [
+    {key:'Tiny',label:'TP'}, {key:'Small',label:'P'}, {key:'Medium',label:'M'},
+    {key:'Large',label:'G'}, {key:'Huge',label:'TG'}, {key:'Gargantuan',label:'Gig'},
+  ];
   protected draft:RuleDraft|null = null;
   private baseline = 'null';
   private loadRequest?:Subscription;
@@ -91,10 +95,77 @@ export class SpellInvocationRuleEditor {
   protected configure():void {
     if (this.writable() && !this.draft) this.draft=blank(this.configuration()!.concentration);
   }
+  protected setKind(kind: RuleDraft['kind']): void {
+    if (!this.writable() || !this.draft) return;
+    this.draft.kind = kind;
+    if (kind !== 'mount') for (const option of this.draft.options) delete option.mountType;
+    if (kind !== 'summon') for (const option of this.draft.options) delete option.profileMode;
+    if (kind === 'mount') {
+      this.draft.durationMinutes = null;
+      this.draft.zeroHp = 'manual';
+      this.draft.quantityTiers = [];
+      this.draft.options = [
+        {...blankOption('celestial'),label:'Destrier céleste',mountType:'celestial',creatureTypes:['beast','celestial','monstrosity']},
+        {...blankOption('fey'),label:'Destrier fée',mountType:'fey',creatureTypes:['beast','celestial','monstrosity']},
+        {...blankOption('fiend'),label:'Destrier fiélon',mountType:'fiend',creatureTypes:['beast','celestial','monstrosity']},
+      ];
+    }
+    if (kind === 'familiar') {
+      this.draft.durationMinutes = null;
+      this.draft.zeroHp = 'end';
+      this.draft.quantityTiers = [];
+      this.draft.options = [{...blankOption('familiar'), label: 'Un familier', creatureTypes: CREATURE_TYPES.map(type => type.value)}];
+    }
+  }
+  protected setAction(option: OptionDraft, action: NonNullable<InvocationRuleOption['action']>): void {
+    if (!this.writable()) return;
+    if (action === 'create') {
+      delete option.action;
+      if (option.quantity === 0) option.quantity = 1;
+      return;
+    }
+    option.action = action;
+    delete option.profileMode; delete option.casterDamageBonus; delete option.sizeCosts;
+    option.maximumChallengeRating = null; option.challengeRatingPerLevel = 0;
+    if (action === 'renew') {
+      option.quantity = Math.max(1,option.quantity);
+      option.quantityMode = 'up-to';
+    } else {
+      option.quantity = 0; delete option.quantityMode; delete option.quantityPerLevel;
+      option.creatureTypes = []; option.requiredSubtypesText = ''; option.referenceSlugsText = '';
+    }
+  }
+  protected setProfileMode(option: OptionDraft, mode: 'catalogue' | 'spirit'): void {
+    if (!this.writable()) return;
+    if (mode === 'spirit') {
+      option.profileMode = 'spirit';
+      delete option.casterDamageBonus;
+      if (option.quantityMode === 'budget') this.setQuantityMode(option,'exact');
+      option.maximumChallengeRating = null;
+      option.challengeRatingPerLevel = 0;
+      if (option.creatureTypes.length === 0) option.creatureTypes = CREATURE_TYPES.map(type => type.value);
+    } else {
+      delete option.profileMode;
+    }
+  }
+  protected setQuantityMode(option: OptionDraft, mode: NonNullable<InvocationRuleOption['quantityMode']>): void {
+    if (!this.writable()) return;
+    if (mode === 'exact') delete option.quantityMode;
+    else option.quantityMode = mode;
+    if (mode === 'budget') option.sizeCosts = {Tiny:1,Small:1,Medium:2,Large:4,Huge:8};
+    else delete option.sizeCosts;
+  }
+  protected setSizeCost(option: OptionDraft, size: string, value: number | null): void {
+    if (!this.writable() || option.quantityMode !== 'budget') return;
+    const costs = {...option.sizeCosts};
+    if (value === null) delete costs[size];
+    else costs[size] = value;
+    option.sizeCosts = costs;
+  }
   protected addOption():void {
     if(!this.writable() || !this.draft || this.draft.options.length>=16) return;
     let index=1; while(this.draft.options.some(option=>option.key===`option-${index}`)) ++index;
-    this.draft.options.push(blankOption(`option-${index}`));
+    this.draft.options.push({...blankOption(`option-${index}`),...(this.draft.kind === 'mount' ? {mountType:'celestial' as const,creatureTypes:['beast','celestial','monstrosity']} : {})});
   }
   protected removeOption(index:number):void {
     if(this.writable() && this.draft && this.draft.options.length>1) this.draft.options.splice(index,1);

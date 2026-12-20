@@ -5,7 +5,7 @@ import { REFERENCE_EDITOR_SCOPE, REFERENCE_READ_ONLY, REFERENCE_VIEW_ORIGIN } fr
 import { BeastProfileEditor, BeastProfile } from './beast-profile-editor';
 import { CREATURE_TYPES, CreatureType, creatureTypeLabel } from './creature-types';
 
-type Beast = { id: number; name: string; slug: string; imageFilename: string | null; creatureType: CreatureType; creatureSubtypes: string[] };
+type Beast = { id: number; name: string; slug: string; imageFilename: string | null; creatureType: CreatureType; creatureSubtypes: string[]; familiarEligibility?: string; spiritTemplate?: boolean };
 type Feature = { id: number; name: string; description: string | null };
 type Link = { beastId: number; featureId: number };
 
@@ -43,7 +43,10 @@ export class BeastFeatureManager implements OnInit {
     const search = this.filter().trim().toLocaleLowerCase('fr');
     return this.beasts().filter(b =>
       (this.typeFilter() === 'all' || b.creatureType === this.typeFilter())
-      && [b.name, b.slug, ...b.creatureSubtypes].some(value => value.toLocaleLowerCase('fr').includes(search)));
+      && [b.name, b.slug, ...b.creatureSubtypes,
+        b.spiritTemplate ? 'esprit évolutif invocation' : '',
+        b.familiarEligibility === 'chain' ? 'familier pacte de la chaîne' : b.familiarEligibility === 'standard' ? 'familier' : '',
+      ].some(value => value.toLocaleLowerCase('fr').includes(search)));
   });
   protected readonly selectedBeastName = computed(() => this.beasts().find(b => b.id === this.selectedBeast())?.name ?? '');
   protected readonly assignedFeatures = computed(() => this.features().filter(f => this.selectedFeatures().includes(f.id)));
@@ -74,7 +77,7 @@ export class BeastFeatureManager implements OnInit {
   }
   protected profileSaved(beast: BeastProfile): void {
     if (!beast.id) return;
-    const entry = {id: beast.id, name: beast.name ?? beast.slug, slug: beast.slug, imageFilename: beast.imageFilename ?? null, creatureType: beast.creatureType ?? 'beast', creatureSubtypes: beast.creatureSubtypes ?? []};
+    const entry = {id: beast.id, name: beast.name ?? beast.slug, slug: beast.slug, imageFilename: beast.imageFilename ?? null, creatureType: beast.creatureType ?? 'beast', creatureSubtypes: beast.creatureSubtypes ?? [], familiarEligibility: beast.familiarEligibility ?? 'none', spiritTemplate: !!beast.spiritScaling};
     this.beasts.update(items => [...items.filter(b => b.id !== beast.id), entry].sort((a,b) => a.name.localeCompare(b.name, 'fr')));
     this.selectBeast(beast.id);
   }

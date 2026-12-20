@@ -12,7 +12,7 @@ final readonly class CharacterSpellCastCommandValidator
     public function __construct(private PlayerSpellDirectory $directory) {}
 
     /**
-     * @return array{valid:bool,status:string,reason:?string,source:?array,method:?string,castingLevel:?int,poolSlug:?string,cost:?int,metamagic?:array{key:string,poolSlug:string,cost:int},metamagics?:list<array{key:string,poolSlug:string,cost:int}>}
+     * @return array{valid:bool,status:string,reason:?string,source:?array,method:?string,castingLevel:?int,poolSlug:?string,cost:?int,metamagic?:array{key:string,poolSlug:string,cost:int},metamagics?:list<array{key:string,poolSlug:string,cost:int}>,spellStatistics?:array{spellAttackBonus?:?int,spellSaveDc?:?int}}
      * Revision and requestId are checked for syntax only: no session lookup, reservation or receipt.
      * Pool and cost are returned only for a validated method, exclusively from server resolution.
      */
@@ -78,6 +78,10 @@ final readonly class CharacterSpellCastCommandValidator
             else $result['metamagics'] = $metamagics;
         }
         return array_replace($result, ['valid'=>true, 'status'=>'available',
-            'poolSlug'=>$method['poolSlug'], 'cost'=>$method['cost']]);
+            'poolSlug'=>$method['poolSlug'], 'cost'=>$method['cost'],
+             'spellStatistics'=>array_intersect_key($entry,array_flip(['spellAttackBonus','spellSaveDc'])) + [
+                'abilityModifier'=>is_string($entry['castingAbility'] ?? null) && is_int($entry['spellAttackBonus'] ?? null)
+                    ? $entry['spellAttackBonus'] - $character->getProficiencyBonus() : null,
+            ]]);
     }
 }

@@ -32,6 +32,10 @@ class Beast
     /** @var list<string> */
     #[ORM\Column(type: 'json', options: ['default' => '[]'])]
     private array $creatureSubtypes = [];
+    #[ORM\Column(length: 16, options: ['default' => 'none'])]
+    private string $familiarEligibility = 'none';
+    #[ORM\Column(type: 'json', nullable: true)]
+    private ?array $spiritScaling = null;
     #[ORM\Column(length: 255, nullable: true)]
     private ?string $imageFilename = null;
     #[ORM\Column(options: ['default' => false])]
@@ -75,6 +79,19 @@ class Beast
     {
         $this->creatureType = $type;
         $this->creatureSubtypes = $subtypes;
+        $this->markCustomized();
+    }
+    public function getFamiliarEligibility(): string { return $this->familiarEligibility; }
+    public function setFamiliarEligibility(string $value): void
+    {
+        if (!in_array($value, ['none', 'standard', 'chain'], true)) throw new \InvalidArgumentException('Invalid familiar eligibility.');
+        $this->familiarEligibility = $value;
+        $this->markCustomized();
+    }
+    public function getSpiritScaling(): ?array { return $this->spiritScaling; }
+    public function setSpiritScaling(?array $scaling): void
+    {
+        $this->spiritScaling = $scaling;
         $this->markCustomized();
     }
     public function getImageFilename(): ?string { return $this->imageFilename; }
