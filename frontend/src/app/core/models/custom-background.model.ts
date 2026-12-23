@@ -9,8 +9,6 @@ export interface BackgroundPayload {
   slug: string;
   description: string | null;
   equipment: string | null;
-  featureName: string | null;
-  featureDescription: string | null;
   personalityTraits: string[];
   ideals: string[];
   bonds: string[];

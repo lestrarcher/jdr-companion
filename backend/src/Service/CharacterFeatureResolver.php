@@ -187,6 +187,12 @@ final readonly class CharacterFeatureResolver
                 && $this->hasRaceOrParent($character->getRace(), $race);
         }
 
+        $background = $rule->getCharacterBackground();
+
+        if ($background !== null) {
+            return $character->getBackground() === $background;
+        }
+
         $feat = $rule->getFeat();
 
         return $feat !== null

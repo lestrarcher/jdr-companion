@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Service;
 
-use App\Entity\{CharacterClass, CharacterSubclass, CharacterRace, Feat, ProgressionDefinition, CharacterFeatureDefinition, CharacterFeatureRule, TrackableResourceRule};
+use App\Entity\{CharacterClass, CharacterSubclass, CharacterRace, CharacterBackground, Feat, ProgressionDefinition, CharacterFeatureDefinition, CharacterFeatureRule, TrackableResourceRule};
 use Doctrine\ORM\EntityManagerInterface;
 use App\Enum\ReferenceOrigin;
 
@@ -12,7 +12,7 @@ final readonly class AdminFeatureReference
 {
     public const SOURCES = [
         'class' => 'characterClass', 'subclass' => 'characterSubclass',
-        'race' => 'characterRace', 'feat' => 'feat', 'progression' => 'progressionDefinition',
+        'race' => 'characterRace', 'background' => 'characterBackground', 'feat' => 'feat', 'progression' => 'progressionDefinition',
     ];
 
     public function __construct(private EntityManagerInterface $em) {}
@@ -99,7 +99,7 @@ final readonly class AdminFeatureReference
     public function filterOptions(): array
     {
         $options = [];
-        foreach (['class' => CharacterClass::class, 'subclass' => CharacterSubclass::class, 'race' => CharacterRace::class, 'feat' => Feat::class, 'progression' => ProgressionDefinition::class] as $type => $entity) {
+        foreach (['class' => CharacterClass::class, 'subclass' => CharacterSubclass::class, 'race' => CharacterRace::class, 'background' => CharacterBackground::class, 'feat' => Feat::class, 'progression' => ProgressionDefinition::class] as $type => $entity) {
             $query = $this->em->createQueryBuilder()->select('s.id, s.name')->from($entity, 's')->where('s.origin = :official')->setParameter('official', ReferenceOrigin::Official->value)->orderBy('s.name', 'ASC')->addOrderBy('s.id', 'ASC');
             if ($type === 'subclass') {
                 $query->addSelect('IDENTITY(s.characterClass) AS classId, c.name AS className')->join('s.characterClass', 'c')->andWhere('c.origin = :official');
@@ -139,10 +139,10 @@ final readonly class AdminFeatureReference
     private function rules(array $ids): array
     {
         if ($ids === []) return [];
-        $query = $this->em->createQueryBuilder()->select('r, c, s, sc, race, feat, p')
+        $query = $this->em->createQueryBuilder()->select('r, c, s, sc, race, feat, p, bg')
             ->from(CharacterFeatureRule::class, 'r')
             ->leftJoin('r.characterClass', 'c')->leftJoin('r.characterSubclass', 's')->leftJoin('s.characterClass', 'sc')
-            ->leftJoin('r.characterRace', 'race')->leftJoin('r.feat', 'feat')->leftJoin('r.progressionDefinition', 'p')
+            ->leftJoin('r.characterRace', 'race')->leftJoin('r.characterBackground', 'bg')->leftJoin('r.feat', 'feat')->leftJoin('r.progressionDefinition', 'p')
             ->where('r.featureDefinition IN (:ids)')->setParameter('ids', $ids)
             ->andWhere($this->officialRuleCondition())->setParameter('official', ReferenceOrigin::Official->value)
             ->orderBy('r.displayOrder', 'ASC')->addOrderBy('r.unlockLevel', 'ASC')->addOrderBy('r.id', 'ASC');
@@ -157,7 +157,7 @@ final readonly class AdminFeatureReference
     private function officialRuleCondition(): string
     {
         $conditions = ['r.origin = :official'];
-        foreach (['characterClass' => CharacterClass::class, 'characterSubclass' => CharacterSubclass::class, 'characterRace' => CharacterRace::class, 'feat' => Feat::class, 'progressionDefinition' => ProgressionDefinition::class] as $field => $entity) {
+        foreach (['characterClass' => CharacterClass::class, 'characterSubclass' => CharacterSubclass::class, 'characterRace' => CharacterRace::class, 'characterBackground' => CharacterBackground::class, 'feat' => Feat::class, 'progressionDefinition' => ProgressionDefinition::class] as $field => $entity) {
             $alias = 'official_'.$field;
             $parent = $field === 'characterSubclass' ? " JOIN $alias.characterClass official_parent" : '';
             $extra = $field === 'characterSubclass' ? ' AND official_parent.origin = :official' : '';
@@ -184,6 +184,7 @@ final readonly class AdminFeatureReference
             'class' => $ref($rule->getCharacterClass() ?? $subclass?->getCharacterClass()),
             'subclass' => $ref($subclass), 'race' => $ref($rule->getCharacterRace()), 'feat' => $ref($rule->getFeat()),
             'progression' => $ref($progression),
+            'background' => $ref($rule instanceof CharacterFeatureRule ? $rule->getCharacterBackground() : null),
             'sourceType' => $rule instanceof CharacterFeatureRule ? $rule->sourceType() : match (true) {
                 $rule->getCharacterClass() !== null => 'class', $subclass !== null => 'subclass',
                 $rule->getCharacterRace() !== null => 'race', default => 'feat',

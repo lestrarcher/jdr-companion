@@ -13,7 +13,7 @@ describe('Editing existing feature attributions', () => {
   it('allows a source move and a threshold without a matching stage', async () => {
     const rule = { id: 1, editable: true, origin: 'CUSTOM', feature: { id: 5, name: 'Gift' }, sourceType: 'progression', sourceId: 2, sourceName: 'Shadow', progressionThreshold: 15, unlockLevel: null, displayOrder: 0 };
     const api = { getFeatures: () => of({ features: [] }), getRules: () => of({ rules: [rule] }), updateRule: vi.fn(() => of({ rule })) };
-    const reference = { getReference: () => of({ classes: [], races: [], feats: [] }), getSubclasses: () => of({ subclasses: [] }), getProgressions: () => of({ progressions: [] }) };
+    const reference = { getReference: () => of({ classes: [], races: [], feats: [] }), getSubclasses: () => of({ subclasses: [] }), getProgressions: () => of({ progressions: [] }), getBackgrounds: () => of({ backgrounds: [] }) };
     TestBed.configureTestingModule({ imports: [FeatureRuleManager], providers: [
       provideHttpClient(), provideHttpClientTesting(),
       { provide: REFERENCE_READ_ONLY, useValue: false }, { provide: REFERENCE_VIEW_ORIGIN, useValue: 'CUSTOM' },
@@ -38,7 +38,7 @@ describe('Editing existing feature attributions', () => {
     TestBed.configureTestingModule({providers:[provideHttpClient(),provideHttpClientTesting()]});
     TestBed.overrideComponent(FeatureRuleManager, {set:{providers:[
       {provide:ReferenceFeatureEditorApiService,useValue:{getFeatures:()=>of({features}),getRules:()=>of({rules:[]})}},
-      {provide:ReferenceCatalogueEditorApiService,useValue:{getReference:()=>of({classes:[],races:[],feats:[]}),getSubclasses:()=>of({subclasses:[]}),getProgressions:()=>of({progressions:[]})}},
+      {provide:ReferenceCatalogueEditorApiService,useValue:{getReference:()=>of({classes:[],races:[],feats:[]}),getSubclasses:()=>of({subclasses:[]}),getProgressions:()=>of({progressions:[]}),getBackgrounds:()=>of({backgrounds:[]})}},
     ]}});
     const fixture = TestBed.createComponent(FeatureRuleManager);
     const http = TestBed.inject(HttpTestingController);

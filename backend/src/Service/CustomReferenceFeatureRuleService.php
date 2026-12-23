@@ -16,6 +16,7 @@ final class CustomReferenceFeatureRuleService
         'class' => ['character_class', 'character_class_id'],
         'subclass' => ['character_subclass', 'character_subclass_id'],
         'race' => ['character_race', 'character_race_id'],
+        'background' => ['character_background', 'character_background_id'],
         'feat' => ['feat', 'feat_id'],
         'progression' => ['progression_definition', 'progression_definition_id'],
     ];
@@ -91,6 +92,7 @@ final class CustomReferenceFeatureRuleService
             'class'=>'EXISTS (SELECT 1 FROM character_class_level l WHERE l.character_id=c.id AND l.character_class_id=:source)',
             'subclass'=>'EXISTS (SELECT 1 FROM character_class_level l WHERE l.character_id=c.id AND l.subclass_id=:source)',
             'race'=>'c.race_id IN (WITH RECURSIVE races AS (SELECT id FROM character_race WHERE id=:source UNION SELECT r.id FROM character_race r JOIN races p ON r.parent_race_id=p.id) SELECT id FROM races)',
+            'background'=>'c.background_id = :source',
             'feat'=>'EXISTS (SELECT 1 FROM character_feat f WHERE f.character_id=c.id AND f.feat_id=:source)',
             'progression'=>'EXISTS (SELECT 1 FROM character_progression p WHERE p.character_id=c.id AND p.progression_definition_id=:source)',
         };
@@ -177,7 +179,7 @@ final class CustomReferenceFeatureRuleService
         // Same parent-first prefix as Resource/Feature CRUD. Acquisition and campaign
         // writes cannot race the usage check. No runtime writer needs to be changed.
         $this->db->executeStatement('LOCK TABLE trackable_resource_definition, character_feature_definition,
-            character_feature_rule, character_class, character_subclass, character_race, feat,
+            character_feature_rule, character_class, character_subclass, character_race, feat, character_background,
             progression_definition, campaign, "character", character_class_level, character_feat,
             character_progression IN SHARE ROW EXCLUSIVE MODE');
     }
@@ -203,6 +205,7 @@ final class CustomReferenceFeatureRuleService
             'class' => 'EXISTS (SELECT 1 FROM character_class_level a WHERE a.character_id = c.id AND a.character_class_id = :source)',
             'subclass' => 'EXISTS (SELECT 1 FROM character_class_level a WHERE a.character_id = c.id AND a.subclass_id = :source)',
             'race' => 'c.race_id IN (SELECT id FROM races)',
+            'background' => 'c.background_id = :source',
             'feat' => 'EXISTS (SELECT 1 FROM character_feat a WHERE a.character_id = c.id AND a.feat_id = :source)',
             'progression' => 'EXISTS (SELECT 1 FROM character_progression a WHERE a.character_id = c.id AND a.progression_definition_id = :source)',
         };
@@ -233,6 +236,9 @@ final class CustomReferenceFeatureRuleService
             }
         } elseif (!$this->integer($data['unlockLevel'], 1, 20) || $data['progressionThreshold'] !== null) {
             throw new BadRequestHttpException('Cette source exige un niveau entier entre 1 et 20, sans seuil.');
+        }
+        if ($data['sourceType'] === 'background' && $data['unlockLevel'] !== 1) {
+            throw new BadRequestHttpException('Une aptitude d’historique est disponible dès la création (niveau 1).');
         }
         if ($this->reference('character_feature_definition', $data['featureDefinitionId'], $owner->getId()) === null) {
             throw new BadRequestHttpException('La capacité sélectionnée est indisponible.');

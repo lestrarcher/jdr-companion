@@ -6,14 +6,14 @@
         <form method="get" action="{{ path('admin_features') }}" class="filters">
             <label class="search">Nom ou slug<input type="search" name="q" value="{{ context.q ?? '' }}" maxlength="200" placeholder="Rechercher une capacité…"></label>
             <label>Origine<select name="sourceType"><option value="">Toutes</option>
-                {% for key, label in {'class': 'Classe', 'subclass': 'Sous-classe', 'race': 'Race', 'feat': 'Don', 'progression': 'Progression'} %}
+                {% for key, label in {'class': 'Classe', 'subclass': 'Sous-classe', 'race': 'Race', 'background': 'Historique', 'feat': 'Don', 'progression': 'Progression'} %}
                     <option value="{{ key }}" {{ (context.sourceType ?? '') == key ? 'selected' : '' }}>{{ label }}</option>
                 {% endfor %}
             </select></label>
             <label>État éditorial<select name="editorial"><option value="">Tous</option>
                 {% for value, label in editorialFilters %}<option value="{{ value }}" {{ (context.editorial ?? '') == value ? 'selected' : '' }}>{{ label }}</option>{% endfor %}
             </select></label>
-            {% for key, label in {'class': 'Classe', 'subclass': 'Sous-classe', 'race': 'Race', 'feat': 'Don', 'progression': 'Progression'} %}
+            {% for key, label in {'class': 'Classe', 'subclass': 'Sous-classe', 'race': 'Race', 'background': 'Historique', 'feat': 'Don', 'progression': 'Progression'} %}
                 <label>{{ label }}<select name="{{ key }}"><option value="">Toutes / tous</option>
                     {% for option in options[key] %}
                         <option value="{{ option.id }}" {{ (context[key] ?? '') == option.id ? 'selected' : '' }}>{{ option.name }}{{ option.className is defined ? ' — ' ~ option.className : '' }}</option>

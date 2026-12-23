@@ -51,12 +51,13 @@ final class CharacterFeatureRuleRepository extends ServiceEntityRepository
     private function orderedQuery(): QueryBuilder
     {
         return $this->createQueryBuilder('rule')
-            ->addSelect('feature', 'class', 'subclass', 'race', 'feat')
+            ->addSelect('feature', 'class', 'subclass', 'race', 'feat', 'background')
             ->join('rule.featureDefinition', 'feature')
             ->leftJoin('rule.characterClass', 'class')
             ->leftJoin('rule.characterSubclass', 'subclass')
             ->leftJoin('rule.characterRace', 'race')
             ->leftJoin('rule.feat', 'feat')
+            ->leftJoin('rule.characterBackground', 'background')
             ->orderBy('rule.displayOrder', 'ASC')
             ->addOrderBy('feature.name', 'ASC');
     }

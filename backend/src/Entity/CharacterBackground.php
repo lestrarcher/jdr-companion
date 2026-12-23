@@ -31,6 +31,7 @@ class CharacterBackground
     #[ORM\Column(type: 'text', nullable: true)]
     private ?string $equipment = null;
 
+    /** Legacy snapshot; capabilities are now resolved through CharacterFeatureRule. */
     #[ORM\Column(length: 120, nullable: true)]
     private ?string $featureName = null;
 

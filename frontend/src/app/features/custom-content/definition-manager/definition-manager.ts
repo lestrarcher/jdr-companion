@@ -80,6 +80,7 @@ export class DefinitionManager {
     this.editing.set(true);
   }
   close() { if (this.busy() || !this.canDiscard()) return; this.editing.set(false); }
+  changeSourceType(value: string) { this.sourceType.set(value); if (value === 'background') this.unlockLevel.set(1); }
   valid(): boolean {
     if (this.kind() === 'features') return this.name().trim().length > 0 && this.name().length <= 150;
     if (!this.definitionId() || !this.sourceId() || !Number.isInteger(this.sourceId())) return false;

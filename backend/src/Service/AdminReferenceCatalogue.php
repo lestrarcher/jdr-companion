@@ -201,6 +201,12 @@ final readonly class AdminReferenceCatalogue
                     ->where('f.resourceDefinition = :resource')->andWhere('r.origin = :official AND f.origin = :official')
                     ->setParameter('official', ReferenceOrigin::Official->value)->setParameter('resource', $entity)->orderBy('r.id')->getQuery()->getResult();
                 foreach ($providers as $rule) {
+                    if ($rule->getCharacterBackground() !== null) {
+                        if ($rule->getCharacterBackground()->getOrigin() === ReferenceOrigin::Official) {
+                            $tables['Fournie par les historiques'][] = ['Historique' => $rule->getCharacterBackground()->getName(), 'Capacité' => $rule->getFeatureDefinition()->getName()];
+                        }
+                        continue;
+                    }
                     $sourceEntity = match ($rule->sourceType()) {
                         'class' => $rule->getCharacterClass(), 'subclass' => $rule->getCharacterSubclass(),
                         'race' => $rule->getCharacterRace(), 'feat' => $rule->getFeat(), 'progression' => $rule->getProgressionDefinition(),

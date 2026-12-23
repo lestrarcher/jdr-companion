@@ -67,12 +67,13 @@ describe('Character feature unlock levels', () => {
       feature('subclass-three', 'subclass', 3),
       feature('race-five', 'race', 5),
       feature('progression', 'progression', 1),
+      feature('background', 'background', 1),
     ]);
     fixture.detectChanges();
 
     const cards = Array.from(fixture.nativeElement.querySelectorAll('.character-feature')) as HTMLElement[];
     expect(cards.every(card => !card.textContent?.includes('Niveau'))).toBe(true);
-    for (const [index, level] of [1, 5, 3, 5, null].entries()) {
+    for (const [index, level] of [1, 5, 3, 5, null, null].entries()) {
       cards[index].click();
       fixture.detectChanges();
       const detail = fixture.nativeElement.querySelector('.features-reader__eyebrow').textContent;

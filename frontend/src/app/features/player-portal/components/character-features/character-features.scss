@@ -72,6 +72,7 @@ $muted: rgba(244, 239, 229, 0.62);
 .feature-tag--class { color: $gold; }
 .feature-tag--subclass { color: #b79ad9; }
 .feature-tag--race, .feature-tag--ancestry { color: #82acd6; }
+.feature-tag--background { color: #d3b39a; }
 .feature-tag--feat { color: #9ac99a; }
 .feature-tag--progression { color: #cf9a9a; }
 
@@ -111,8 +112,11 @@ $muted: rgba(244, 239, 229, 0.62);
 .character-feature.feature-tag--race,
 .feature-filter.feature-tag--ancestry,
 .character-feature.feature-tag--ancestry { --origin-color: #82acd6; --origin-glow: rgba(130, 172, 214, 0.12); }
+.feature-filter.feature-tag--background,
+.character-feature.feature-tag--background { --origin-color: #d3b39a; --origin-glow: rgba(211, 179, 154, 0.12); }
 .feature-filter.feature-tag--feat,
-.character-feature.feature-tag--feat { --origin-color: #9ac99a; --origin-glow: rgba(154, 201, 154, 0.12); }
+.character-feature.feature-tag--background { color: #d3b39a; }
+.feature-tag--feat { --origin-color: #9ac99a; --origin-glow: rgba(154, 201, 154, 0.12); }
 .feature-filter.feature-tag--progression,
 .character-feature.feature-tag--progression { --origin-color: #cf9a9a; --origin-glow: rgba(207, 154, 154, 0.12); }
 

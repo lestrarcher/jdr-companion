@@ -11,6 +11,7 @@ export class ReferenceCatalogueEditorApiService {
   getReference(): Observable<DndReferenceResponse> {
     return forkJoin({classes:this.getClasses(),subclasses:this.getSubclasses(),feats:this.getFeats(),races:this.http.get<RaceListResponse>(this.url('races'))}).pipe(map(r=>({classes:r.classes.classes,subclasses:r.subclasses.subclasses,feats:r.feats.feats,races:r.races.races,abilities:r.races.abilities})));
   }
+  getBackgrounds() { return this.http.get<{ backgrounds: { id: number; name: string; origin: 'OFFICIAL' | 'CUSTOM' }[] }>(`/api/reference/${this.scope}/backgrounds`); }
   getProgressions() { return this.http.get<ProgressionListResponse>(this.url('progressions')); }
   createProgression(payload: SaveProgressionPayload) {
     const { custom: _origin, ...data } = payload;

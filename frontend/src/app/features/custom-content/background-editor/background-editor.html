@@ -51,8 +51,7 @@
       </fieldset>
       <fieldset class="background-panel background-panel--feature" [disabled]="busy() || readOnly()"><legend>Aptitude et équipement</legend>
         <label>Équipement de départ<textarea name="equipment" [(ngModel)]="draft.equipment" rows="3"></textarea></label>
-        <label>Nom de l’aptitude<input name="featureName" maxlength="120" [(ngModel)]="draft.featureName"></label>
-        <label>Description de l’aptitude<textarea name="featureDescription" [(ngModel)]="draft.featureDescription" rows="4"></textarea></label>
+        <p class="hint">Les aptitudes se gèrent dans le référentiel des capacités et des attributions, en sélectionnant la source Historique.</p>
       </fieldset>
       <fieldset class="background-panel background-panel--narrative" [disabled]="busy() || readOnly()"><legend>Personnalité</legend>
         @for (category of narratives; track category.key) {
