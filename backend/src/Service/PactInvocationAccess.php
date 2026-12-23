@@ -24,12 +24,12 @@ final readonly class PactInvocationAccess
             "SELECT 1 FROM character_feature_choice c
              JOIN feature_choice_option o ON o.key = c.option_key
              JOIN character_feature_definition f ON f.id = o.feature_id
-             WHERE c.character_id = ? AND c.active = TRUE
+             WHERE c.character_id = ? AND c.active = TRUE AND (c.build_id IS NULL OR c.build_id = ?)
                AND o.group_key = 'eldritch-invocations'
                AND (f.slug IN ('eldritch-invocation-book-of-ancient-secrets', 'book-of-ancient-secrets')
                     OR lower(f.name) IN ('livre des secrets anciens', 'book of ancient secrets'))
              LIMIT 1",
-            [$character->getId()],
+            [$character->getId(), $character->getActiveBuild()?->getId()],
         );
     }
 }

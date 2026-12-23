@@ -3,7 +3,7 @@
 declare(strict_types=1);
 namespace App\Service;
 
-use App\Entity\{Character, CharacterClassLevel, User};
+use App\Entity\{CharacterBuild, CharacterFeatureRule, Character, CharacterClassLevel, User};
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
@@ -51,18 +51,18 @@ final readonly class CharacterFeatureChoices
         }
     }
 
-    public function preview(Character $character): array
+    public function preview(Character $character, ?CharacterBuild $build = null): array
     {
-        $result = $this->reader->evaluate($character, $this->features->applicableRules($character, [], false));
-        $history = $this->reader->history($character);
+        $result = $this->reader->evaluate($character, $this->features->applicableRules($character, [], false, $build), build: $build);
+        $history = $this->reader->history($character, $build);
         $grants = array_values($result['grants']);
         foreach ($grants as &$grant) {
             $grant['options'] = array_values($grant['options']);
             $grant['replacementAvailable'] = false; // Only a new class-level event or an explicit GM correction opens this.
         }
         unset($grant);
-        return ['fingerprint'=>hash('sha256', json_encode([$grants,$history,$character->getTotalLevel()], JSON_THROW_ON_ERROR)),
-            'grants'=>$grants, 'history'=>$history, 'legacyAttributions'=>$this->reader->legacyAttributions($character),
+        return ['fingerprint'=>hash('sha256', json_encode([$grants,$history,$character->getTotalLevel(),($build ?? $character->getActiveBuild())?->getId()], JSON_THROW_ON_ERROR)),
+            'grants'=>$grants, 'history'=>$history, 'legacyAttributions'=>$this->reader->legacyAttributions($character, $build),
             'pactTome'=>$this->pactTomes->view($character),
             'missing'=>array_values(array_map(static fn ($g) => $g['key'], array_filter($grants, static fn ($g) => $g['remaining'] > 0))),
             'issues'=>array_values(array_filter($result['selections'], static fn ($row, $index) => !isset($result['valid'][$index]), ARRAY_FILTER_USE_BOTH))];
@@ -82,24 +82,28 @@ final readonly class CharacterFeatureChoices
     }
 
     /** Explicit GM regularization. Nothing is inferred from existing manual assignments. */
-    public function regularize(Character $character, User $actor, string $fingerprint, array $selections, string $reason, ?int $pactTomeBookId = null): array
+    public function regularize(Character $character, User $actor, string $fingerprint, array $selections, string $reason, ?int $pactTomeBookId = null, ?CharacterBuild $build = null): array
     {
         if ($actor->getId() !== $character->getCampaign()->getOwner()->getId()) throw new \Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException();
         if (trim($reason) === '') throw new \InvalidArgumentException('Motif de régularisation requis.');
-        return $this->em->wrapInTransaction(function () use ($character,$actor,$fingerprint,$selections,$reason,$pactTomeBookId) {
+        return $this->em->wrapInTransaction(function () use ($character,$actor,$fingerprint,$selections,$reason,$pactTomeBookId,$build) {
             $this->em->lock($character, LockMode::PESSIMISTIC_WRITE);
             $this->em->refresh($character);
-            if (!hash_equals($this->preview($character)['fingerprint'], $fingerprint)) throw new ConflictHttpException('Les choix ont changé.');
-            $this->write($character, $selections, $actor, $reason, null, null);
-            $this->pactTomes->ensure($character,$this->preview($character),$pactTomeBookId);
-            $this->spells->synchronize($character);
-            foreach ($this->em->getRepository(\App\Entity\CharacterSessionState::class)->findBy(['character'=>$character]) as $state) {
-                $this->em->lock($state, LockMode::PESSIMISTIC_WRITE);
-                $this->em->refresh($state);
-                $state->setState($this->states->synchronizeResources($character, $state->getState()));
+            $build = $this->reader->build($character, $build);
+            if ($build !== $character->getActiveBuild() && $pactTomeBookId !== null) throw new \DomainException('Le rattachement du grimoire exige le build actif.');
+            if (!hash_equals($this->preview($character, $build)['fingerprint'], $fingerprint)) throw new ConflictHttpException('Les choix ont changé.');
+            $commonChanged = $this->write($character, $selections, $actor, $reason, null, null, build: $build);
+            if ($build === $character->getActiveBuild() || $commonChanged) {
+                $this->pactTomes->ensure($character,$this->preview($character),$pactTomeBookId);
+                $this->spells->synchronize($character);
+                foreach ($this->em->getRepository(\App\Entity\CharacterSessionState::class)->findBy(['character'=>$character]) as $state) {
+                    $this->em->lock($state, LockMode::PESSIMISTIC_WRITE);
+                    $this->em->refresh($state);
+                    $state->setState($this->states->synchronizeResources($character, $state->getState()));
+                }
             }
             $this->em->flush();
-            return $this->preview($character);
+            return $this->preview($character, $build);
         });
     }
 
@@ -127,12 +131,13 @@ final readonly class CharacterFeatureChoices
         $this->pactTomes->ensure($character,$after);
     }
 
-    private function write(Character $character, array $selections, ?User $actor, ?string $reason, ?CharacterClassLevel $level, ?array $newKeys, array $previouslyValid = []): void
+    private function write(Character $character, array $selections, ?User $actor, ?string $reason, ?CharacterClassLevel $level, ?array $newKeys, array $previouslyValid = [], ?CharacterBuild $build = null): bool
     {
         if (!$this->em->getConnection()->isTransactionActive()) throw new \LogicException('Transaction requise.');
         $selections = self::selections($selections);
-        $baseRules = $this->features->applicableRules($character, [], false);
-        $current = $this->reader->evaluate($character, $baseRules);
+        $build = $this->reader->build($character, $build);
+        $baseRules = $this->features->applicableRules($character, [], false, $build);
+        $current = $this->reader->evaluate($character, $baseRules, build: $build);
         $rows = $current['selections'];
         $oldRows = array_column($rows, null, 'key');
         $changed = $retired = $events = [];
@@ -143,13 +148,20 @@ final readonly class CharacterFeatureChoices
         foreach ($selections as $selection) {
             $grant = $current['grants'][$selection['grantKey']] ?? null;
             if ($grant === null || !isset($grant['options'][$selection['optionKey']]) || $selection['slot'] > $grant['choice_count']) throw new \DomainException('Droit ou option indisponible.');
+            $rule = $this->em->find(CharacterFeatureRule::class, $grant['rule_id']);
+            $buildScoped = FeatureChoiceReader::isBuildScoped($rule);
+            $scopeId = $buildScoped ? $build->getId() : null;
+            if ($buildScoped && $scopeId === null) {
+                $this->em->flush();
+                $scopeId = $build->getId();
+            }
             $event = null;
             $replaces = $selection['replacesKey'] ?? null;
             if ($replaces !== null) {
                 $old = $oldRows[$replaces] ?? null;
-                if ($old === null || isset($retired[$replaces]) || $old['grant_key'] !== $grant['key'] || (int)$old['slot'] !== $selection['slot'] || $old['option_key'] === $selection['optionKey']) throw new \DomainException('Remplacement invalide.');
+                if ($old === null || ($old['build_id'] === null ? null : (int)$old['build_id']) !== $scopeId || isset($retired[$replaces]) || $old['grant_key'] !== $grant['key'] || (int)$old['slot'] !== $selection['slot'] || $old['option_key'] === $selection['optionKey']) throw new \DomainException('Remplacement invalide.');
                 if ($level !== null) {
-                    $allowed = $this->reader->replacementAllowed($character, $grant, $level->getCharacterClass()->getSlug(), $newKeys, $current['grants']);
+                    $allowed = $this->reader->replacementAllowed($character, $grant, $level->getCharacterClass()->getSlug(), $newKeys, $current['grants'], $build);
                     if (!$allowed) throw new \DomainException('Remplacement non autorisé à ce niveau.');
                     $event = 'replace:'.($grant['replacement_event_key'] ?? $grant['group_key']).':'.$level->getPosition();
                     // Tasha requires replacing every invocation made ineligible by its
@@ -158,8 +170,8 @@ final readonly class CharacterFeatureChoices
                         && array_intersect($replacedCantrips, $grant['options'][$old['option_key']]['prerequisites']['spellsKnown'] ?? [])) {
                         $event = 'dependent:'.$replaces.':'.$level->getPosition();
                     }
-                    if (isset($events[$event]) || $this->em->getConnection()->fetchOne('SELECT 1 FROM character_feature_choice WHERE character_id=? AND event_key=?', [$character->getId(),$event])) throw new \DomainException('Droit de remplacement déjà utilisé.');
-                    $events[$event] = true;
+                    if (isset($events[($scopeId ?? 'shared').':'.$event]) || $this->em->getConnection()->fetchOne('SELECT 1 FROM character_feature_choice WHERE character_id=? AND event_key=? AND build_id IS NOT DISTINCT FROM ?::int', [$character->getId(),$event,$scopeId])) throw new \DomainException('Droit de remplacement déjà utilisé.');
+                    $events[($scopeId ?? 'shared').':'.$event] = true;
                 }
                 $retired[$replaces] = true;
                 $rows = array_values(array_filter($rows, static fn ($r) => $r['key'] !== $replaces));
@@ -168,12 +180,12 @@ final readonly class CharacterFeatureChoices
             }
             foreach ($rows as $row) if ($row['grant_key'] === $grant['key'] && (int)$row['slot'] === $selection['slot']) throw new \DomainException('Emplacement de choix occupé.');
             $key = bin2hex(random_bytes(16));
-            $row = ['key'=>$key,'grant_key'=>$grant['key'],'option_key'=>$selection['optionKey'],'slot'=>$selection['slot'],
+            $row = ['key'=>$key,'build_id'=>$scopeId,'grant_key'=>$grant['key'],'option_key'=>$selection['optionKey'],'slot'=>$selection['slot'],
                 'acquired_position'=>$level?->getPosition() ?? max(1,$character->getTotalLevel()),
                 'acquired_class_level'=>$grant['classLevel'], 'replaces_key'=>$replaces,'event_key'=>$event];
             $rows[] = $row; $changed[$key] = $row;
         }
-        $evaluated = $this->reader->evaluate($character, $baseRules, $rows);
+        $evaluated = $this->reader->evaluate($character, $baseRules, $rows, $build);
         $unique = [];
         foreach ($rows as $index => $row) {
             if (!isset($evaluated['valid'][$index])) {
@@ -196,6 +208,7 @@ final readonly class CharacterFeatureChoices
                 'provenance'=>json_encode(['grantKey'=>$grant['key'],'groupKey'=>$grant['group_key'],'sourceFeature'=>$grant['sourceFeature'],
                     'classKey'=>$grant['classKey'],'unlockLevel'=>$grant['unlockLevel']], JSON_THROW_ON_ERROR)]);
         }
+        return array_any($changed, static fn (array $row): bool => $row['build_id'] === null);
     }
 
     /** @return list<string> */

@@ -51,6 +51,7 @@ final class CharacterFeatureChoicesTest extends TestCase
             $migration->up(new \Doctrine\DBAL\Schema\Schema());
             foreach ($migration->getSql() as $query) $this->db->executeStatement(preg_replace('/^CREATE TABLE /','CREATE TEMP TABLE ',$query->getStatement()));
         }
+        \App\Tests\FeatureChoiceScopeSchema::install($this->db);
         $this->db->executeStatement('ALTER TABLE feature_spell_grant ADD enabled BOOLEAN DEFAULT TRUE, ADD casting_ability VARCHAR(10), ADD casting_rules JSONB, ADD resource_definition_id INT, ADD managed_resource_id INT');
         foreach (['character','character_feature_definition','character_feature_rule','character_feature_choice','feature_choice_group','feature_choice_option','feature_choice_grant','feature_spell_grant','character_feature_spell','post_rest_choice_definition','character_post_rest_choice_state','post_rest_choice_icon'] as $table) {
             self::assertSame('t',$this->db->fetchOne('SELECT relpersistence FROM pg_class WHERE oid=to_regclass(?)',[$table]));
@@ -1252,6 +1253,149 @@ final class CharacterFeatureChoicesTest extends TestCase
         self::assertCount(1,$this->service->preview($this->character)['history']);
         self::assertCount(1,$this->service->preview($this->character)['issues']);
     }
+    public function testTwoBuildsShareDefinitionsButNotChoicesOrReplacementBudgets(): void
+    {
+        $first = $this->character->getDefaultBuild();
+        $second = new \App\Entity\CharacterBuild($this->character, 'Second');
+        $this->em->flush();
+        $oldFirst = $this->save([$this->selection('a')])['history'][0]['key'];
+        $view = $this->service->preview($this->character, $second);
+        self::assertSame([], $view['history']);
+        $secondView = $this->service->regularize($this->character, $this->owner, $view['fingerprint'], [$this->selection('b')], 'Second choice', build: $second);
+        $oldSecond = $secondView['history'][0]['key'];
+        self::assertSame($first, $this->character->getActiveBuild());
+        self::assertArrayHasKey('a', $this->resolver->resolve($this->character, build: $first));
+        self::assertArrayNotHasKey('b', $this->resolver->resolve($this->character, build: $first));
+        self::assertArrayHasKey('b', $this->resolver->resolve($this->character, build: $second));
+        self::assertArrayNotHasKey('a', $this->resolver->resolve($this->character, build: $second));
+        $this->db->update('feature_choice_group', ['replacement'=>'class-level'], ['key'=>'family']);
+        $beforeFirst = $this->service->preview($this->character, $first);
+        $beforeSecond = $this->service->preview($this->character, $second);
+        $level = $this->addLevel();
+        $this->service->applyLevel($this->character, $level, $beforeFirst, [$this->selection('b') + ['replacesKey'=>$oldFirst]]);
+        $this->character->setActiveBuild($second);
+        $this->em->flush();
+        $this->service->applyLevel($this->character, $level, $beforeSecond, [$this->selection('a') + ['replacesKey'=>$oldSecond]]);
+        self::assertSame(2, (int) $this->db->fetchOne('SELECT count(*) FROM character_feature_choice WHERE event_key IS NOT NULL'));
+        self::assertArrayHasKey('b', $this->resolver->resolve($this->character, build: $first));
+        self::assertArrayNotHasKey('a', $this->resolver->resolve($this->character, build: $first));
+        self::assertArrayHasKey('a', $this->resolver->resolve($this->character, build: $second));
+        self::assertArrayNotHasKey('b', $this->resolver->resolve($this->character, build: $second));
+        self::assertCount(2, $this->service->preview($this->character, $first)['history']);
+        self::assertCount(2, $this->service->preview($this->character, $second)['history']);
+        // A key from the other build is never a replacement candidate.
+        $foreignKey = $this->db->fetchOne('SELECT key FROM character_feature_choice WHERE build_id=? AND active', [$first->getId()]);
+        $this->expectException(\DomainException::class);
+        $this->service->applyLevel($this->character, $level, $this->service->preview($this->character), [$this->selection('c') + ['replacesKey'=>$foreignKey]]);
+    }
+
+    public function testCommonRaceChoiceAndExplicitForeignBuildGuard(): void
+    {
+        $race = new \App\Entity\CharacterRace('shared', 'Shared');
+        $this->character->setRace($race);
+        $rule = CharacterFeatureRule::forRace($this->features['source'], $race);
+        $this->em->persist($race); $this->em->persist($rule);
+        $second = new \App\Entity\CharacterBuild($this->character, 'Second');
+        $this->em->flush();
+        $this->db->insert('feature_choice_grant', ['key'=>'shared', 'group_key'=>'family', 'rule_id'=>$rule->getId(), 'choice_count'=>1]);
+        $this->save([$this->selection('a'), $this->selection('c', 'shared')]);
+        $view = $this->service->preview($this->character, $second);
+        self::assertCount(1, $view['history']);
+        self::assertNull($view['history'][0]['build_id']);
+        self::assertArrayHasKey('c', $this->resolver->resolve($this->character, build: $second));
+        self::assertArrayNotHasKey('a', $this->resolver->resolve($this->character, build: $second));
+        $this->service->regularize($this->character, $this->owner, $view['fingerprint'], [
+            $this->selection('b', 'shared') + ['replacesKey'=>$view['history'][0]['key']],
+        ], 'Shared replacement from inactive build', build: $second);
+        foreach ([$this->character->getDefaultBuild(), $second] as $build) {
+            self::assertArrayHasKey('b', $this->resolver->resolve($this->character, build: $build));
+            self::assertArrayNotHasKey('c', $this->resolver->resolve($this->character, build: $build));
+        }
+        $foreign = new Character($this->character->getCampaign(), 'foreign', 'Foreign', Character::TYPE_PLAYER);
+        $this->expectException(\InvalidArgumentException::class);
+        $this->service->preview($this->character, $foreign->getDefaultBuild());
+    }
+
+    private function restoreUnscopedChoiceSchema(): void
+    {
+        $this->db->executeStatement('ALTER TABLE character_feature_choice DROP COLUMN build_id');
+        $this->db->executeStatement('ALTER TABLE feature_choice_legacy_rule DROP COLUMN build_id');
+        $this->db->executeStatement('CREATE UNIQUE INDEX uniq_feature_choice_slot ON character_feature_choice(character_id,grant_key,slot) WHERE active');
+        $this->db->executeStatement('CREATE UNIQUE INDEX uniq_feature_choice_event ON character_feature_choice(character_id,event_key) WHERE event_key IS NOT NULL');
+        $this->db->executeStatement('ALTER TABLE feature_choice_legacy_rule ADD PRIMARY KEY(character_id,rule_id)');
+    }
+
+    public function testScopeMigrationPreservesAcquisitionsAndLegacyRights(): void
+    {
+        $old = $this->save([$this->selection('a')])['history'][0]['key'];
+        $this->save([$this->selection('b') + ['replacesKey'=>$old]]);
+        $ruleId = $this->db->fetchOne("SELECT rule_id FROM feature_choice_grant WHERE key='first'");
+        $this->db->insert('feature_choice_legacy_rule', ['character_id'=>$this->character->getId(), 'rule_id'=>$ruleId, 'build_id'=>$this->character->getDefaultBuild()->getId()]);
+        $this->restoreUnscopedChoiceSchema();
+        $before = $this->db->fetchAllAssociative('SELECT * FROM character_feature_choice ORDER BY key');
+        \App\Tests\FeatureChoiceScopeSchema::install($this->db);
+        $after = $this->db->fetchAllAssociative('SELECT * FROM character_feature_choice ORDER BY key');
+        foreach ($after as &$row) {
+            self::assertSame($this->character->getDefaultBuild()->getId(), $row['build_id']);
+            unset($row['build_id']);
+        }
+        unset($row);
+        self::assertSame($before, $after);
+        self::assertSame($this->character->getDefaultBuild()->getId(), $this->db->fetchOne('SELECT build_id FROM feature_choice_legacy_rule'));
+    }
+
+    public function testScopeMigrationClassifiesEveryRepresentedSource(): void
+    {
+        $race = new \App\Entity\CharacterRace('scope-race', 'Race');
+        $feat = new \App\Entity\Feat('scope-feat', 'Feat');
+        $subclass = new \App\Entity\CharacterSubclass($this->class, 'scope-subclass', 'Subclass');
+        $progression = new \App\Entity\ProgressionDefinition('scope-progression', 'Progression');
+        $rules = [
+            'race'=>CharacterFeatureRule::forRace($this->features['source'], $race),
+            'feat'=>CharacterFeatureRule::forFeat($this->features['source'], $feat),
+            'subclass'=>CharacterFeatureRule::forSubclass($this->features['source'], $subclass, 1),
+            'progression'=>CharacterFeatureRule::forProgression($this->features['source'], $progression, 1),
+        ];
+        foreach ([$race, $feat, $subclass, $progression, ...array_values($rules)] as $entity) $this->em->persist($entity);
+        $this->em->flush();
+        $this->restoreUnscopedChoiceSchema();
+        foreach ($rules as $source => $rule) {
+            $this->db->insert('feature_choice_grant', ['key'=>$source, 'group_key'=>'family', 'rule_id'=>$rule->getId(), 'choice_count'=>1]);
+            $this->db->insert('character_feature_choice', ['key'=>md5($source), 'character_id'=>$this->character->getId(), 'grant_key'=>$source, 'option_key'=>'a', 'slot'=>1, 'acquired_position'=>4, 'provenance'=>'{}']);
+            $this->db->insert('feature_choice_legacy_rule', ['character_id'=>$this->character->getId(), 'rule_id'=>$rule->getId()]);
+        }
+        $before = $this->db->fetchAllAssociative('SELECT * FROM character_feature_choice ORDER BY key');
+        \App\Tests\FeatureChoiceScopeSchema::install($this->db);
+        foreach ($rules as $source => $rule) {
+            $expected = in_array($source, ['feat', 'subclass'], true) ? $this->character->getDefaultBuild()->getId() : null;
+            self::assertSame($expected, $this->db->fetchOne('SELECT build_id FROM character_feature_choice WHERE grant_key=?', [$source]));
+            self::assertSame($expected, $this->db->fetchOne('SELECT build_id FROM feature_choice_legacy_rule WHERE rule_id=?', [$rule->getId()]));
+            self::assertSame($expected !== null, FeatureChoiceReader::isBuildScoped($rule));
+        }
+        $after = $this->db->fetchAllAssociative('SELECT * FROM character_feature_choice ORDER BY key');
+        foreach ($after as &$row) unset($row['build_id']);
+        unset($row);
+        self::assertSame($before, $after);
+    }
+
+    public function testScopeMigrationRefusesContradictoryProvenanceBeforeChangingRows(): void
+    {
+        $this->save([$this->selection('a')]);
+        $this->restoreUnscopedChoiceSchema();
+        $this->db->executeStatement("UPDATE character_feature_choice SET provenance = jsonb_build_object('classKey','unknown-source')");
+        $this->db->executeStatement('SAVEPOINT scope_migration');
+        try {
+            \App\Tests\FeatureChoiceScopeSchema::install($this->db);
+            self::fail('Ambiguous provenance must not receive a scope.');
+        } catch (\Doctrine\DBAL\Exception\DriverException $exception) {
+            self::assertStringContainsString('Ambiguous choice provenance', $exception->getMessage());
+        } finally {
+            $this->db->executeStatement('ROLLBACK TO SAVEPOINT scope_migration');
+        }
+        self::assertArrayNotHasKey('build_id', $this->db->createSchemaManager()->listTableColumns('character_feature_choice'));
+        self::assertSame('unknown-source', $this->db->fetchOne("SELECT provenance->>'classKey' FROM character_feature_choice"));
+    }
+
     public function testReplacementRetainsHistoryAndConsumesOnlyOneLevelEvent(): void
     {
         $old=$this->save([$this->selection()])['history'][0]['key'];

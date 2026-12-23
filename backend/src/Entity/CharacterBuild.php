@@ -11,6 +11,7 @@ use Doctrine\ORM\Mapping as ORM;
 /** Build identity, base scores, background, feats and ASIs. */
 #[ORM\Entity]
 #[ORM\Table(name: 'character_build')]
+#[ORM\UniqueConstraint(name: 'uniq_build_character', columns: ['id', 'character_id'])]
 class CharacterBuild
 {
     public const STATUS_DRAFT = 'draft';

@@ -81,7 +81,7 @@ final class FeatureChoiceCatalogue
                 // Preserve only rights that already exist now, once. Never snapshot future level-ups.
                 $ids = $this->db->fetchFirstColumn('SELECT character_id FROM character_class_level WHERE character_class_id=(SELECT character_class_id FROM character_subclass WHERE id=?) GROUP BY character_id HAVING count(*)>=? AND bool_or(subclass_id=?)', [$subclass,$gate['level'],$subclass]);
                 $this->report['legacyPreserved'] += count($ids);
-                if ($apply) foreach ($ids as $id) $this->db->executeStatement('INSERT INTO feature_choice_legacy_rule(character_id,rule_id) VALUES (?,?) ON CONFLICT DO NOTHING', [$id,$rule['id']]);
+                if ($apply) foreach ($ids as $id) $this->db->executeStatement('INSERT INTO feature_choice_legacy_rule(character_id,rule_id,build_id) SELECT id,?,active_build_id FROM character WHERE id=? ON CONFLICT DO NOTHING', [$rule['id'],$id]);
             }
             $this->ensure('feature_choice_rule_gate', ['rule_id'=>$rule['id']], ['group_key'=>$gate['group']], $apply);
         }

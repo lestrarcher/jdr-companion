@@ -88,7 +88,7 @@ final readonly class CharacterFeatureResolver
         $rules = array_values(array_filter($this->ruleRepository->findVisibleForOwner($owner),
             fn(CharacterFeatureRule $rule): bool => ReferenceVisibility::allows($rule, $owner)
                 && $this->isRuleApplicable($character, $rule, $progressionValues, $build)));
-        $rules = $this->choices?->filterBaseRules($character, $rules) ?? $rules;
+        $rules = $this->choices?->filterBaseRules($character, $rules, $build) ?? $rules;
         foreach ($character->getId() === null ? [] : $this->entityManager->getRepository(CharacterFeatureAssignment::class)->findBy(['character' => $character]) as $assignment) {
             $definition = $assignment->getFeatureDefinition();
             if (ReferenceVisibility::allows($definition, $owner)
@@ -112,7 +112,7 @@ final readonly class CharacterFeatureResolver
                         ? $this->isRuleApplicable($character, $rule, [], $build)
                         : $character->hasProgression($rule->getProgressionDefinition()))
                     : $this->isRuleApplicable($character, $rule, [], $build))));
-        $rules = $this->choices?->filterBaseRules($character, $rules) ?? $rules;
+        $rules = $this->choices?->filterBaseRules($character, $rules, $build) ?? $rules;
         foreach ($character->getId() === null ? [] : $this->entityManager->getRepository(CharacterFeatureAssignment::class)->findBy(['character' => $character]) as $assignment) {
             if (ReferenceVisibility::allows($assignment->getFeatureDefinition(), $owner)
                 && !array_filter($rules, static fn (CharacterFeatureRule $rule): bool => $rule->getFeatureDefinition()->getId() === $assignment->getFeatureDefinition()->getId())) {

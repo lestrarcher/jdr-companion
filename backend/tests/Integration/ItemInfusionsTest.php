@@ -44,6 +44,7 @@ final class ItemInfusionsTest extends TestCase
             $migration->up(new \Doctrine\DBAL\Schema\Schema());
             foreach ($migration->getSql() as $query) $this->db->executeStatement(preg_replace('/^CREATE TABLE /','CREATE TEMP TABLE ', $query->getStatement()));
         }
+        \App\Tests\FeatureChoiceScopeSchema::install($this->db);
         $this->db->executeStatement('ALTER TABLE feature_spell_grant ADD enabled BOOLEAN DEFAULT TRUE, ADD managed_resource_id INT, ADD resource_definition_id INT');
         // Exercise the actual additive migration, confined to temporary tables/functions.
         $this->db->executeStatement('DROP TABLE pg_temp.character_item_infusion');

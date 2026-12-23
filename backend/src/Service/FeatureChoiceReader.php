@@ -11,25 +11,39 @@ final readonly class FeatureChoiceReader
 {
     public function __construct(private EntityManagerInterface $em) {}
 
-    /** Automatic option rules become choice-only; preserve explicitly snapshotted legacy rights until GM repair. */
-    public function filterBaseRules(Character $character, array $rules): array
+    public function build(Character $character, ?CharacterBuild $build = null): CharacterBuild
     {
-        $db = $this->em->getConnection();
-        $gates = $db->fetchAllKeyValue('SELECT rule_id,group_key FROM feature_choice_rule_gate');
-        $legacy = $character->getId() === null ? [] : $db->fetchFirstColumn('SELECT rule_id FROM feature_choice_legacy_rule WHERE character_id=?', [$character->getId()]);
-        $repaired = $character->getId() === null ? [] : $db->fetchFirstColumn('SELECT DISTINCT g.group_key FROM character_feature_choice c JOIN feature_choice_grant g ON g.key=c.grant_key WHERE c.character_id=? AND c.active', [$character->getId()]);
-        return array_values(array_filter($rules, static fn ($rule) => !isset($gates[$rule->getId()])
-            || (in_array($rule->getId(), $legacy) && !in_array($gates[$rule->getId()], $repaired, true))));
+        $build ??= $character->getActiveBuild();
+        if ($build === null || $build->getCharacter() !== $character) throw new \InvalidArgumentException('Build étranger ou absent.');
+        return $build;
     }
 
-    public function replacementAllowed(Character $character, array $grant, string $classKey, array $newKeys, array $grants): bool
+    public static function isBuildScoped(CharacterFeatureRule $rule): bool
+    {
+        $sources = [$rule->getCharacterClass(), $rule->getCharacterSubclass(), $rule->getFeat(), $rule->getCharacterRace(), $rule->getProgressionDefinition()];
+        if (count(array_filter($sources)) !== 1) throw new \DomainException('Provenance du choix ambiguë : portée explicite requise.');
+        return $sources[0] !== null || $sources[1] !== null || $sources[2] !== null;
+    }
+
+    /** Automatic option rules become choice-only; preserve explicitly snapshotted legacy rights until GM repair. */
+    public function filterBaseRules(Character $character, array $rules, ?CharacterBuild $build = null): array
+    {
+        $build = $this->build($character, $build);
+        $db = $this->em->getConnection();
+        $gates = $db->fetchAllKeyValue('SELECT rule_id,group_key FROM feature_choice_rule_gate');
+        $legacy = array_column($this->legacyAttributions($character, $build), 'rule_id');
+        return array_values(array_filter($rules, static fn ($rule) => !isset($gates[$rule->getId()])
+            || in_array($rule->getId(), $legacy)));
+    }
+
+    public function replacementAllowed(Character $character, array $grant, string $classKey, array $newKeys, array $grants, ?CharacterBuild $build = null): bool
     {
         if ($grant['classKey'] !== $classKey) return false;
         if ($grant['replacement'] === 'class-level') return true;
         if ($grant['replacement'] === 'grant-level' && array_filter($grants, static fn ($g) => $g['group_key'] === $grant['group_key'] && in_array($g['key'], $newKeys, true))) return true;
         foreach (json_decode($grant['replacement_windows'], true, 512, JSON_THROW_ON_ERROR) as $window) {
             if (in_array($grant['classLevel'], $window['levels'], true)
-                && $this->reasons($character, $window['prerequisites'], $grant['knownFeatures']) === []) {
+                && $this->reasons($character, $window['prerequisites'], $grant['knownFeatures'], $build) === []) {
                 foreach ($window['excludesSpellReplacementBuckets'] ?? [] as $bucket) {
                     if ($character->getId() !== null && $this->em->getConnection()->fetchOne('SELECT 1 FROM character_spell_acquisition a JOIN character_class_level l ON l.id=a.class_level_id WHERE a.character_id=? AND l.position=? AND a.replaces_id IS NOT NULL AND a.quota_bucket=? AND a.retirement_id IS NULL', [$character->getId(),$character->getTotalLevel(),$bucket])) return false;
                 }
@@ -39,26 +53,29 @@ final readonly class FeatureChoiceReader
         return false;
     }
 
-    public function history(Character $character): array
+    public function history(Character $character, ?CharacterBuild $build = null): array
     {
+        $build = $this->build($character, $build);
         if ($character->getId() === null) return [];
         return $this->em->getConnection()->fetchAllAssociative(
-            'SELECT * FROM character_feature_choice WHERE character_id=? ORDER BY created_at,key', [$character->getId()]);
+            'SELECT * FROM character_feature_choice WHERE character_id=? AND (build_id IS NULL OR build_id=?) ORDER BY created_at,key', [$character->getId(),$build?->getId()]);
     }
 
-    public function legacyAttributions(Character $character): array
+    public function legacyAttributions(Character $character, ?CharacterBuild $build = null): array
     {
+        $build = $this->build($character, $build);
         if ($character->getId() === null) return [];
-        return $this->em->getConnection()->fetchAllAssociative('SELECT l.rule_id,g.group_key,f.slug AS feature_key,f.name FROM feature_choice_legacy_rule l JOIN feature_choice_rule_gate g ON g.rule_id=l.rule_id JOIN character_feature_rule r ON r.id=l.rule_id JOIN character_feature_definition f ON f.id=r.feature_definition_id WHERE l.character_id=? AND NOT EXISTS (SELECT 1 FROM character_feature_choice c JOIN feature_choice_grant a ON a.key=c.grant_key WHERE c.character_id=l.character_id AND c.active AND a.group_key=g.group_key) ORDER BY g.group_key,f.slug', [$character->getId()]);
+        return $this->em->getConnection()->fetchAllAssociative('SELECT l.rule_id,g.group_key,f.slug AS feature_key,f.name FROM feature_choice_legacy_rule l JOIN feature_choice_rule_gate g ON g.rule_id=l.rule_id JOIN character_feature_rule r ON r.id=l.rule_id JOIN character_feature_definition f ON f.id=r.feature_definition_id WHERE l.character_id=? AND (l.build_id IS NULL OR l.build_id=?) AND NOT EXISTS (SELECT 1 FROM character_feature_choice c JOIN feature_choice_grant a ON a.key=c.grant_key WHERE c.character_id=l.character_id AND c.build_id IS NOT DISTINCT FROM l.build_id AND c.active AND a.group_key=g.group_key) ORDER BY g.group_key,f.slug', [$character->getId(),$build?->getId()]);
     }
 
-    public function evaluate(Character $character, array $baseRules, ?array $selections = null): array
+    public function evaluate(Character $character, array $baseRules, ?array $selections = null, ?CharacterBuild $build = null): array
     {
-        return $this->evaluateChoices($character, $baseRules, $selections, false);
+        return $this->evaluateChoices($character, $baseRules, $selections, false, $build);
     }
 
     private function evaluateChoices(Character $character, array $baseRules, ?array $selections, bool $selectedOnly, ?CharacterBuild $build = null): array
     {
+        $build = $this->build($character, $build);
         $owner = $character->getCampaign()->getOwner();
         $rules = [];
         $known = [];
@@ -94,7 +111,7 @@ final readonly class FeatureChoiceReader
             }
             $grants[$grant['key']] = $grant;
         }
-        $selections ??= array_values(array_filter($this->history($character), static fn ($row) => $row['active']));
+        $selections ??= array_values(array_filter($this->history($character, $build), static fn ($row) => $row['active']));
         $valid = [];
         // Fixed point permits prerequisite choices in one submission, but never self-supporting cycles.
         do {
@@ -150,16 +167,16 @@ final readonly class FeatureChoiceReader
     }
 
     /** Same runtime validity as selectedRules, without building the editor catalogue. */
-    public function selectedOptionKeys(Character $character, array $baseRules): array
+    public function selectedOptionKeys(Character $character, array $baseRules, ?CharacterBuild $build = null): array
     {
-        return array_values(array_unique(array_column($this->evaluateChoices($character, $baseRules, null, true)['valid'], 'key')));
+        return array_values(array_unique(array_column($this->evaluateChoices($character, $baseRules, null, true, $build)['valid'], 'key')));
     }
 
     /** Small explicit prerequisite vocabulary; unsupported data fails closed. */
-    public function reasons(Character $character, array $requirements, array $known): array
+    public function reasons(Character $character, array $requirements, array $known, ?CharacterBuild $build = null): array
     {
         $spellFacts = [];
-        return $this->reasonsWithSpellFacts($character, $requirements, $known, $spellFacts);
+        return $this->reasonsWithSpellFacts($character, $requirements, $known, $spellFacts, $build);
     }
 
     private function reasonsWithSpellFacts(Character $character, array $requirements, array $known, array &$spellFacts, ?CharacterBuild $build = null): array
