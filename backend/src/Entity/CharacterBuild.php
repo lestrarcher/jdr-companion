@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Entity;
 
+use App\Enum\Ability;
+use Doctrine\Common\Collections\{ArrayCollection, Collection};
 use Doctrine\ORM\Mapping as ORM;
 
-/** Build metadata only: construction data still belongs to Character. */
+/** Identity, base scores and background; other construction data remains on Character. */
 #[ORM\Entity]
 #[ORM\Table(name: 'character_build')]
 class CharacterBuild
@@ -23,6 +25,15 @@ class CharacterBuild
     #[ORM\ManyToOne(inversedBy: 'builds')]
     #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
     private Character $character;
+
+    #[ORM\ManyToOne(targetEntity: CharacterBackground::class)]
+    #[ORM\JoinColumn(nullable: true, onDelete: 'RESTRICT')]
+    private ?CharacterBackground $background = null;
+
+    /** @var Collection<int, CharacterAbilityScore> */
+    #[ORM\OneToMany(mappedBy: 'build', targetEntity: CharacterAbilityScore::class, cascade: ['persist', 'remove'], orphanRemoval: true)]
+    #[ORM\OrderBy(['ability' => 'ASC'])]
+    private Collection $abilityScores;
 
     #[ORM\Column(length: 100)]
     private string $name;
@@ -42,6 +53,10 @@ class CharacterBuild
         $this->character = $character;
         $this->setName($name);
         $this->portraitUrl = $portraitUrl;
+        $this->abilityScores = new ArrayCollection();
+        foreach (Ability::cases() as $ability) {
+            $this->abilityScores->add(new CharacterAbilityScore($this, $ability));
+        }
         $character->addBuild($this);
     }
 
@@ -51,6 +66,26 @@ class CharacterBuild
     public function getPortraitUrl(): ?string { return $this->portraitUrl; }
     public function getStatus(): string { return $this->status; }
     public function getRevision(): int { return $this->revision; }
+    public function getBackground(): ?CharacterBackground { return $this->background; }
+
+    public function setBackground(?CharacterBackground $background): void
+    {
+        $this->background = $background;
+    }
+
+    /** @return Collection<int, CharacterAbilityScore> */
+    public function getAbilityScores(): Collection { return $this->abilityScores; }
+
+    public function getAbilityScore(Ability $ability): CharacterAbilityScore
+    {
+        foreach ($this->abilityScores as $score) {
+            if ($score->getAbility() === $ability) return $score;
+        }
+        // Preserve the existing fallback for an incomplete historical score collection.
+        $score = new CharacterAbilityScore($this, $ability);
+        $this->abilityScores->add($score);
+        return $score;
+    }
 
     public function setName(string $name): void
     {

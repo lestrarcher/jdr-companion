@@ -150,6 +150,7 @@ final class CharacterBuildTest extends TestCase
         $this->em->clear();
 
         // Recreate the legacy shape, then execute the migration's actual SQL unchanged.
+        $this->restoreLegacyOwnership();
         $this->db->executeStatement('ALTER TABLE character DROP COLUMN default_build_id, DROP COLUMN active_build_id, DROP COLUMN physical_reference_build_id');
         $this->db->executeStatement('DROP TABLE character_build');
         $before = $this->legacyRows();
@@ -166,6 +167,8 @@ final class CharacterBuildTest extends TestCase
                 OR b.status <> 'ready' OR b.revision <> 1
             SQL));
         self::assertSame(['/assets/original.webp', null, null, null], $this->db->fetchFirstColumn('SELECT portrait_url FROM character_build ORDER BY character_id'));
+        $this->migrateScores();
+        self::assertSame($before, $this->legacyRows(true), 'Both migrations preserve every legacy value and identifier.');
         $validator = new SchemaValidator($this->em);
         self::assertSame([], $validator->validateMapping());
         self::assertSame([], (new SchemaTool($this->em))->getUpdateSchemaSql($this->em->getMetadataFactory()->getAllMetadata()), 'Migrated schema must match Doctrine metadata.');
@@ -174,8 +177,89 @@ final class CharacterBuildTest extends TestCase
         self::assertSame($reloaded->getDefaultBuild(), $reloaded->getPhysicalReferenceBuild());
     }
 
+    public function testActiveBuildScoresAndBackgroundAreIndependent(): void
+    {
+        $character = $this->fixture();
+        $background = \App\Entity\CharacterBackground::forOwner($character->getCampaign()->getOwner(), 'custom-history', 'History');
+        $this->em->persist($background);
+        $character->setBackground($background);
+        foreach (\App\Enum\Ability::cases() as $index => $ability) {
+            $character->getAbilityScore($ability)->setBaseValue(11 + $index);
+        }
+        $second = new CharacterBuild($character, 'Second');
+        $character->setActiveBuild($second);
+        self::assertNull($character->getBackground());
+        foreach (\App\Enum\Ability::cases() as $index => $ability) {
+            self::assertSame(10, $character->getAbilityScore($ability)->getBaseValue());
+            $character->getAbilityScore($ability)->setBaseValue(5 + $index);
+        }
+        $this->em->flush();
+        $id = $character->getId();
+        $backgroundId = $background->getId();
+        $owner = $character->getCampaign()->getOwner();
+        $this->em->clear();
+        $character = $this->em->find(Character::class, $id);
+        self::assertCount(6, $character->getAbilityScores());
+        foreach (\App\Enum\Ability::cases() as $index => $ability) {
+            self::assertSame(5 + $index, $character->getAbilityScore($ability)->getBaseValue());
+            self::assertSame(11 + $index, $character->getDefaultBuild()->getAbilityScore($ability)->getBaseValue());
+        }
+        self::assertNull($character->getBackground());
+        $service = new \App\Service\CustomReferenceBackgroundService($this->db);
+        self::assertTrue($service->get($backgroundId, $owner)['mechanicsLocked']);
+        $character->setActiveBuild($character->getDefaultBuild());
+        self::assertSame($backgroundId, $character->getBackground()->getId());
+        $this->expectException(\Symfony\Component\HttpKernel\Exception\ConflictHttpException::class);
+        $service->delete($backgroundId, $owner);
+    }
+
+    public function testScoreMigrationPreservesValuesIdsAndBackground(): void
+    {
+        $character = $this->fixture();
+        $background = new \App\Entity\CharacterBackground('history', 'History');
+        $this->em->persist($background);
+        $character->setBackground($background);
+        foreach (\App\Enum\Ability::cases() as $index => $ability) {
+            $character->getAbilityScore($ability)->setBaseValue(8 + $index);
+            $character->getAbilityScore($ability)->setMaximumValue(22);
+        }
+        $this->em->flush();
+        $this->em->clear();
+        $this->restoreLegacyOwnership();
+        $allBefore = $this->legacyRows();
+        $before = $this->db->fetchAllAssociative('SELECT * FROM character_ability_score ORDER BY id');
+        $this->migrateScores();
+        self::assertSame($allBefore, $this->legacyRows(true));
+        $after = $this->db->fetchAllAssociative('SELECT s.id, s.ability, s.base_value, s.maximum_value, s.updated_at, b.character_id FROM character_ability_score s JOIN character_build b ON b.id = s.build_id ORDER BY s.id');
+        self::assertEquals($before, $after);
+        self::assertSame($background->getId(), (int) $this->db->fetchOne('SELECT background_id FROM character_build WHERE id = ?', [$character->getDefaultBuild()->getId()]));
+        self::assertArrayNotHasKey('background_id', $this->db->createSchemaManager()->listTableColumns('character'));
+        self::assertArrayNotHasKey('character_id', $this->db->createSchemaManager()->listTableColumns('character_ability_score'));
+        self::assertSame([], (new SchemaTool($this->em))->getUpdateSchemaSql($this->em->getMetadataFactory()->getAllMetadata()));
+    }
+
+    private function migrateScores(): void
+    {
+        require_once dirname(__DIR__, 2).'/migrations/Version20261223010000.php';
+        $migration = new \DoctrineMigrations\Version20261223010000($this->db, new NullLogger());
+        $migration->up(new Schema());
+        foreach ($migration->getSql() as $query) $this->db->executeStatement($query->getStatement());
+    }
+
+    private function restoreLegacyOwnership(): void
+    {
+        $this->db->executeStatement('ALTER TABLE character ADD background_id INT DEFAULT NULL REFERENCES character_background(id) ON DELETE RESTRICT');
+        $this->db->executeStatement('UPDATE character c SET background_id = b.background_id FROM character_build b WHERE b.id = c.default_build_id');
+        $this->db->executeStatement('ALTER TABLE character_ability_score ADD character_id INT REFERENCES character(id) ON DELETE CASCADE');
+        $this->db->executeStatement('UPDATE character_ability_score s SET character_id = b.character_id FROM character_build b WHERE b.id = s.build_id');
+        $this->db->executeStatement('ALTER TABLE character_ability_score ALTER character_id SET NOT NULL');
+        $this->db->executeStatement('CREATE UNIQUE INDEX uniq_character_ability ON character_ability_score(character_id, ability)');
+        $this->db->executeStatement('ALTER TABLE character_ability_score DROP COLUMN build_id');
+        $this->db->executeStatement('ALTER TABLE character_build DROP COLUMN background_id');
+    }
+
     /** Compare every pre-existing table, including IDs, tokens, JSON and construction rows. */
-    private function legacyRows(): array
+    private function legacyRows(bool $buildOwnership = false): array
     {
         $rows = [];
         foreach ($this->db->fetchFirstColumn('SELECT tablename FROM pg_tables WHERE schemaname = current_schema() ORDER BY tablename') as $table) {
@@ -184,6 +268,12 @@ final class CharacterBuildTest extends TestCase
             $projection = $table === 'character'
                 ? "to_jsonb(t) - 'default_build_id' - 'active_build_id' - 'physical_reference_build_id'"
                 : 'to_jsonb(t)';
+            if ($buildOwnership && $table === 'character') {
+                $projection = "($projection) || jsonb_build_object('background_id', (SELECT b.background_id FROM character_build b WHERE b.id = t.default_build_id))";
+            }
+            if ($buildOwnership && $table === 'character_ability_score') {
+                $projection = "(to_jsonb(t) - 'build_id') || jsonb_build_object('character_id', (SELECT b.character_id FROM character_build b WHERE b.id = t.build_id))";
+            }
             $rows[$table] = $this->db->fetchFirstColumn("SELECT ($projection)::text FROM $quoted t ORDER BY 1");
         }
         ksort($rows);

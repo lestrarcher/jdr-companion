@@ -76,18 +76,14 @@ class Character
     #[ORM\JoinColumn(nullable: true, onDelete: 'SET NULL')]
     private ?CharacterRace $race = null;
 
-    #[ORM\ManyToOne(targetEntity: CharacterBackground::class)]
-    #[ORM\JoinColumn(nullable: true, onDelete: 'RESTRICT')]
-    private ?CharacterBackground $background = null;
-
     public function getBackground(): ?CharacterBackground
     {
-        return $this->background;
+        return $this->requireActiveBuild()->getBackground();
     }
 
     public function setBackground(?CharacterBackground $background): static
     {
-        $this->background = $background;
+        $this->requireActiveBuild()->setBackground($background);
 
         return $this;
     }
@@ -121,18 +117,6 @@ class Character
         orphanRemoval: true,
     )]
     private ?CharacterWallet $wallet = null;
-
-    /**
-     * @var Collection<int, CharacterAbilityScore>
-     */
-    #[ORM\OneToMany(
-        mappedBy: 'character',
-        targetEntity: CharacterAbilityScore::class,
-        cascade: ['persist', 'remove'],
-        orphanRemoval: true,
-    )]
-    #[ORM\OrderBy(['ability' => 'ASC'])]
-    private Collection $abilityScores;
 
     /**
      * @var Collection<int, CharacterMagicItem>
@@ -246,7 +230,6 @@ class Character
         $this->type = $type;
         $this->definition = $definition;
         $this->wallet = new CharacterWallet($this);
-        $this->abilityScores = new ArrayCollection();
         $this->magicItems  = new ArrayCollection();
         $this->classLevels = new ArrayCollection();
         $this->feats = new ArrayCollection();
@@ -264,10 +247,6 @@ class Character
         $this->defaultBuild = $build;
         $this->activeBuild = $build;
         $this->physicalReferenceBuild = $build;
-
-        foreach (Ability::cases() as $ability) {
-            $this->abilityScores->add(new CharacterAbilityScore($this, $ability));
-        }
     }
 
     public function getId(): ?int
@@ -280,6 +259,11 @@ class Character
     public function getDefaultBuild(): ?CharacterBuild { return $this->defaultBuild; }
     public function getActiveBuild(): ?CharacterBuild { return $this->activeBuild; }
     public function getPhysicalReferenceBuild(): ?CharacterBuild { return $this->physicalReferenceBuild; }
+
+    private function requireActiveBuild(): CharacterBuild
+    {
+        return $this->activeBuild ?? throw new \LogicException('Le personnage ne possède pas de build actif.');
+    }
 
     public function addBuild(CharacterBuild $build): void
     {
@@ -445,39 +429,13 @@ class Character
      */
     public function getAbilityScores():
         Collection {
-        return $this->abilityScores;
+        return $this->requireActiveBuild()->getAbilityScores();
     }
 
     public function getAbilityScore(
         Ability $ability,
     ): CharacterAbilityScore {
-        foreach (
-            $this->abilityScores
-            as $abilityScore
-        ) {
-            if (
-                $abilityScore->getAbility()
-                === $ability
-            ) {
-                return $abilityScore;
-            }
-        }
-
-        /*
-        * Sécurité pour un ancien personnage auquel
-        * il manquerait exceptionnellement une ligne.
-        */
-        $abilityScore =
-            new CharacterAbilityScore(
-                $this,
-                $ability,
-            );
-
-        $this->abilityScores->add(
-            $abilityScore,
-        );
-
-        return $abilityScore;
+        return $this->requireActiveBuild()->getAbilityScore($ability);
     }
 
     /**

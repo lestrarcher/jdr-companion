@@ -11,9 +11,9 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Entity]
 #[ORM\Table(name: 'character_ability_score')]
 #[ORM\UniqueConstraint(
-    name: 'uniq_character_ability',
+    name: 'uniq_build_ability',
     columns: [
-        'character_id',
+        'build_id',
         'ability',
     ],
 )]
@@ -29,13 +29,13 @@ class CharacterAbilityScore
 
     #[ORM\ManyToOne(
         inversedBy: 'abilityScores',
-        targetEntity: Character::class,
+        targetEntity: CharacterBuild::class,
     )]
     #[ORM\JoinColumn(
         nullable: false,
         onDelete: 'CASCADE',
     )]
-    private Character $character;
+    private CharacterBuild $build;
 
     #[ORM\Column(
         type: 'string',
@@ -54,12 +54,12 @@ class CharacterAbilityScore
     private DateTimeImmutable $updatedAt;
 
     public function __construct(
-        Character $character,
+        CharacterBuild $build,
         Ability $ability,
         int $baseValue = 10,
         int $maximumValue = 20,
     ) {
-        $this->character = $character;
+        $this->build = $build;
         $this->ability = $ability;
         $this->maximumValue =
             $this->validateMaximum(
@@ -83,8 +83,10 @@ class CharacterAbilityScore
 
     public function getCharacter(): Character
     {
-        return $this->character;
+        return $this->build->getCharacter();
     }
+
+    public function getBuild(): CharacterBuild { return $this->build; }
 
     public function getAbility(): Ability
     {

@@ -217,12 +217,12 @@ final class CustomReferenceBackgroundService
 
     private function lock(): void
     {
-        $this->db->executeStatement('LOCK TABLE character_background, proficiency_definition, language_definition, proficiency_grant_rule, proficiency_grant_rule_option, language_grant_rule, language_grant_rule_language_definition, expertise_grant_rule, character, character_proficiency_choice, character_proficiency_substitution, character_language_choice, character_expertise_choice IN SHARE ROW EXCLUSIVE MODE');
+        $this->db->executeStatement('LOCK TABLE character_background, proficiency_definition, language_definition, proficiency_grant_rule, proficiency_grant_rule_option, language_grant_rule, language_grant_rule_language_definition, expertise_grant_rule, character, character_build, character_proficiency_choice, character_proficiency_substitution, character_language_choice, character_expertise_choice IN SHARE ROW EXCLUSIVE MODE');
     }
 
     private function used(int $id): bool
     {
-        return (bool) $this->db->fetchOne('SELECT 1 FROM character WHERE background_id = ? LIMIT 1', [$id])
+        return (bool) $this->db->fetchOne('SELECT 1 FROM character_build WHERE background_id = ? LIMIT 1', [$id])
             || (bool) $this->db->fetchOne('SELECT 1 FROM proficiency_grant_rule r WHERE r.character_background_id = ? AND (EXISTS (SELECT 1 FROM character_proficiency_choice c WHERE c.grant_rule_id = r.id) OR EXISTS (SELECT 1 FROM character_proficiency_substitution s WHERE s.grant_rule_id = r.id)) LIMIT 1', [$id])
             || (bool) $this->db->fetchOne('SELECT 1 FROM language_grant_rule r JOIN character_language_choice c ON c.source_key = r.import_key WHERE r.character_background_id = ? LIMIT 1', [$id])
             // Expertise is not editable here: never delete or rewrite this external dependency.
