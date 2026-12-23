@@ -21,14 +21,14 @@ class CharacterFeat
     private ?int $id = null;
 
     #[ORM\ManyToOne(
-        targetEntity: Character::class,
+        targetEntity: CharacterBuild::class,
         inversedBy: 'feats',
     )]
     #[ORM\JoinColumn(
         nullable: false,
         onDelete: 'CASCADE',
     )]
-    private Character $character;
+    private CharacterBuild $build;
 
     #[ORM\ManyToOne(
         targetEntity: Feat::class,
@@ -58,10 +58,10 @@ class CharacterFeat
     private DateTimeImmutable $createdAt;
 
     public function __construct(
-        Character $character,
+        Character|CharacterBuild $character,
         Feat $feat,
     ) {
-        $this->character = $character;
+        $this->build = $character instanceof CharacterBuild ? $character : ($character->getActiveBuild() ?? throw new \LogicException('Missing active build.'));
         $this->feat = $feat;
         $this->createdAt =
             new DateTimeImmutable();
@@ -74,8 +74,10 @@ class CharacterFeat
 
     public function getCharacter(): Character
     {
-        return $this->character;
+        return $this->build->getCharacter();
     }
+
+    public function getBuild(): CharacterBuild { return $this->build; }
 
     public function getFeat(): Feat
     {

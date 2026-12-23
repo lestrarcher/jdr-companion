@@ -136,13 +136,6 @@ class Character
     private Collection $classLevels;
 
     /**
-     * @var Collection<int, CharacterFeat>
-     */
-    #[ORM\OneToMany(mappedBy: 'character', targetEntity: CharacterFeat::class, cascade: ['persist', 'remove'], orphanRemoval: true)]
-    #[ORM\OrderBy(['id' => 'ASC'])]
-    private Collection $feats;
-
-    /**
      * @var Collection<int, CharacterProgression>
      */
     #[ORM\OneToMany(mappedBy: 'character', targetEntity: CharacterProgression::class, cascade: ['persist', 'remove'], orphanRemoval: true)]
@@ -232,7 +225,6 @@ class Character
         $this->wallet = new CharacterWallet($this);
         $this->magicItems  = new ArrayCollection();
         $this->classLevels = new ArrayCollection();
-        $this->feats = new ArrayCollection();
         $this->progressions = new ArrayCollection();
         $this->raceAbilityChoices = new ArrayCollection();
         $this->proficiencyChoices = new ArrayCollection();
@@ -568,85 +560,21 @@ class Character
     /**
      * @return Collection<int, CharacterFeat>
      */
-    public function getFeats(): Collection
+    public function getFeats(): Collection { return $this->requireActiveBuild()->getFeats(); }
+
+    public function addFeat(CharacterFeat $characterFeat): static
     {
-        return $this->feats;
-    }
-
-    public function addFeat(
-        CharacterFeat $characterFeat,
-    ): static {
-        if (
-            $characterFeat->getCharacter()
-            !== $this
-        ) {
-            throw new \InvalidArgumentException(
-                'Ce don appartient à un autre personnage.',
-            );
-        }
-
-        if (
-            !$characterFeat
-                ->getFeat()
-                ->isRepeatable()
-        ) {
-            foreach (
-                $this->feats
-                as $existingCharacterFeat
-            ) {
-                if (
-                    $existingCharacterFeat
-                        ->getFeat()
-                        ===
-                    $characterFeat
-                        ->getFeat()
-                ) {
-                    throw new \InvalidArgumentException(
-                        sprintf(
-                            'Le personnage possède déjà le don %s.',
-                            $characterFeat
-                                ->getFeat()
-                                ->getName(),
-                        ),
-                    );
-                }
-            }
-        }
-
-        $this->feats->add(
-            $characterFeat,
-        );
-
+        $this->requireActiveBuild()->addFeat($characterFeat);
         return $this;
     }
 
-    public function removeFeat(
-        CharacterFeat $characterFeat,
-    ): static {
-        $this->feats->removeElement(
-            $characterFeat,
-        );
-
+    public function removeFeat(CharacterFeat $characterFeat): static
+    {
+        $this->requireActiveBuild()->removeFeat($characterFeat);
         return $this;
     }
 
-    public function hasFeat(
-        Feat $feat,
-    ): bool {
-        foreach (
-            $this->feats
-            as $characterFeat
-        ) {
-            if (
-                $characterFeat->getFeat()
-                === $feat
-            ) {
-                return true;
-            }
-        }
-
-        return false;
-    }
+    public function hasFeat(Feat $feat): bool { return $this->requireActiveBuild()->hasFeat($feat); }
 
     /**
      * @return Collection<int, CharacterProgression>
@@ -785,9 +713,13 @@ class Character
     /**
      * @return Collection<int, CharacterAbilityAdjustment>
      */
-    public function getAbilityAdjustments(): Collection
+    public function getAbilityAdjustments(?CharacterBuild $build = null): Collection
     {
-        return $this->abilityAdjustments;
+        $build ??= $this->requireActiveBuild();
+        if ($build->getCharacter() !== $this) throw new \InvalidArgumentException('Foreign build.');
+        $adjustments = [...$this->abilityAdjustments, ...$build->getAbilityAdjustments()];
+        usort($adjustments, static fn ($a, $b) => ($a->getDisplayOrder() <=> $b->getDisplayOrder()) ?: (($a->getId() ?? PHP_INT_MAX) <=> ($b->getId() ?? PHP_INT_MAX)));
+        return new ArrayCollection($adjustments);
     }
 
     public function addAbilityAdjustment(CharacterAbilityAdjustment $adjustment): self
@@ -796,6 +728,10 @@ class Character
             throw new \InvalidArgumentException('Cet ajustement appartient à un autre personnage.');
         }
 
+        if ($adjustment->getBuild() !== null) {
+            $this->requireActiveBuild()->addAbilityAdjustment($adjustment);
+            return $this;
+        }
         if (!$this->abilityAdjustments->contains($adjustment)) {
             $this->abilityAdjustments->add($adjustment);
         }
@@ -805,7 +741,11 @@ class Character
 
     public function removeAbilityAdjustment(CharacterAbilityAdjustment $adjustment): self
     {
-        $this->abilityAdjustments->removeElement($adjustment);
+        if ($adjustment->getBuild() !== null) {
+            $this->requireActiveBuild()->removeAbilityAdjustment($adjustment);
+        } else {
+            $this->abilityAdjustments->removeElement($adjustment);
+        }
 
         return $this;
     }

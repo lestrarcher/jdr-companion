@@ -194,6 +194,66 @@ final class PermanentAbilityAdjustmentsTest extends TestCase
         self::assertSame(['spellSaveDc' => 11, 'spellAttackBonus' => 3], $this->service(CharacterAbilityCalculator::class)->spellStatistics($this->character, Ability::Intelligence));
     }
 
+    public function testBuildAcquisitionsAndExplicitCalculationRemainIndependent(): void
+    {
+        $character = $this->character;
+        $first = $character->getDefaultBuild();
+        $second = new \App\Entity\CharacterBuild($character, 'Second');
+        $second->getAbilityScore(Ability::Constitution)->setBaseValue(8);
+        $class = $character->getClassLevels()->first()->getCharacterClass();
+        foreach ([2, 3] as $level) $this->em->persist(new \App\Entity\CharacterClassLevelRule($class, $level, \App\Enum\LevelAdvancementChoice::AbilityScoreImprovementOrFeat));
+        $feat = (new \App\Entity\Feat('build-feat', 'Build feat'))->setRequiresAbilityChoice(true)->setChosenAbilityIncrease(1)->setAllowedAbilities(Ability::Constitution);
+        $character->addFeat((new \App\Entity\CharacterFeat($character, $feat))->setChosenAbility(Ability::Constitution)->setAcquiredAtLevel(1));
+        $race = new \App\Entity\CharacterRace('shared-race', 'Shared race');
+        $race->addAbilityModifier(new \App\Entity\RaceAbilityModifier($race, 1, Ability::Constitution));
+        $character->setRace($race);
+        $character->addAbilityAdjustment(new CharacterAbilityAdjustment($character, Ability::Constitution, AbilityAdjustmentOperation::Increase, 1, AbilityAdjustmentSource::Narrative, 'Shared'));
+        $progression = new \App\Entity\ProgressionDefinition('shared-progression', 'Shared progression');
+        $assignment = new \App\Entity\CharacterProgression($character, $progression);
+        $character->addProgression($assignment);
+        $feature = (new CharacterFeatureDefinition('shared-bonus', 'Shared bonus'))->configureAbilityScoreEffects([
+            ['key' => 'con', 'label' => 'CON', 'ability' => 'constitution', 'value' => 1],
+        ]);
+        $rule = \App\Entity\CharacterFeatureRule::forProgression($feature, $progression, 2);
+        $featFeature = (new CharacterFeatureDefinition('feat-bonus', 'Feat bonus'))->configureAbilityScoreEffects([
+            ['key' => 'con', 'label' => 'CON', 'ability' => 'constitution', 'value' => 1],
+        ]);
+        $featRule = \App\Entity\CharacterFeatureRule::forFeat($featFeature, $feat);
+        foreach ([$feat, $race, $progression, $assignment, $feature, $rule, $featFeature, $featRule] as $entity) $this->em->persist($entity);
+        $this->em->flush();
+        $levelUp = $this->service(\App\Service\CharacterLevelUpService::class);
+        $levelUp->levelUp($character, $class, advancement: \App\Dto\LevelAdvancementSelection::increaseOneAbility(Ability::Constitution));
+        self::assertCount(1, $first->getAbilityAdjustments());
+        self::assertCount(0, $second->getAbilityAdjustments());
+        $calculator = $this->service(CharacterAbilityCalculator::class);
+        $character->setActiveBuild($second);
+        $this->em->flush(); // Level-up reloads the persisted active selection under its lock.
+        // Base 8, racial +1, narrative +1, progression +1; no first-build feat or ASI.
+        self::assertSame(11, $calculator->calculate($character, Ability::Constitution, progressionValues: ['shared-progression' => 2])->effectiveValue);
+        self::assertSame(10, $calculator->calculate($character, Ability::Constitution)->effectiveValue);
+        // Base 14, racial +1, narrative +1, ASI +2, feat +1 and feat feature +1.
+        self::assertSame(20, $calculator->calculate($character, Ability::Constitution, build: $first)->effectiveValue);
+        self::assertSame($second, $character->getActiveBuild());
+        \App\Dto\CharacterFeatureReadContext::read($character, [], $this->service(\App\Service\CharacterFeatureResolver::class), function ($context) use ($calculator, $character, $first): array {
+            self::assertSame(20, $calculator->calculate($character, Ability::Constitution, featureContext: $context, build: $first)->effectiveValue);
+            return [];
+        });
+        $levelUp->levelUp($character, $class, advancement: \App\Dto\LevelAdvancementSelection::feat($feat, Ability::Constitution));
+        self::assertCount(1, $second->getFeats());
+        self::assertSame(1, $first->getFeats()->first()->getAcquiredAtLevel());
+        self::assertSame(3, $second->getFeats()->first()->getAcquiredAtLevel());
+        $this->em->flush();
+        $id = $character->getId();
+        $this->em->clear();
+        $character = $this->em->find(Character::class, $id);
+        self::assertSame(12, $calculator->calculate($character, Ability::Constitution)->effectiveValue);
+        self::assertSame(20, $calculator->calculate($character, Ability::Constitution, build: $character->getDefaultBuild())->effectiveValue);
+        self::assertSame(2, $character->getDefaultBuild()->getAbilityAdjustments()->first()->getAcquiredAtLevel());
+        $foreign = new Character($character->getCampaign(), 'foreign-build', 'Foreign', Character::TYPE_PLAYER);
+        $this->expectException(\InvalidArgumentException::class);
+        $calculator->calculate($character, Ability::Constitution, build: $foreign->getDefaultBuild());
+    }
+
     public function testNarrativeAdjustmentsParticipateInAsiMaximumValidation(): void
     {
         $class = $this->character->getClassLevels()->first()->getCharacterClass();

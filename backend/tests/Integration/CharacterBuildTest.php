@@ -216,6 +216,13 @@ final class CharacterBuildTest extends TestCase
     public function testScoreMigrationPreservesValuesIdsAndBackground(): void
     {
         $character = $this->fixture();
+        $feat = new \App\Entity\Feat('legacy-feat', 'Legacy feat');
+        $this->em->persist($feat);
+        $character->addFeat((new \App\Entity\CharacterFeat($character, $feat))->setAcquiredAtLevel(4));
+        foreach ([\App\Enum\AbilityAdjustmentSource::AbilityScoreImprovement, \App\Enum\AbilityAdjustmentSource::Narrative, \App\Enum\AbilityAdjustmentSource::Other] as $source) {
+            $character->addAbilityAdjustment(new \App\Entity\CharacterAbilityAdjustment($character, \App\Enum\Ability::Constitution,
+                \App\Enum\AbilityAdjustmentOperation::Increase, 1, $source, 'Preserved '.$source->value, 4));
+        }
         $background = new \App\Entity\CharacterBackground('history', 'History');
         $this->em->persist($background);
         $character->setBackground($background);
@@ -227,6 +234,8 @@ final class CharacterBuildTest extends TestCase
         $this->em->clear();
         $this->restoreLegacyOwnership();
         $allBefore = $this->legacyRows();
+        $inactiveId = (int) $this->db->fetchOne("INSERT INTO character_build (character_id, name, status, revision) VALUES (?, 'Other', 'ready', 1) RETURNING id", [$character->getId()]);
+        $this->db->executeStatement('UPDATE character SET active_build_id = ? WHERE id = ?', [$inactiveId, $character->getId()]);
         $before = $this->db->fetchAllAssociative('SELECT * FROM character_ability_score ORDER BY id');
         $this->migrateScores();
         self::assertSame($allBefore, $this->legacyRows(true));
@@ -235,6 +244,11 @@ final class CharacterBuildTest extends TestCase
         self::assertSame($background->getId(), (int) $this->db->fetchOne('SELECT background_id FROM character_build WHERE id = ?', [$character->getDefaultBuild()->getId()]));
         self::assertArrayNotHasKey('background_id', $this->db->createSchemaManager()->listTableColumns('character'));
         self::assertArrayNotHasKey('character_id', $this->db->createSchemaManager()->listTableColumns('character_ability_score'));
+        self::assertArrayNotHasKey('character_id', $this->db->createSchemaManager()->listTableColumns('character_feat'));
+        self::assertSame($inactiveId, (int) $this->db->fetchOne('SELECT active_build_id FROM character WHERE id = ?', [$character->getId()]));
+        self::assertSame($character->getDefaultBuild()->getId(), (int) $this->db->fetchOne('SELECT build_id FROM character_feat'));
+        self::assertSame($character->getDefaultBuild()->getId(), (int) $this->db->fetchOne("SELECT build_id FROM character_ability_adjustment WHERE source = 'ability-score-improvement'"));
+        self::assertSame(0, (int) $this->db->fetchOne('SELECT count(*) FROM character_ability_adjustment WHERE character_id IS NOT NULL AND build_id IS NOT NULL'));
         self::assertSame([], (new SchemaTool($this->em))->getUpdateSchemaSql($this->em->getMetadataFactory()->getAllMetadata()));
     }
 
@@ -244,10 +258,21 @@ final class CharacterBuildTest extends TestCase
         $migration = new \DoctrineMigrations\Version20261223010000($this->db, new NullLogger());
         $migration->up(new Schema());
         foreach ($migration->getSql() as $query) $this->db->executeStatement($query->getStatement());
+        require_once dirname(__DIR__, 2).'/migrations/Version20261223020000.php';
+        $migration = new \DoctrineMigrations\Version20261223020000($this->db, new NullLogger());
+        $migration->up(new Schema());
+        foreach ($migration->getSql() as $query) $this->db->executeStatement($query->getStatement());
     }
 
     private function restoreLegacyOwnership(): void
     {
+        $this->db->executeStatement('ALTER TABLE character_feat ADD character_id INT REFERENCES character(id) ON DELETE CASCADE');
+        $this->db->executeStatement('UPDATE character_feat f SET character_id = b.character_id FROM character_build b WHERE b.id = f.build_id');
+        $this->db->executeStatement('ALTER TABLE character_feat ALTER character_id SET NOT NULL');
+        $this->db->executeStatement('ALTER TABLE character_feat DROP COLUMN build_id');
+        $this->db->executeStatement('UPDATE character_ability_adjustment a SET character_id = b.character_id FROM character_build b WHERE b.id = a.build_id');
+        $this->db->executeStatement('ALTER TABLE character_ability_adjustment DROP COLUMN build_id');
+        $this->db->executeStatement('ALTER TABLE character_ability_adjustment ALTER character_id SET NOT NULL');
         $this->db->executeStatement('ALTER TABLE character ADD background_id INT DEFAULT NULL REFERENCES character_background(id) ON DELETE RESTRICT');
         $this->db->executeStatement('UPDATE character c SET background_id = b.background_id FROM character_build b WHERE b.id = c.default_build_id');
         $this->db->executeStatement('ALTER TABLE character_ability_score ADD character_id INT REFERENCES character(id) ON DELETE CASCADE');
@@ -273,6 +298,10 @@ final class CharacterBuildTest extends TestCase
             }
             if ($buildOwnership && $table === 'character_ability_score') {
                 $projection = "(to_jsonb(t) - 'build_id') || jsonb_build_object('character_id', (SELECT b.character_id FROM character_build b WHERE b.id = t.build_id))";
+            }
+            if ($buildOwnership && in_array($table, ['character_feat', 'character_ability_adjustment'], true)) {
+                $owner = $table === 'character_feat' ? '(SELECT b.character_id FROM character_build b WHERE b.id = t.build_id)' : 'COALESCE(t.character_id, (SELECT b.character_id FROM character_build b WHERE b.id = t.build_id))';
+                $projection = "(to_jsonb(t) - 'build_id') || jsonb_build_object('character_id', $owner)";
             }
             $rows[$table] = $this->db->fetchFirstColumn("SELECT ($projection)::text FROM $quoted t ORDER BY 1");
         }

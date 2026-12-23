@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Dto;
 
-use App\Entity\{Character, CharacterFeatureRule, User};
+use App\Entity\{Character, CharacterBuild, CharacterFeatureRule, User};
 use App\Service\CharacterFeatureResolver;
 use Symfony\Component\DependencyInjection\Attribute\Exclude;
 
@@ -17,6 +17,7 @@ final class CharacterFeatureReadContext
      */
     private function __construct(
         private readonly Character $character,
+        private readonly ?CharacterBuild $build,
         private readonly User $owner,
         private readonly array $progressionValues,
         private ?array $rules,
@@ -26,7 +27,7 @@ final class CharacterFeatureReadContext
     public static function read(Character $character, array $progressionValues, CharacterFeatureResolver $resolver, callable $projection): array
     {
         ksort($progressionValues);
-        $context = new self($character, $character->getCampaign()->getOwner(), $progressionValues,
+        $context = new self($character, $character->getActiveBuild(), $character->getCampaign()->getOwner(), $progressionValues,
             $resolver->resolve($character, $progressionValues));
         try {
             return $projection($context);
@@ -37,10 +38,11 @@ final class CharacterFeatureReadContext
     }
 
     /** Null means incompatible/closed: the caller must resolve independently. */
-    public function rulesFor(Character $character, array $progressionValues): ?array
+    public function rulesFor(Character $character, array $progressionValues, ?CharacterBuild $build = null): ?array
     {
         ksort($progressionValues);
         return $character === $this->character
+            && ($build ?? $character->getActiveBuild()) === $this->build
             && $character->getCampaign()->getOwner() === $this->owner
             && $progressionValues === $this->progressionValues ? $this->rules : null;
     }

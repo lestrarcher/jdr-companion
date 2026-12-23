@@ -103,7 +103,7 @@ final class ImportRacesCommand extends Command
             if ($match['status'] === 'legacy') $this->details[] = "[races] {$match['legacySlug']} -> $entry->slug (ID $id conservé)";
             if ((bool) ($existing['custom'] ?? false)) { ++$this->report['races']['kept']; unset($raceIds[$entry->slug]); $this->details[] = "[races] custom protégé : $entry->slug (ID $id)"; continue; }
             if ((int) $existing['feat_choice_count'] > $entry->featChoiceCount) {
-                $dependent = (int) $this->connection->fetchOne('SELECT COUNT(*) FROM character_feat cf JOIN character c ON c.id = cf.character_id WHERE c.race_id = ? AND (cf.acquired_at_level = 1 OR cf.acquired_at_level IS NULL)', [$id]);
+                $dependent = (int) $this->connection->fetchOne('SELECT COUNT(*) FROM character_feat cf JOIN character_build b ON b.id = cf.build_id JOIN character c ON c.id = b.character_id WHERE c.race_id = ? AND (cf.acquired_at_level = 1 OR cf.acquired_at_level IS NULL)', [$id]);
                 if ($dependent > $entry->featChoiceCount) { $this->conflict('races', "$entry->slug : diminution featChoiceCount incompatible avec $dependent don(s) persisté(s)"); unset($values['feat_choice_count']); }
             }
             $diff = $this->diff($existing, $values);

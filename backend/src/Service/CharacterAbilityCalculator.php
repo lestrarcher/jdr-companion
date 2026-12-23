@@ -8,6 +8,7 @@ use App\Dto\EffectiveAbilityScore;
 use App\Dto\CharacterFeatureReadContext;
 use App\Dto\LevelAdvancementSelection;
 use App\Entity\Character;
+use App\Entity\CharacterBuild;
 use App\Entity\MagicItemAbilityEffect;
 use App\Enum\Ability;
 use App\Enum\AbilityAdjustmentOperation;
@@ -36,26 +37,28 @@ final class CharacterAbilityCalculator
     /**
      * @return array<string, EffectiveAbilityScore>
      */
-    public function calculateAll(Character $character, array $progressionValues = []): array
+    public function calculateAll(Character $character, array $progressionValues = [], ?CharacterBuild $build = null): array
     {
         $results = [];
 
         foreach (Ability::cases() as $ability) {
-            $results[$ability->value] = $this->calculate($character, $ability, progressionValues: $progressionValues);
+            $results[$ability->value] = $this->calculate($character, $ability, progressionValues: $progressionValues, build: $build);
         }
 
         return $results;
     }
 
     /** @param array<string, int> $progressionValues Explicit session context. */
-    public function calculate(Character $character, Ability $ability, ?LevelAdvancementSelection $advancement = null, array $progressionValues = [], ?CharacterFeatureReadContext $featureContext = null): EffectiveAbilityScore
+    public function calculate(Character $character, Ability $ability, ?LevelAdvancementSelection $advancement = null, array $progressionValues = [], ?CharacterFeatureReadContext $featureContext = null, ?CharacterBuild $build = null): EffectiveAbilityScore
     {
-        $abilityScore = $character->getAbilityScore($ability);
+        $build ??= $character->getActiveBuild();
+        if ($build === null || $build->getCharacter() !== $character) throw new \InvalidArgumentException('Invalid build.');
+        $abilityScore = $build->getAbilityScore($ability);
 
         $baseValue = $abilityScore->getBaseValue();
 
-        $effectiveValue = $this->calculatePermanentValue($character, $ability, $advancement);
-        $effectiveValue = $this->applyFeatureEffects($character, $ability, $effectiveValue, $progressionValues, $advancement === null ? $featureContext : null);
+        $effectiveValue = $this->calculatePermanentValue($character, $ability, $advancement, $build);
+        $effectiveValue = $this->applyFeatureEffects($character, $ability, $effectiveValue, $progressionValues, $advancement === null ? $featureContext : null, $build);
         $minimumValue = null;
 
         foreach ($character->getMagicItems() as $ownedItem) {
@@ -114,9 +117,11 @@ final class CharacterAbilityCalculator
     }
 
     /** Permanent score before conditional equipment effects, used to validate ASIs. */
-    public function calculatePermanentValue(Character $character, Ability $ability, ?LevelAdvancementSelection $advancement = null): int
+    public function calculatePermanentValue(Character $character, Ability $ability, ?LevelAdvancementSelection $advancement = null, ?CharacterBuild $build = null): int
     {
-        $baseValue = $character->getAbilityScore($ability)->getBaseValue();
+        $build ??= $character->getActiveBuild();
+        if ($build === null || $build->getCharacter() !== $character) throw new \InvalidArgumentException('Invalid build.');
+        $baseValue = $build->getAbilityScore($ability)->getBaseValue();
         $effectiveValue = $baseValue;
 
         $race = $character->getRace();
@@ -144,7 +149,7 @@ final class CharacterAbilityCalculator
         * du personnage. Ils sont appliqués avant les
         * effets temporaires ou conditionnels des objets.
         */
-        foreach ($character->getFeats() as $characterFeat) {
+        foreach ($build->getFeats() as $characterFeat) {
             if ($characterFeat->getChosenAbility() !== $ability) {
                 continue;
             }
@@ -156,7 +161,7 @@ final class CharacterAbilityCalculator
         if ($advancement?->getFeatAbility() === $ability) {
             $effectiveValue += $advancement->getFeat()?->getChosenAbilityIncrease() ?? 0;
         }
-        $effectiveValue = $this->applyPermanentAdjustments($character, $ability, $effectiveValue);
+        $effectiveValue = $this->applyPermanentAdjustments($character, $ability, $effectiveValue, $build);
         foreach ($advancement?->getAbilityIncreases() ?? [] as $increase) {
             if ($increase['ability'] === $ability) $effectiveValue += $increase['value'];
         }
@@ -164,12 +169,12 @@ final class CharacterAbilityCalculator
         return $effectiveValue;
     }
 
-    private function applyFeatureEffects(Character $character, Ability $ability, int $value, array $progressionValues, ?CharacterFeatureReadContext $featureContext): int
+    private function applyFeatureEffects(Character $character, Ability $ability, int $value, array $progressionValues, ?CharacterFeatureReadContext $featureContext, CharacterBuild $build): int
     {
         $bonuses = [];
         $penalty = 0;
-        $maximum = min(self::ABSOLUTE_MAXIMUM, $character->getAbilityScore($ability)->getMaximumValue());
-        foreach ($featureContext?->rulesFor($character, $progressionValues) ?? $this->featureResolver?->resolve($character, $progressionValues) ?? [] as $rule) {
+        $maximum = min(self::ABSOLUTE_MAXIMUM, $build->getAbilityScore($ability)->getMaximumValue());
+        foreach ($featureContext?->rulesFor($character, $progressionValues, $build) ?? $this->featureResolver?->resolve($character, $progressionValues, $build) ?? [] as $rule) {
             $feature = $rule->getFeatureDefinition();
             if ($feature->getActivationType() !== \App\Enum\FeatureActivationType::Passive) continue;
             foreach ($feature->getAbilityScoreEffects() ?? [] as $effect) {
@@ -215,9 +220,9 @@ final class CharacterAbilityCalculator
         return $newValue;
     }
 
-    private function applyPermanentAdjustments(Character $character, Ability $ability, int $currentValue): int
+    private function applyPermanentAdjustments(Character $character, Ability $ability, int $currentValue, CharacterBuild $build): int
     {
-        foreach ($character->getAbilityAdjustments() as $adjustment) {
+        foreach ($character->getAbilityAdjustments($build) as $adjustment) {
             if ($adjustment->getAbility() === $ability) {
                 $currentValue = $adjustment->apply($currentValue);
             }

@@ -93,7 +93,7 @@ final class CustomReferenceResourceRuleService
             'class'=>'EXISTS (SELECT 1 FROM character_class_level l WHERE l.character_id=c.id AND l.character_class_id=:source)',
             'subclass'=>'EXISTS (SELECT 1 FROM character_class_level l WHERE l.character_id=c.id AND l.subclass_id=:source)',
             'race'=>'c.race_id IN (WITH RECURSIVE races AS (SELECT id FROM character_race WHERE id=:source UNION SELECT r.id FROM character_race r JOIN races p ON r.parent_race_id=p.id) SELECT id FROM races)',
-            'feat'=>'EXISTS (SELECT 1 FROM character_feat f WHERE f.character_id=c.id AND f.feat_id=:source)',
+            'feat'=>'EXISTS (SELECT 1 FROM character_feat f JOIN character_build b ON b.id=f.build_id WHERE b.character_id=c.id AND f.feat_id=:source)',
 
         };
         return (bool)$this->db->fetchOne('SELECT 1 FROM "character" c WHERE '.$condition.' LIMIT 1',['source'=>$data['sourceId']]);
@@ -178,7 +178,7 @@ final class CustomReferenceResourceRuleService
         // writes cannot race the usage check. No runtime writer needs to be changed.
         $this->db->executeStatement('LOCK TABLE trackable_resource_definition,
             trackable_resource_rule, character_class, character_subclass, character_race, feat,
-            campaign, "character", character_class_level, character_feat IN SHARE ROW EXCLUSIVE MODE');
+            campaign, "character", character_class_level, character_build, character_feat IN SHARE ROW EXCLUSIVE MODE');
     }
 
     private function owned(int $id, User $owner, bool $lock = false): array
@@ -202,7 +202,7 @@ final class CustomReferenceResourceRuleService
             'class' => 'EXISTS (SELECT 1 FROM character_class_level a WHERE a.character_id = c.id AND a.character_class_id = :source)',
             'subclass' => 'EXISTS (SELECT 1 FROM character_class_level a WHERE a.character_id = c.id AND a.subclass_id = :source)',
             'race' => 'c.race_id IN (SELECT id FROM races)',
-            'feat' => 'EXISTS (SELECT 1 FROM character_feat a WHERE a.character_id = c.id AND a.feat_id = :source)',
+            'feat' => 'EXISTS (SELECT 1 FROM character_feat a JOIN character_build b ON b.id = a.build_id WHERE b.character_id = c.id AND a.feat_id = :source)',
         };
         return (int) $this->db->fetchOne($prefix.'SELECT count(*) FROM "character" c
             JOIN campaign p ON p.id = c.campaign_id WHERE p.owner_id = :owner AND '.$condition,

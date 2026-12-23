@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Service;
 
 use App\Entity\Character;
+use App\Entity\CharacterBuild;
 use App\Entity\CharacterFeatureRule;
 use App\Entity\CharacterFeatureAssignment;
 use Doctrine\ORM\EntityManagerInterface;
@@ -34,10 +35,11 @@ final readonly class CharacterFeatureResolver
     public function resolve(
         Character $character,
         array $progressionValues = [],
+        ?CharacterBuild $build = null,
     ): array {
         $resolvedRules = [];
 
-        foreach ($this->applicableRules($character, $progressionValues) as $rule) {
+        foreach ($this->applicableRules($character, $progressionValues, build: $build) as $rule) {
             $slug = $rule->getFeatureDefinition()->getSlug();
             $currentRule = $resolvedRules[$slug] ?? null;
 
@@ -78,12 +80,14 @@ final readonly class CharacterFeatureResolver
      * @param array<string,int> $progressionValues
      * @return list<CharacterFeatureRule>
      */
-    public function applicableRules(Character $character, array $progressionValues = [], bool $includeChoices = true): array
+    public function applicableRules(Character $character, array $progressionValues = [], bool $includeChoices = true, ?CharacterBuild $build = null): array
     {
+        $build ??= $character->getActiveBuild();
+        if ($build === null || $build->getCharacter() !== $character) throw new \InvalidArgumentException('Invalid build.');
         $owner = $character->getCampaign()->getOwner();
         $rules = array_values(array_filter($this->ruleRepository->findVisibleForOwner($owner),
             fn(CharacterFeatureRule $rule): bool => ReferenceVisibility::allows($rule, $owner)
-                && $this->isRuleApplicable($character, $rule, $progressionValues)));
+                && $this->isRuleApplicable($character, $rule, $progressionValues, $build)));
         $rules = $this->choices?->filterBaseRules($character, $rules) ?? $rules;
         foreach ($character->getId() === null ? [] : $this->entityManager->getRepository(CharacterFeatureAssignment::class)->findBy(['character' => $character]) as $assignment) {
             $definition = $assignment->getFeatureDefinition();
@@ -92,20 +96,22 @@ final readonly class CharacterFeatureResolver
                 $rules[] = CharacterFeatureRule::forCharacter($definition, $character);
             }
         }
-        return $includeChoices && $this->choices !== null ? $this->choices->selectedRules($character, $rules) : $rules;
+        return $includeChoices && $this->choices !== null ? $this->choices->selectedRules($character, $rules, $build) : $rules;
     }
 
     /** Source ownership for persisted acquisitions, never runtime permission. */
-    public function acquisitionRules(Character $character, bool $includeChoices = true): array
+    public function acquisitionRules(Character $character, bool $includeChoices = true, ?CharacterBuild $build = null): array
     {
+        $build ??= $character->getActiveBuild();
+        if ($build === null || $build->getCharacter() !== $character) throw new \InvalidArgumentException('Invalid build.');
         $owner = $character->getCampaign()->getOwner();
         $rules = array_values(array_filter($this->ruleRepository->findVisibleForOwner($owner),
             fn(CharacterFeatureRule $rule): bool => ReferenceVisibility::allows($rule, $owner)
                 && ($rule->getProgressionDefinition() !== null
                     ? ($rule->getProgressionDefinition()->isIrreversible()
-                        ? $this->isRuleApplicable($character, $rule, [])
+                        ? $this->isRuleApplicable($character, $rule, [], $build)
                         : $character->hasProgression($rule->getProgressionDefinition()))
-                    : $this->isRuleApplicable($character, $rule, []))));
+                    : $this->isRuleApplicable($character, $rule, [], $build))));
         $rules = $this->choices?->filterBaseRules($character, $rules) ?? $rules;
         foreach ($character->getId() === null ? [] : $this->entityManager->getRepository(CharacterFeatureAssignment::class)->findBy(['character' => $character]) as $assignment) {
             if (ReferenceVisibility::allows($assignment->getFeatureDefinition(), $owner)
@@ -113,7 +119,7 @@ final readonly class CharacterFeatureResolver
                 $rules[] = CharacterFeatureRule::forCharacter($assignment->getFeatureDefinition(), $character);
             }
         }
-        return $includeChoices && $this->choices !== null ? $this->choices->selectedRules($character, $rules) : $rules;
+        return $includeChoices && $this->choices !== null ? $this->choices->selectedRules($character, $rules, $build) : $rules;
     }
 
     private function shouldReplaceRule(
@@ -140,6 +146,7 @@ final readonly class CharacterFeatureResolver
         Character $character,
         CharacterFeatureRule $rule,
         array $progressionValues,
+        CharacterBuild $build,
     ): bool {
         $progression = $rule->getProgressionDefinition();
 
@@ -191,7 +198,7 @@ final readonly class CharacterFeatureResolver
 
         return $feat !== null
             && $character->getTotalLevel() >= $rule->getUnlockLevel()
-            && $character->hasFeat($feat);
+            && $build->hasFeat($feat);
     }
 
     private function hasRaceOrParent(

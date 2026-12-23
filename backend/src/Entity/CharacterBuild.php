@@ -8,7 +8,7 @@ use App\Enum\Ability;
 use Doctrine\Common\Collections\{ArrayCollection, Collection};
 use Doctrine\ORM\Mapping as ORM;
 
-/** Identity, base scores and background; other construction data remains on Character. */
+/** Build identity, base scores, background, feats and ASIs. */
 #[ORM\Entity]
 #[ORM\Table(name: 'character_build')]
 class CharacterBuild
@@ -35,6 +35,16 @@ class CharacterBuild
     #[ORM\OrderBy(['ability' => 'ASC'])]
     private Collection $abilityScores;
 
+    /** @var Collection<int, CharacterFeat> */
+    #[ORM\OneToMany(mappedBy: 'build', targetEntity: CharacterFeat::class, cascade: ['persist', 'remove'], orphanRemoval: true)]
+    #[ORM\OrderBy(['id' => 'ASC'])]
+    private Collection $feats;
+
+    /** @var Collection<int, CharacterAbilityAdjustment> */
+    #[ORM\OneToMany(mappedBy: 'build', targetEntity: CharacterAbilityAdjustment::class, cascade: ['persist', 'remove'], orphanRemoval: true)]
+    #[ORM\OrderBy(['displayOrder' => 'ASC', 'id' => 'ASC'])]
+    private Collection $abilityAdjustments;
+
     #[ORM\Column(length: 100)]
     private string $name;
 
@@ -51,6 +61,8 @@ class CharacterBuild
     public function __construct(Character $character, string $name, ?string $portraitUrl = null)
     {
         $this->character = $character;
+        $this->feats = new ArrayCollection();
+        $this->abilityAdjustments = new ArrayCollection();
         $this->setName($name);
         $this->portraitUrl = $portraitUrl;
         $this->abilityScores = new ArrayCollection();
@@ -85,6 +97,45 @@ class CharacterBuild
         $score = new CharacterAbilityScore($this, $ability);
         $this->abilityScores->add($score);
         return $score;
+    }
+
+    /** @return Collection<int, CharacterFeat> */
+    public function getFeats(): Collection { return $this->feats; }
+
+    public function hasFeat(Feat $feat): bool
+    {
+        foreach ($this->feats as $acquisition) if ($acquisition->getFeat() === $feat) return true;
+        return false;
+    }
+
+    public function addFeat(CharacterFeat $feat): void
+    {
+        if ($feat->getBuild() !== $this) throw new \InvalidArgumentException('Ce don appartient à un autre build.');
+        if (!$feat->getFeat()->isRepeatable() && $this->hasFeat($feat->getFeat())) {
+            throw new \InvalidArgumentException(sprintf('Le personnage possède déjà le don %s.', $feat->getFeat()->getName()));
+        }
+        $this->feats->add($feat);
+    }
+
+    public function removeFeat(CharacterFeat $feat): void
+    {
+        if ($feat->getBuild() !== $this) throw new \InvalidArgumentException('Ce don appartient à un autre build.');
+        $this->feats->removeElement($feat);
+    }
+
+    /** @return Collection<int, CharacterAbilityAdjustment> */
+    public function getAbilityAdjustments(): Collection { return $this->abilityAdjustments; }
+
+    public function addAbilityAdjustment(CharacterAbilityAdjustment $adjustment): void
+    {
+        if ($adjustment->getBuild() !== $this) throw new \InvalidArgumentException('Cet ajustement appartient à un autre build.');
+        if (!$this->abilityAdjustments->contains($adjustment)) $this->abilityAdjustments->add($adjustment);
+    }
+
+    public function removeAbilityAdjustment(CharacterAbilityAdjustment $adjustment): void
+    {
+        if ($adjustment->getBuild() !== $this) throw new \InvalidArgumentException('Cet ajustement appartient à un autre build.');
+        $this->abilityAdjustments->removeElement($adjustment);
     }
 
     public function setName(string $name): void

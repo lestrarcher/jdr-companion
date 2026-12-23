@@ -26,7 +26,7 @@ final readonly class FeyTouchedCastingRepair
             // Prevent a new holder/attribution/acquisition from widening the scope during repair.
             $db->executeStatement('LOCK TABLE character_feat, character_feature_rule, character_feature_spell, feature_spell_grant IN SHARE ROW EXCLUSIVE MODE');
             $this->em->lock($session, LockMode::PESSIMISTIC_WRITE); $this->em->refresh($session);
-            $feat = $db->fetchAssociative("SELECT f.id,cf.chosen_ability FROM feat f JOIN character_feat cf ON cf.feat_id=f.id WHERE cf.character_id=? AND f.slug='fey-touched'", [$characterId]);
+            $feat = $db->fetchAssociative("SELECT f.id,cf.chosen_ability FROM feat f JOIN character_feat cf ON cf.feat_id=f.id JOIN character c ON c.active_build_id=cf.build_id WHERE c.id=? AND f.slug='fey-touched'", [$characterId]);
             if (!$feat || !in_array($feat['chosen_ability'], ['intelligence','wisdom','charisma'], true)) throw new \RuntimeException('Fey Touched with an explicit mental ability is required.');
             if ((int)$db->fetchOne('SELECT COUNT(*) FROM character_feat WHERE feat_id=?', [$feat['id']]) !== 1) throw new \RuntimeException('Shared feat: repair would affect another character.');
             $rows = $db->fetchAllAssociative('SELECT g.*,a.spell_id acquired_spell_id,s.name,s.level FROM character_feature_spell a JOIN feature_spell_grant g ON g.id=a.grant_id JOIN spell_definition s ON s.id=a.spell_id WHERE a.character_id=? AND a.active=true AND g.feature_id IN (SELECT feature_definition_id FROM character_feature_rule WHERE feat_id=?) ORDER BY g.id', [$characterId,$feat['id']]);

@@ -3,7 +3,7 @@
 declare(strict_types=1);
 namespace App\Service;
 
-use App\Entity\{Character, CharacterFeatureDefinition, CharacterFeatureRule};
+use App\Entity\{CharacterBuild, Character, CharacterFeatureDefinition, CharacterFeatureRule};
 use Doctrine\ORM\EntityManagerInterface;
 
 /** Pure read model. Callers supply base rules, never recursively resolve selected features. */
@@ -57,7 +57,7 @@ final readonly class FeatureChoiceReader
         return $this->evaluateChoices($character, $baseRules, $selections, false);
     }
 
-    private function evaluateChoices(Character $character, array $baseRules, ?array $selections, bool $selectedOnly): array
+    private function evaluateChoices(Character $character, array $baseRules, ?array $selections, bool $selectedOnly, ?CharacterBuild $build = null): array
     {
         $owner = $character->getCampaign()->getOwner();
         $rules = [];
@@ -104,7 +104,7 @@ final readonly class FeatureChoiceReader
                 $grant = $grants[$choice['grant_key']] ?? null;
                 $option = $grant['options'][$choice['option_key']] ?? null;
                 if ($grant === null || $option === null || $choice['slot'] < 1 || $choice['slot'] > $grant['choice_count']) continue;
-                if ($this->reasonsWithSpellFacts($character, $option['prerequisites'], $known, $spellFacts) !== []) continue;
+                if ($this->reasonsWithSpellFacts($character, $option['prerequisites'], $known, $spellFacts, $build) !== []) continue;
                 $valid[$index] = $option;
                 $known[$option['featureKey']] = true;
                 $changed = true;
@@ -122,7 +122,7 @@ final readonly class FeatureChoiceReader
             }
             $grant['remaining'] = max(0, (int)$grant['choice_count'] - count($grant['selected']));
             foreach ($grant['options'] as &$option) {
-                $option['reasons'] = $this->reasonsWithSpellFacts($character, $option['prerequisites'], $known, $spellFacts);
+                $option['reasons'] = $this->reasonsWithSpellFacts($character, $option['prerequisites'], $known, $spellFacts, $build);
                 foreach ($valid as $index => $selected) {
                     $otherGrant = $grants[$selections[$index]['grant_key']];
                     if ($selected['featureKey'] === $option['featureKey'] && ($grant['uniqueness'] === 'character' || $otherGrant['uniqueness'] === 'character'
@@ -137,9 +137,9 @@ final readonly class FeatureChoiceReader
         return ['grants'=>$grants, 'valid'=>$valid, 'selections'=>$selections];
     }
 
-    public function selectedRules(Character $character, array $baseRules): array
+    public function selectedRules(Character $character, array $baseRules, ?CharacterBuild $build = null): array
     {
-        $result = $this->evaluateChoices($character, $baseRules, null, true);
+        $result = $this->evaluateChoices($character, $baseRules, null, true, $build);
         foreach ($result['valid'] as $index => $option) {
             $feature = $this->em->find(CharacterFeatureDefinition::class, $option['feature_id']);
             $rule = CharacterFeatureRule::forCharacter($feature, $character);
@@ -162,7 +162,7 @@ final readonly class FeatureChoiceReader
         return $this->reasonsWithSpellFacts($character, $requirements, $known, $spellFacts);
     }
 
-    private function reasonsWithSpellFacts(Character $character, array $requirements, array $known, array &$spellFacts): array
+    private function reasonsWithSpellFacts(Character $character, array $requirements, array $known, array &$spellFacts, ?CharacterBuild $build = null): array
     {
         if (array_diff(array_keys($requirements), ['classLevels','subclasses','features','feats','anyOf','spellsKnown'])) return ['unsupported_prerequisite'];
         $reasons = [];
@@ -173,7 +173,7 @@ final readonly class FeatureChoiceReader
                 $ok = false;
                 foreach ($values as $alternative) {
                     if (!is_array($alternative) || $alternative === []) return ['invalid_prerequisite'];
-                    if ($this->reasonsWithSpellFacts($character, $alternative, $known, $spellFacts) === []) $ok = true;
+                    if ($this->reasonsWithSpellFacts($character, $alternative, $known, $spellFacts, $build) === []) $ok = true;
                 }
                 if (!$ok) $reasons[] = 'anyOf';
                 continue;
@@ -198,7 +198,7 @@ final readonly class FeatureChoiceReader
                 if (!array_is_list($values)) return ['invalid_prerequisite'];
                 foreach ($values as $slug) {
                     if (!is_string($slug)) return ['invalid_prerequisite'];
-                    $has = $kind === 'features' ? isset($known[$slug]) : count(array_filter($character->getFeats()->toArray(), static fn ($f) => $f->getFeat()->getSlug() === $slug)) > 0;
+                    $has = $kind === 'features' ? isset($known[$slug]) : count(array_filter(($build ?? $character->getActiveBuild())->getFeats()->toArray(), static fn ($f) => $f->getFeat()->getSlug() === $slug)) > 0;
                     if (!$has) $reasons[] = $kind.':'.$slug;
                 }
             } else {

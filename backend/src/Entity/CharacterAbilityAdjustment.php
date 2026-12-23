@@ -19,8 +19,12 @@ class CharacterAbilityAdjustment
     private ?int $id = null;
 
     #[ORM\ManyToOne(inversedBy: 'abilityAdjustments')]
-    #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
-    private Character $character;
+    #[ORM\JoinColumn(nullable: true, onDelete: 'CASCADE')]
+    private ?Character $character = null;
+
+    #[ORM\ManyToOne(inversedBy: 'abilityAdjustments')]
+    #[ORM\JoinColumn(nullable: true, onDelete: 'CASCADE')]
+    private ?CharacterBuild $build = null;
 
     #[ORM\Column(enumType: Ability::class)]
     private Ability $ability;
@@ -50,7 +54,7 @@ class CharacterAbilityAdjustment
     private \DateTimeImmutable $createdAt;
 
     public function __construct(
-        Character $character,
+        Character|CharacterBuild $character,
         Ability $ability,
         AbilityAdjustmentOperation $operation,
         int $value,
@@ -71,7 +75,11 @@ class CharacterAbilityAdjustment
             throw new \InvalidArgumentException('Le niveau d’acquisition doit être compris entre 1 et 20.');
         }
 
-        $this->character = $character;
+        if ($source === AbilityAdjustmentSource::AbilityScoreImprovement) {
+            $this->build = $character instanceof CharacterBuild ? $character : ($character->getActiveBuild() ?? throw new \LogicException('Missing active build.'));
+        } else {
+            $this->character = $character instanceof CharacterBuild ? $character->getCharacter() : $character;
+        }
         $this->ability = $ability;
         $this->operation = $operation;
         $this->value = $value;
@@ -119,8 +127,10 @@ class CharacterAbilityAdjustment
 
     public function getCharacter(): Character
     {
-        return $this->character;
+        return $this->build?->getCharacter() ?? $this->character;
     }
+
+    public function getBuild(): ?CharacterBuild { return $this->build; }
 
     public function getAbility(): Ability
     {
