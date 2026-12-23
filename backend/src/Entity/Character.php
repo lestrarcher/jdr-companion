@@ -30,6 +30,24 @@ class Character
     #[ORM\Column]
     private ?int $id = null;
 
+    /** @var Collection<int, CharacterBuild> */
+    #[ORM\OneToMany(mappedBy: 'character', targetEntity: CharacterBuild::class, cascade: ['persist'])]
+    #[ORM\OrderBy(['id' => 'ASC'])]
+    private Collection $builds;
+
+    // Nullable for Doctrine's insert cycle: Character -> build -> Character.
+    #[ORM\ManyToOne(targetEntity: CharacterBuild::class)]
+    #[ORM\JoinColumn(nullable: true, onDelete: 'SET NULL')]
+    private ?CharacterBuild $defaultBuild = null;
+
+    #[ORM\ManyToOne(targetEntity: CharacterBuild::class)]
+    #[ORM\JoinColumn(nullable: true, onDelete: 'SET NULL')]
+    private ?CharacterBuild $activeBuild = null;
+
+    #[ORM\ManyToOne(targetEntity: CharacterBuild::class)]
+    #[ORM\JoinColumn(nullable: true, onDelete: 'SET NULL')]
+    private ?CharacterBuild $physicalReferenceBuild = null;
+
     #[ORM\Column(options: ['default' => false])]
     private bool $inspiration = false;
 
@@ -241,6 +259,12 @@ class Character
         $this->manualGrants = new ArrayCollection();
         $this->abilityAdjustments = new ArrayCollection();
 
+        $this->builds = new ArrayCollection();
+        $build = new CharacterBuild($this, $name, is_string($definition['portraitUrl'] ?? null) ? $definition['portraitUrl'] : null);
+        $this->defaultBuild = $build;
+        $this->activeBuild = $build;
+        $this->physicalReferenceBuild = $build;
+
         foreach (Ability::cases() as $ability) {
             $this->abilityScores->add(new CharacterAbilityScore($this, $ability));
         }
@@ -249,6 +273,38 @@ class Character
     public function getId(): ?int
     {
         return $this->id;
+    }
+
+    /** @return Collection<int, CharacterBuild> */
+    public function getBuilds(): Collection { return $this->builds; }
+    public function getDefaultBuild(): ?CharacterBuild { return $this->defaultBuild; }
+    public function getActiveBuild(): ?CharacterBuild { return $this->activeBuild; }
+    public function getPhysicalReferenceBuild(): ?CharacterBuild { return $this->physicalReferenceBuild; }
+
+    public function addBuild(CharacterBuild $build): void
+    {
+        if ($build->getCharacter() !== $this) {
+            throw new \InvalidArgumentException('Ce build appartient à un autre personnage.');
+        }
+        if (!$this->builds->contains($build)) $this->builds->add($build);
+    }
+
+    public function setDefaultBuild(CharacterBuild $build): void
+    {
+        $this->addBuild($build);
+        $this->defaultBuild = $build;
+    }
+
+    public function setActiveBuild(CharacterBuild $build): void
+    {
+        $this->addBuild($build);
+        $this->activeBuild = $build;
+    }
+
+    public function setPhysicalReferenceBuild(CharacterBuild $build): void
+    {
+        $this->addBuild($build);
+        $this->physicalReferenceBuild = $build;
     }
 
     /** @return Collection<int, CharacterProficiencyChoice> */
