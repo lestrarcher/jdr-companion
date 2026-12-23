@@ -722,14 +722,17 @@ class Character
         return new ArrayCollection($adjustments);
     }
 
-    public function addAbilityAdjustment(CharacterAbilityAdjustment $adjustment): self
+    public function addAbilityAdjustment(CharacterAbilityAdjustment $adjustment, ?CharacterBuild $build = null): self
     {
         if ($adjustment->getCharacter() !== $this) {
             throw new \InvalidArgumentException('Cet ajustement appartient à un autre personnage.');
         }
 
+        if ($build !== null && ($build->getCharacter() !== $this || $adjustment->getBuild() !== $build)) {
+            throw new \InvalidArgumentException('Cet ajustement ne cible pas le build demandé.');
+        }
         if ($adjustment->getBuild() !== null) {
-            $this->requireActiveBuild()->addAbilityAdjustment($adjustment);
+            ($build ?? $this->requireActiveBuild())->addAbilityAdjustment($adjustment);
             return $this;
         }
         if (!$this->abilityAdjustments->contains($adjustment)) {
@@ -739,10 +742,13 @@ class Character
         return $this;
     }
 
-    public function removeAbilityAdjustment(CharacterAbilityAdjustment $adjustment): self
+    public function removeAbilityAdjustment(CharacterAbilityAdjustment $adjustment, ?CharacterBuild $build = null): self
     {
+        if ($adjustment->getCharacter() !== $this || ($build !== null && ($build->getCharacter() !== $this || $adjustment->getBuild() !== $build))) {
+            throw new \InvalidArgumentException('Cet ajustement ne cible pas le personnage ou build demandé.');
+        }
         if ($adjustment->getBuild() !== null) {
-            $this->requireActiveBuild()->removeAbilityAdjustment($adjustment);
+            ($build ?? $this->requireActiveBuild())->removeAbilityAdjustment($adjustment);
         } else {
             $this->abilityAdjustments->removeElement($adjustment);
         }

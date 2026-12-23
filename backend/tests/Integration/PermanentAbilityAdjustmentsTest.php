@@ -78,7 +78,7 @@ final class PermanentAbilityAdjustmentsTest extends TestCase
         $this->kernel->shutdown();
     }
 
-    private function mutate(string $method, ?int $id = null, array $payload = [], bool $allowed = true, ?int $characterId = null): JsonResponse
+    private function mutate(string $method, ?int $id = null, array $payload = [], bool $allowed = true, ?int $characterId = null, array $query = []): JsonResponse
     {
         $authorization = $this->createMock(AuthorizationCheckerInterface::class);
         $authorization->expects(self::once())->method('isGranted')->with('CAMPAIGN_MANAGE', $this->character->getCampaign())->willReturn($allowed);
@@ -87,7 +87,7 @@ final class PermanentAbilityAdjustmentsTest extends TestCase
         $controller = new CharacterAbilityAdjustmentController();
         $controller->setContainer($container);
         return $controller->mutate($this->character->getCampaign(), $characterId ?? $this->character->getId(),
-            Request::create('/', $method, content: json_encode($payload, JSON_THROW_ON_ERROR)),
+            Request::create('/?'.http_build_query($query), $method, content: json_encode($payload, JSON_THROW_ON_ERROR)),
             $this->em->getRepository(Character::class), $this->em->getRepository(CharacterSessionState::class),
             $this->service(CharacterSessionStateSynchronizer::class), $this->service(CharacterProfileSerializer::class), $this->em, $id);
     }
@@ -252,6 +252,91 @@ final class PermanentAbilityAdjustmentsTest extends TestCase
         $foreign = new Character($character->getCampaign(), 'foreign-build', 'Foreign', Character::TYPE_PLAYER);
         $this->expectException(\InvalidArgumentException::class);
         $calculator->calculate($character, Ability::Constitution, build: $foreign->getDefaultBuild());
+    }
+
+    public function testExplicitNarrativeScopeCrudAndIsolation(): void
+    {
+        $character = $this->character;
+        $first = $character->getDefaultBuild();
+        $second = new \App\Entity\CharacterBuild($character, 'Other personality');
+        $foreign = new Character($character->getCampaign(), 'foreign', 'Foreign', Character::TYPE_PLAYER);
+        $this->em->persist($foreign);
+        $this->em->flush();
+        $scope = ['buildId' => $second->getId()];
+        self::assertSame(201, $this->mutate('POST', payload: $this->payload('wisdom', 2))->getStatusCode());
+        $common = $character->getAbilityAdjustments()->first();
+        self::assertNull($common->getBuild());
+        self::assertSame(201, $this->mutate('POST', payload: $this->payload('wisdom', -3), query: $scope)->getStatusCode());
+        $local = $second->getAbilityAdjustments()->first();
+        $localId = $local->getId();
+        self::assertSame($second, $local->getBuild());
+        $calculator = $this->service(CharacterAbilityCalculator::class);
+        self::assertSame(16, $calculator->calculate($character, Ability::Wisdom)->effectiveValue);
+        self::assertSame(9, $calculator->calculate($character, Ability::Wisdom, build: $second)->effectiveValue);
+        $listed = json_decode($this->mutate('GET', query: $scope)->getContent(), true)['abilityAdjustments'];
+        self::assertCount(2, $listed);
+        self::assertSame([null, $second->getId()], array_column($listed, 'buildId'));
+        self::assertSame(404, $this->mutate('DELETE', $localId)->getStatusCode());
+        self::assertSame(404, $this->mutate('DELETE', $common->getId(), query: $scope)->getStatusCode());
+        foreach (['GET', 'POST', 'PUT', 'DELETE'] as $method) {
+            self::assertSame(404, $this->mutate($method, $method === 'PUT' || $method === 'DELETE' ? $localId : null,
+                $this->payload('wisdom', -5), query: ['buildId' => $foreign->getDefaultBuild()->getId()])->getStatusCode());
+        }
+        self::assertSame(422, $this->mutate('GET', query: ['buildId' => 'invalid'])->getStatusCode());
+        self::assertSame(200, $this->mutate('PUT', $localId, $this->payload('wisdom', -5), query: $scope)->getStatusCode());
+        $id = $character->getId();
+        $this->em->clear();
+        $this->character = $character = $this->em->find(Character::class, $id);
+        $second = $this->em->find(\App\Entity\CharacterBuild::class, $scope['buildId']);
+        self::assertSame(7, $calculator->calculate($character, Ability::Wisdom, build: $second)->effectiveValue);
+        self::assertSame(16, $calculator->calculate($character, Ability::Wisdom)->effectiveValue);
+        self::assertSame(200, $this->mutate('DELETE', $localId, query: $scope)->getStatusCode());
+        self::assertSame(12, $calculator->calculate($character, Ability::Wisdom, build: $second)->effectiveValue);
+        self::assertSame(16, $calculator->calculate($character, Ability::Wisdom)->effectiveValue);
+        self::assertSame($character->getDefaultBuild(), $character->getActiveBuild());
+        $this->expectException(\InvalidArgumentException::class);
+        new CharacterAbilityAdjustment($character, Ability::Wisdom, AbilityAdjustmentOperation::Increase, -1,
+            AbilityAdjustmentSource::Narrative, 'Invalid owner', build: $foreign->getDefaultBuild());
+    }
+
+    public function testNarrativeScopeMigrationPreservesRowsAndEnforcesExclusiveOwners(): void
+    {
+        $character = $this->character;
+        foreach (AbilityAdjustmentSource::cases() as $source) {
+            $character->addAbilityAdjustment(new CharacterAbilityAdjustment($character, Ability::Wisdom,
+                AbilityAdjustmentOperation::Increase, 1, $source, $source->value, 1));
+        }
+        $this->em->flush();
+        $this->db->executeStatement("ALTER TABLE character_ability_adjustment ADD CONSTRAINT check_adjustment_owner CHECK ((source = 'ability-score-improvement' AND build_id IS NOT NULL AND character_id IS NULL) OR (source <> 'ability-score-improvement' AND character_id IS NOT NULL AND build_id IS NULL))");
+        $before = $this->db->fetchAllAssociative('SELECT * FROM character_ability_adjustment ORDER BY id');
+        require_once dirname(__DIR__, 2).'/migrations/Version20261223030000.php';
+        $migration = new \DoctrineMigrations\Version20261223030000($this->db, new \Psr\Log\NullLogger());
+        $migration->up(new \Doctrine\DBAL\Schema\Schema());
+        foreach ($migration->getSql() as $query) $this->db->executeStatement($query->getStatement());
+        self::assertSame($before, $this->db->fetchAllAssociative('SELECT * FROM character_ability_adjustment ORDER BY id'));
+        $build = new \App\Entity\CharacterBuild($character, 'Scoped');
+        foreach ([AbilityAdjustmentSource::Narrative, AbilityAdjustmentSource::Other] as $source) {
+            $entry = new CharacterAbilityAdjustment($character, Ability::Wisdom, AbilityAdjustmentOperation::Increase, -2, $source, 'Scoped', build: $build);
+            $character->addAbilityAdjustment($entry, $build);
+        }
+        $this->em->flush();
+        self::assertSame(2, (int) $this->db->fetchOne('SELECT count(*) FROM character_ability_adjustment WHERE build_id = ?', [$build->getId()]));
+        foreach ([
+            "UPDATE character_ability_adjustment SET character_id = NULL, build_id = NULL",
+            'UPDATE character_ability_adjustment SET character_id = '.$character->getId().', build_id = '.$build->getId(),
+            "UPDATE character_ability_adjustment SET build_id = NULL, character_id = ".$character->getId()." WHERE source = 'ability-score-improvement'",
+        ] as $invalidSql) {
+            $this->db->executeStatement('SAVEPOINT invalid_owner');
+            try {
+                $this->db->executeStatement($invalidSql);
+                self::fail('An invalid adjustment owner was accepted.');
+            } catch (\Doctrine\DBAL\Exception\DriverException $exception) {
+                self::assertSame('23514', $exception->getSQLState());
+            } finally {
+                $this->db->executeStatement('ROLLBACK TO SAVEPOINT invalid_owner');
+            }
+        }
+        self::assertSame([], (new \Doctrine\ORM\Tools\SchemaValidator($this->em))->validateMapping());
     }
 
     public function testNarrativeAdjustmentsParticipateInAsiMaximumValidation(): void

@@ -62,6 +62,7 @@ class CharacterAbilityAdjustment
         string $label,
         ?int $acquiredAtLevel = null,
         int $displayOrder = 0,
+        ?CharacterBuild $build = null,
     ) {
         if ($operation === AbilityAdjustmentOperation::Set && ($value < 1 || $value > 30)) {
             throw new \InvalidArgumentException('Une caractéristique doit être fixée entre 1 et 30.');
@@ -75,10 +76,16 @@ class CharacterAbilityAdjustment
             throw new \InvalidArgumentException('Le niveau d’acquisition doit être compris entre 1 et 20.');
         }
 
-        if ($source === AbilityAdjustmentSource::AbilityScoreImprovement) {
+        $owner = $character instanceof CharacterBuild ? $character->getCharacter() : $character;
+        if ($build !== null && $build->getCharacter() !== $owner) {
+            throw new \InvalidArgumentException('Ce build appartient à un autre personnage.');
+        }
+        if ($build !== null) {
+            $this->build = $build;
+        } elseif ($source === AbilityAdjustmentSource::AbilityScoreImprovement) {
             $this->build = $character instanceof CharacterBuild ? $character : ($character->getActiveBuild() ?? throw new \LogicException('Missing active build.'));
         } else {
-            $this->character = $character instanceof CharacterBuild ? $character->getCharacter() : $character;
+            $this->character = $owner;
         }
         $this->ability = $ability;
         $this->operation = $operation;
