@@ -106,7 +106,7 @@ final class StartingTrinketTest extends TestCase
         return $result;
     }
 
-    public function testDefaultSeedCreatesFourDraftsAndFiveGrantsWithoutInventoryWrites(): void
+    public function testDefaultSeedCreatesFourTablesAndFiveGrantsWithoutInventoryWrites(): void
     {
         $before = $this->snapshot();
         $dry = $this->runImport(true);
@@ -123,7 +123,7 @@ final class StartingTrinketTest extends TestCase
         foreach ([
             'witchlight-hand-wbtw'=>['feywild', 1, StartingTrinketMode::Roll, true],
             'feylost-wbtw'=>['feywild', 3, StartingTrinketMode::Roll, true],
-            'haunted-one-cos'=>['gothic', 1, StartingTrinketMode::ChooseOrRoll, false],
+            'haunted-one-cos'=>['horror', 1, StartingTrinketMode::ChooseOrRoll, false],
             'investigator-vrgr'=>['horror', 1, StartingTrinketMode::ChoosePersonalOrRoll, false],
             'sailor-phb'=>['general', 1, StartingTrinketMode::ChoosePersonalOrRoll, false],
         ] as $slug => [$table, $count, $mode, $duplicates]) {
@@ -132,8 +132,23 @@ final class StartingTrinketTest extends TestCase
             self::assertSame($count, $grant->getSelectionCount());
             self::assertSame($mode, $grant->getMode());
             self::assertSame($duplicates, $grant->allowsDuplicates());
-            self::assertFalse($grant->isReady());
+            self::assertTrue($grant->isReady());
         }
+        foreach (['general'=>'sailor-phb', 'horror'=>'investigator-vrgr', 'feywild'=>'feylost-wbtw'] as $prefix => $slug) {
+            $table = $grants[$slug]->getTrinketTable();
+            self::assertCount(100, $table->getEntries());
+            foreach (range(1, 100) as $roll) {
+                $entry = $table->resolveRoll($roll);
+                self::assertSame(sprintf('%s-%03d', $prefix, $roll), $entry['key']);
+                self::assertSame($roll, $entry['from']);
+                self::assertSame($roll, $entry['to']);
+                self::assertNotSame('', $entry['name']);
+            }
+        }
+        self::assertSame($grants['investigator-vrgr']->getTrinketTable(), $grants['haunted-one-cos']->getTrinketTable());
+        $gothic = $this->em->getRepository(StartingTrinketTable::class)->findOneBy(['importKey'=>'phb2014-trinkets-gothic']);
+        self::assertNotNull($gothic);
+        self::assertSame([], $gothic->getEntries());
         $again = $this->runImport();
         self::assertSame(0, $again->getStatusCode(), $again->getDisplay());
         self::assertStringContainsString('Tables créées : 0 ; complétées : 0 ; inchangées : 4. Règles créées : 0 ; inchangées : 5.', $again->getDisplay());
@@ -142,40 +157,55 @@ final class StartingTrinketTest extends TestCase
 
     public function testFillDraftPreservesExistingRulesAndDefaultSeedNeverClearsIt(): void
     {
-        $seed = $this->runImport();
+        // Simulate the catalogue after lot 6C: horror filled, general and Feywild still drafts.
+        $draftRows = $this->tableRows();
+        $draftRows[0]['entries'] = [];
+        $draftRows[3]['entries'] = [];
+        $seed = $this->runImport(false, $draftRows);
         self::assertSame(0, $seed->getStatusCode(), $seed->getDisplay());
         $before = $this->snapshot();
-        $row = $this->tableRows()[3];
-        $row['entries'] = $this->fixtureRows();
-        $dry = $this->runImport(true, [$row]);
+        $grants = $this->grants();
+        self::assertFalse($grants['sailor-phb']->isReady());
+        self::assertFalse($grants['feylost-wbtw']->isReady());
+        self::assertTrue($grants['haunted-one-cos']->isReady());
+        $dry = $this->runImport(true);
         self::assertSame(0, $dry->getStatusCode(), $dry->getDisplay());
+        self::assertStringContainsString('Tables créées : 0 ; complétées : 2 ; inchangées : 2. Règles créées : 0 ; inchangées : 5.', $dry->getDisplay());
         self::assertSame($before, $this->snapshot());
-        $fill = $this->runImport(false, [$row]);
+        $fill = $this->runImport();
         self::assertSame(0, $fill->getStatusCode(), $fill->getDisplay());
-        self::assertStringContainsString('Tables créées : 0 ; complétées : 1 ; inchangées : 0. Règles créées : 0 ; inchangées : 5.', $fill->getDisplay());
+        self::assertStringContainsString('Tables créées : 0 ; complétées : 2 ; inchangées : 2. Règles créées : 0 ; inchangées : 5.', $fill->getDisplay());
         $after = $this->snapshot();
         foreach ($before as $table => $records) {
             if ($table !== 'starting_trinket_table') self::assertSame($records, $after[$table], $table);
         }
         self::assertSame(array_column($before['starting_trinket_table'],'id'), array_column($after['starting_trinket_table'],'id'));
+        foreach ($before['starting_trinket_table'] as $index => $record) {
+            if (in_array($record['import_key'], ['phb2014-trinkets-horror', 'phb2014-trinkets-gothic'], true)) {
+                self::assertSame($record, $after['starting_trinket_table'][$index]);
+            }
+        }
         $grants = $this->grants();
         $table = $grants['feylost-wbtw']->getTrinketTable();
-        self::assertSame('amber-thread', $table->resolveRoll(1)['key']);
-        self::assertSame('woven-circle', $table->resolveRoll(100)['key']);
+        self::assertSame('feywild-001', $table->resolveRoll(1)['key']);
+        self::assertSame('feywild-100', $table->resolveRoll(100)['key']);
+        self::assertTrue($grants['sailor-phb']->isReady());
+        self::assertSame('general-100', $grants['sailor-phb']->getTrinketTable()->resolveRoll(100)['key']);
         self::assertTrue($grants['witchlight-hand-wbtw']->isReady());
         self::assertTrue($grants['feylost-wbtw']->isReady());
-        self::assertFalse($grants['haunted-one-cos']->isReady());
+        self::assertTrue($grants['haunted-one-cos']->isReady());
         $selection = new StartingTrinketSelection();
         $results = $selection->draw($grants['feylost-wbtw']);
         self::assertCount(3, $results);
         foreach ($results as $result) self::assertSame($table->resolveRoll($result['roll']), $result['entry']);
         self::assertSame(['name'=>'Petit souvenir','description'=>null], $selection->personal($grants['sailor-phb'], 'Petit souvenir'));
-        $defaultAgain = $this->runImport();
+        $defaultAgain = $this->runImport(false, $draftRows);
         self::assertSame(0, $defaultAgain->getStatusCode(), $defaultAgain->getDisplay());
         self::assertSame($after, $this->snapshot());
-        $sameAgain = $this->runImport(false, [$row]);
+        $sameAgain = $this->runImport();
         self::assertSame(0, $sameAgain->getStatusCode(), $sameAgain->getDisplay());
         self::assertSame($after, $this->snapshot());
+        $row = $this->tableRows()[3];
         $row['entries'][0]['name'] = 'Autre objet';
         $different = $this->runImport(false, [$row]);
         self::assertSame(1, $different->getStatusCode());
@@ -183,9 +213,41 @@ final class StartingTrinketTest extends TestCase
         self::assertSame($after, $this->snapshot());
     }
 
-    public function testInvalidLaterTableAbortsWholeImport(): void
+    public function testHauntedOneMigrationRepointsOnlyTheOldOfficialGrant(): void
     {
         $seed = $this->runImport();
+        self::assertSame(0, $seed->getStatusCode(), $seed->getDisplay());
+        $grants = $this->grants();
+        $hauntedId = $grants['haunted-one-cos']->getId();
+        $horrorId = $grants['investigator-vrgr']->getTrinketTable()->getId();
+        $gothicId = (int) $this->db->fetchOne("SELECT id FROM starting_trinket_table WHERE import_key = 'phb2014-trinkets-gothic' AND origin = 'OFFICIAL'");
+        $this->db->update('starting_equipment_trinket_grant', ['trinket_table_id'=>$gothicId], ['id'=>$hauntedId]);
+        $this->em->clear();
+        $before = $this->snapshot();
+        require_once dirname(__DIR__, 2).'/migrations/Version20261228180000.php';
+        $migration = new \DoctrineMigrations\Version20261228180000($this->db, new \Psr\Log\NullLogger());
+        $migration->up(new \Doctrine\DBAL\Schema\Schema());
+        foreach ($migration->getSql() as $query) $this->db->executeStatement($query->getStatement());
+        $expected = $before;
+        foreach ($expected['starting_equipment_trinket_grant'] as &$row) {
+            if ((int) $row['id'] === $hauntedId) $row['trinket_table_id'] = $horrorId;
+        }
+        unset($row);
+        self::assertSame($expected, $this->snapshot());
+        $again = $this->runImport();
+        self::assertSame(0, $again->getStatusCode(), $again->getDisplay());
+        self::assertSame($expected, $this->snapshot());
+        $grants = $this->grants();
+        self::assertSame($hauntedId, $grants['haunted-one-cos']->getId());
+        self::assertSame($grants['investigator-vrgr']->getTrinketTable(), $grants['haunted-one-cos']->getTrinketTable());
+        self::assertSame(StartingTrinketMode::ChooseOrRoll, $grants['haunted-one-cos']->getMode());
+    }
+
+    public function testInvalidLaterTableAbortsWholeImport(): void
+    {
+        $draft = $this->tableRows();
+        $draft[0]['entries'] = [];
+        $seed = $this->runImport(false, $draft);
         self::assertSame(0, $seed->getStatusCode(), $seed->getDisplay());
         $before = $this->snapshot();
         $rows = $this->tableRows();

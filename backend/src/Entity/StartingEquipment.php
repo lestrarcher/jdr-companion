@@ -60,6 +60,16 @@ class StartingEquipment
         if (!$this->groups->contains($group)) $this->groups->add($group);
         return $this;
     }
+    /** Only after validation of the replacement, inside an editor transaction. */
+    public function clearCustomContents(): void
+    {
+        if ($this->getOrigin() !== \App\Enum\ReferenceOrigin::Custom) {
+            throw new \DomainException('Configuration officielle protégée.');
+        }
+        $this->entries->clear();
+        $this->groups->clear();
+    }
+
     #[ORM\PrePersist, ORM\PreUpdate]
     public function validate(): void
     {

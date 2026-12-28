@@ -52,10 +52,10 @@ final readonly class StartingEquipmentMasteryResolver
         private CharacterProficiencyResolver $proficiencies,
     ) {}
 
-    public function resolve(Character $character): StartingEquipmentMasteries
+    public function resolve(Character $character, ?array $previewFeatureIds = null): StartingEquipmentMasteries
     {
         $known = [];
-        foreach ($this->proficiencies->resolve($character, includeRenewable: false) as $entry) {
+        foreach ($this->proficiencies->resolve($character, includeRenewable: false, previewFeatureIds: $previewFeatureIds) as $entry) {
             $definition = $entry['definition'];
             $known[$definition->getType()->value][$definition->getSlug()] = true;
         }

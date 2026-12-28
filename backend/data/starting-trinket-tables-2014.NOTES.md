@@ -37,9 +37,16 @@ Un second lancement conserve les 4 tables et les 5 règles.
 Les métadonnées correspondent aux quatre familles : classique (PHB / Basic
 Rules 2014), gothique (Curse of Strahd), horrifique (Van Richten) et féerique
 (The Wild Beyond the Witchlight). Elles utilisent un d100 ; les plages peuvent
-avoir une largeur différente. Les listes publiées ne sont pas reproduites
-dans les données de ce patch. Une table vide est un brouillon non tirable et
-non sélectionnable ; aucune babiole fictive n'est importée à sa place.
+avoir une largeur différente. Les tables classique, horrifique et féerique
+sont alimentées à partir des photographies fournies par le MJ, avec 100
+résultats numérotés par table. La table gothique reste un brouillon inutilisé :
+Hanté utilise désormais la table horrifique complète, comme Enquêteur.
+Une table vide est non tirable et non sélectionnable.
+
+Sur une base ayant déjà importé le lot 6C, cette mise à jour complète les
+deux tables classique et féerique sans créer de nouvelle règle :
+0 créée, 2 complétées, 2 inchangées ; 0 règle créée, 5 inchangées.
+Aucune migration supplémentaire n'est nécessaire.
 
 La commande lit les cinq exigences du fichier
 `starting-equipment-background-deferred-2014.json`. Les trois autres
@@ -50,7 +57,7 @@ Les cinq règles sont :
 |---|---|---|---:|
 | Employé du carnaval | Féerique | Tirage | 1 |
 | Égaré féerique | Féerique | Tirage indépendant, répétition possible | 3 |
-| Hanté | Gothique | Choix ou tirage | 1 |
+| Hanté | Horrifique | Choix ou tirage | 1 |
 | Enquêteur VRGR | Horrifique | Objet personnel ou tirage | 1 |
 | Marin | Classique | Objet personnel ou tirage | 1 |
 

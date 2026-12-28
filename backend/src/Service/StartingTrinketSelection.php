@@ -53,6 +53,26 @@ final class StartingTrinketSelection
         return $result;
     }
 
+    /** A result of a physical die reported by the authorized creator (not a server roll). */
+    public function reportedRolls(StartingEquipmentTrinketGrant $grant, array $rolls): array
+    {
+        if (!$grant->isReady() || !$grant->getMode()->allowsRoll()
+            || !array_is_list($rolls) || count($rolls) !== $grant->getSelectionCount()) {
+            throw new \DomainException('Résultats de dés indisponibles ou incomplets.');
+        }
+        $seen = $result = [];
+        foreach ($rolls as $roll) {
+            if (!is_int($roll)) throw new \DomainException('Résultat de dé invalide.');
+            $entry = $grant->getTrinketTable()->resolveRoll($roll);
+            if (!$grant->allowsDuplicates() && isset($seen[$entry['key']])) {
+                throw new \DomainException('Babiole déjà obtenue.');
+            }
+            $seen[$entry['key']] = true;
+            $result[] = $entry + ['roll' => $roll];
+        }
+        return $result;
+    }
+
     /** Personal alternate result, not a row and never automatically a second trinket. */
     public function personal(StartingEquipmentTrinketGrant $grant, string $name, ?string $description = null): array
     {

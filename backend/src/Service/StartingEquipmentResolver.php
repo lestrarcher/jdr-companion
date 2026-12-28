@@ -41,7 +41,7 @@ final readonly class StartingEquipmentResolver
         return $result;
     }
 
-    public function describe(Campaign $campaign, CharacterClass|CharacterBackground $source, int $configurationId, StartingEquipmentMasteries $masteries): array
+    public function describe(Campaign $campaign, CharacterClass|CharacterBackground $source, int $configurationId, StartingEquipmentMasteries $masteries, bool $includeTrinketTables = false): array
     {
         $definition = $this->definition($campaign, $source, $configurationId);
         $this->validator->validate($definition);
@@ -85,7 +85,7 @@ final readonly class StartingEquipmentResolver
             'sourceSlug' => $source->getSlug(),
             'entries' => $fixed,
             'groups' => $groups,
-            'deferredRequirements' => $this->deferred($definition),
+            'deferredRequirements' => $this->deferred($definition, $includeTrinketTables),
         ];
     }
 
@@ -288,7 +288,7 @@ final readonly class StartingEquipmentResolver
     }
 
     /** Nothing is drawn or consumed during preview; all grants remain unresolved. */
-    private function deferred(StartingEquipment $definition): array
+    private function deferred(StartingEquipment $definition, bool $includeTrinketTables): array
     {
         $requirements = [];
         foreach ($this->em->getRepository(StartingEquipmentTrinketGrant::class)->findBy(['configuration' => $definition], ['id' => 'ASC']) as $grant) {
@@ -300,6 +300,12 @@ final readonly class StartingEquipmentResolver
                 'selectionCount' => $grant->getSelectionCount(), 'mode' => $grant->getMode()->value,
                 'allowDuplicates' => $grant->allowsDuplicates(), 'tableReady' => $grant->isReady(),
             ];
+            if ($includeTrinketTables) {
+                $requirements[$grant->getKey()]['table'] = [
+                    'name' => $table->getName(), 'dieSides' => $table->getDieSides(),
+                    'sourceReference' => $table->getSourceReference(), 'entries' => $table->getEntries(),
+                ];
+            }
         }
         // Keep deferred official obligations visible even before the trinket seed
         // has been executed. Custom definitions never inherit the official sidecar.

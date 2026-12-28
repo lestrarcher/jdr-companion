@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Service;
 
-use App\Entity\{Character, CharacterMagicItem, CharacterStartingEquipmentGrant};
+use App\Entity\{Character, CharacterMagicItem, CharacterStartingEquipmentGrant, StartingEquipmentTrinketGrant};
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -23,6 +23,7 @@ final readonly class StartingEquipmentGrantService
         private StartingEquipmentMasteryResolver $masteries,
         private CharacterInventory $inventory,
         private WizardSpellbookWriter $spellbooks,
+        private StartingTrinketSelection $trinkets,
     ) {}
 
     /** Validate request shape without trusting client-supplied items or amounts. */
@@ -30,7 +31,7 @@ final readonly class StartingEquipmentGrantService
     {
         if ($raw === null) return null;
         if (!is_array($raw) || array_is_list($raw)
-            || array_diff(array_keys($raw), ['classConfigurationId', 'backgroundConfigurationId', 'classChoices', 'backgroundChoices', 'deferredHandling']) !== []
+            || array_diff(array_keys($raw), ['classConfigurationId', 'backgroundConfigurationId', 'classChoices', 'backgroundChoices', 'deferredHandling', 'trinketChoices']) !== []
             || !is_int($raw['classConfigurationId'] ?? null) || $raw['classConfigurationId'] < 1
             || !array_key_exists('backgroundConfigurationId', $raw)
             || ($raw['backgroundConfigurationId'] !== null && (!is_int($raw['backgroundConfigurationId']) || $raw['backgroundConfigurationId'] < 1))) {
@@ -41,12 +42,16 @@ final readonly class StartingEquipmentGrantService
                 throw new \DomainException('Choix d’équipement invalides : '.$field.'.');
             }
         }
+        if (array_key_exists('trinketChoices', $raw)
+            && (!is_array($raw['trinketChoices']) || !array_is_list($raw['trinketChoices']))) {
+            throw new \DomainException('Choix de babioles invalides.');
+        }
         $handling = $raw['deferredHandling'] ?? 'reject';
         if (!in_array($handling, ['reject', 'manual'], true)
             || (array_key_exists('deferredHandling', $raw) && $raw['deferredHandling'] === null)) {
             throw new \DomainException('Mode de gestion des équipements différés invalide.');
         }
-        return $raw + ['classChoices' => [], 'backgroundChoices' => [], 'deferredHandling' => 'reject'];
+        return $raw + ['classChoices' => [], 'backgroundChoices' => [], 'deferredHandling' => 'reject', 'trinketChoices' => []];
     }
 
     public function grantForCreation(Character $character, array $selection): CharacterStartingEquipmentGrant
@@ -76,7 +81,8 @@ final readonly class StartingEquipmentGrantService
             $selection['backgroundChoices'],
             $this->masteries->resolve($character),
         );
-        if ($result['hasUnresolvedRequirements'] && $selection['deferredHandling'] !== 'manual') {
+        [$trinkets, $unresolved] = $this->resolveTrinkets($result['deferredRequirements'], $selection['trinketChoices']);
+        if ($unresolved !== [] && $selection['deferredHandling'] !== 'manual') {
             throw new \DomainException('Des babioles ou objets narratifs restent à choisir. Confirmez leur gestion manuelle ou choisissez la création manuelle.');
         }
 
@@ -86,7 +92,8 @@ final readonly class StartingEquipmentGrantService
             'backgroundConfigurationId' => $selection['backgroundConfigurationId'],
             'manualBackground' => $background !== null && $selection['backgroundConfigurationId'] === null,
             'amountCopper' => $result['amountCopper'],
-            'deferredRequirements' => $result['deferredRequirements'],
+            'deferredRequirements' => $unresolved,
+            'trinkets' => [],
             'deferredHandling' => $selection['deferredHandling'],
             'items' => [],
         ];
@@ -123,6 +130,11 @@ final readonly class StartingEquipmentGrantService
             ];
         }
 
+        foreach ($trinkets as $line) {
+            $owned = $this->inventory->createCustom($character, $line['name'], $line['description'] ?? null);
+            $snapshot['trinkets'][] = $line + ['ownedItemId' => $owned->getId()];
+        }
+
         // All monetary definitions are in copper equivalents; display whole
         // gold and silver coins rather than hundreds of copper pieces.
         $wallet = $character->getWallet();
@@ -136,6 +148,47 @@ final readonly class StartingEquipmentGrantService
         $this->em->persist($receipt);
         $this->em->flush();
         return $receipt;
+    }
+
+    /** Only grants already authorized by the resolver can be satisfied. */
+    private function resolveTrinkets(array $requirements, array $choices): array
+    {
+        $allowed = [];
+        foreach ($requirements as $requirement) {
+            if (isset($requirement['grantId'])) $allowed[$requirement['grantId']] = $requirement;
+        }
+        $seen = $resolved = [];
+        foreach ($choices as $choice) {
+            if (!is_array($choice) || !is_int($choice['grantId'] ?? null)
+                || !isset($allowed[$choice['grantId']]) || isset($seen[$choice['grantId']])) {
+                throw new \DomainException('Règle de babiole inconnue ou déjà traitée.');
+            }
+            $id = $choice['grantId'];
+            $grant = $this->em->find(StartingEquipmentTrinketGrant::class, $id);
+            if (!$grant instanceof StartingEquipmentTrinketGrant) {
+                throw new \DomainException('Règle de babiole indisponible.');
+            }
+            $method = $choice['method'] ?? null;
+            $base = ['grantId', 'method'];
+            if ($method === 'choose' && array_diff(array_keys($choice), [...$base, 'keys']) === []
+                && is_array($choice['keys'] ?? null)) {
+                $entries = $this->trinkets->choose($grant, $choice['keys']);
+            } elseif ($method === 'roll' && array_diff(array_keys($choice), [...$base, 'rolls']) === []
+                && is_array($choice['rolls'] ?? null)) {
+                $entries = $this->trinkets->reportedRolls($grant, $choice['rolls']);
+            } elseif ($method === 'personal' && array_diff(array_keys($choice), [...$base, 'name', 'description']) === []
+                && is_string($choice['name'] ?? null) && (!isset($choice['description']) || is_string($choice['description']))) {
+                $entries = [$this->trinkets->personal($grant, $choice['name'], $choice['description'] ?? null)];
+            } else {
+                throw new \DomainException('Choix de babiole invalide.');
+            }
+            foreach ($entries as $entry) {
+                $resolved[] = $entry + ['grantId' => $id, 'tableKey' => $grant->getTrinketTable()->getImportKey(), 'method' => $method];
+            }
+            $seen[$id] = true;
+        }
+        $unresolved = array_values(array_filter($requirements, static fn (array $requirement) => !isset($seen[$requirement['grantId'] ?? 0])));
+        return [$resolved, $unresolved];
     }
 
     private function addCoins(int $current, int $amount): int

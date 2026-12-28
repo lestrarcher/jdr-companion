@@ -56,6 +56,23 @@ class StartingTrinketTable
         $this->entries = $normalized;
     }
 
+    /** Explicit editor operation, separate from the non-overwriting seed import. */
+    public function replaceCustomContents(self $replacement): void
+    {
+        if ($this->getOrigin() !== \App\Enum\ReferenceOrigin::Custom
+            || $replacement->getOrigin() !== $this->getOrigin()
+            || $replacement->getImportKey() !== $this->getImportKey()
+            || $replacement->getOwner() !== $this->getOwner()
+            || $replacement->getCampaign() !== $this->getCampaign()) {
+            throw new \DomainException('Identité ou portée de table protégée.');
+        }
+        $replacement->validate();
+        $this->name = $replacement->name;
+        $this->dieSides = $replacement->dieSides;
+        $this->sourceReference = $replacement->sourceReference;
+        $this->entries = $replacement->entries;
+    }
+
     public function resolveRoll(int $roll): array
     {
         $this->validate();

@@ -157,7 +157,8 @@ describe('Feature choice API', () => {
 describe('First-level builder choices', () => {
   it('requires the preview selections and forwards them on creation', () => {
     const pending=new Subject<any>();
-    const api={options:vi.fn(()=>of({proficiencyRules:[],languageRules:[],expertiseRules:[],featureChoices:view()})),create:vi.fn(()=>pending)};
+    const startingEquipment={classConfigurations:[],backgroundConfigurations:[]};
+    const api={options:vi.fn(()=>of({proficiencyRules:[],languageRules:[],expertiseRules:[],featureChoices:view(),startingEquipment})),create:vi.fn(()=>pending)};
     TestBed.configureTestingModule({providers:[
       {provide:ActivatedRoute,useValue:{snapshot:{paramMap:convertToParamMap({campaignId:'2'})}}},
       {provide:CharacterBuilderApiService,useValue:api},
@@ -166,10 +167,19 @@ describe('First-level builder choices', () => {
     TestBed.overrideComponent(CharacterBuilder,{set:{template:''}});
     const f=TestBed.createComponent(CharacterBuilder), c:any=f.componentInstance;
     c.form.patchValue({slug:'hero',name:'Hero',raceId:1,classId:2});
-    c.refreshOptions(true); c.submit(); expect(api.create).not.toHaveBeenCalled();
+    c.nextStep(); expect(c.currentStep()).toBe(2);
+    c.nextStep(); expect(c.currentStep()).toBe(2);
+    c.submit(); expect(api.create).not.toHaveBeenCalled();
     c.loadFeatures()('',null).subscribe((result:FeatureChoiceView)=>expect(result.grants[0].newAtLevel).toBe(true));
-    c.featureChanged({complete:true,selections:[{grantKey:'style-1',optionKey:'defense',slot:1}]}); c.submit();
-    expect(api.create.mock.calls[0]).toEqual([2,expect.objectContaining({classId:2,featureChoices:[{grantKey:'style-1',optionKey:'defense',slot:1}]})]);
+    const selections=[{grantKey:'style-1',optionKey:'defense',slot:1}];
+    c.featureChanged({complete:true,selections}); c.nextStep();
+    expect(c.currentStep()).toBe(3);
+    expect(api.options).toHaveBeenLastCalledWith(2,expect.objectContaining({includeStartingEquipment:true,featureChoices:selections}));
+    expect(c.equipmentPreview()).toEqual(startingEquipment);
+    c.submit(); expect(api.create).not.toHaveBeenCalled();
+    // Model the equipment child's explicit manual-management selection.
+    c.equipmentChanged({complete:true,payload:null}); c.submit();
+    expect(api.create.mock.calls[0]).toEqual([2,expect.objectContaining({classId:2,featureChoices:selections,startingEquipment:null})]);
     pending.error({error:{message:'Choix refusé'}});
     expect(c.error()).toBe('Choix refusé'); expect(c.featureSelection()).toHaveLength(1);
   });

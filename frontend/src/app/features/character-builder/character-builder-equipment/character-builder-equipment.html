@@ -1,0 +1,251 @@
+<section class="equipment-section">
+  <header class="equipment-heading">
+    <h2>Équipement de départ</h2>
+    <p>Choisis les équipements accordés par la classe et l'historique.</p>
+  </header>
+
+  <label class="manual-choice">
+    <input type="checkbox" [checked]="draft().manual" [disabled]="disabled() || loading()"
+      (change)="setManual($any($event.target).checked)" />
+    <span><strong>Gérer manuellement l'équipement de départ</strong>
+      <small>Aucun objet ni monnaie ne sera attribué automatiquement.</small></span>
+  </label>
+
+  @if (!draft().manual) {
+    @if (loading()) {
+      <p class="notice" role="status">Chargement des équipements…</p>
+    } @else if (error(); as message) {
+      <div class="notice error" role="alert">{{ message }}
+        <button type="button" class="retry" [disabled]="disabled()" (click)="retry.emit()">Réessayer</button>
+      </div>
+    } @else if (preview()) {
+      <div class="equipment-layout">
+        <div class="sources">
+          @for (source of sources; track source) {
+            @if (source === 'class' || hasBackground()) {
+              <section class="source" [attr.aria-label]="source === 'class' ? 'Classe' : 'Historique'">
+                <h3>{{ source === 'class' ? 'Équipement de classe' : 'Équipement d’historique' }}</h3>
+                @if (configurations(source).length === 0) {
+                  <p class="notice">Aucune configuration disponible. {{ source === 'class' ? 'Choisis la gestion manuelle.' : 'Tu peux gérer cet historique manuellement.' }}</p>
+                }
+                <label class="config-select">
+                  <span>Configuration</span>
+                  <select [value]="selectedConfiguration(source) ?? ''" [disabled]="disabled()"
+                    (change)="chooseConfiguration(source, $any($event.target).value)">
+                    <option value="" [selected]="selectedConfiguration(source) === null">Choisir une configuration</option>
+                    @for (config of configurations(source); track config.id) {
+                      <option [value]="config.id" [selected]="selectedConfiguration(source) === config.id" [disabled]="!config.view">{{ configLabel(config) }}{{ config.error ? ' — indisponible' : '' }}</option>
+                    }
+                    @if (source === 'background') {
+                      <option value="0" [selected]="selectedConfiguration(source) === 0">Gérer l'historique manuellement</option>
+                    }
+                  </select>
+                </label>
+                @for (config of configurations(source); track config.id) {
+                  @if (config.error) { <p class="notice error">{{ configLabel(config) }} : {{ config.error }}</p> }
+                }
+                @if (source === 'background' && selectedConfiguration(source) === 0) {
+                  <p class="notice">Les objets et la monnaie de cet historique seront gérés séparément.</p>
+                }
+                @if (view(source); as configuration) {
+                  @if (configuration.entries.length) {
+                    <div class="fixed-entries">
+                      <h4>Équipement accordé</h4>
+                      @for (entry of configuration.entries; track entry.path) {
+                        <ng-container *ngTemplateOutlet="entryTemplate; context: { $implicit: entry, source: source, active: true }"></ng-container>
+                      }
+                    </div>
+                  }
+                  @for (group of configuration.groups; track group.key) {
+                    <fieldset class="group" [disabled]="disabled()">
+                      <legend>{{ group.label }} <small>{{ optionCount(source, group) }} / {{ group.selectionCount }}</small></legend>
+                      @for (option of group.options; track option.key) {
+                        <div class="option" [class.selected]="chosen(source, group, option.key)" [class.unavailable]="!option.available">
+                          <label class="option-label">
+                            <input [type]="group.selectionCount === 1 ? 'radio' : 'checkbox'"
+                              [name]="source + '-' + group.key" [checked]="chosen(source, group, option.key)"
+                              [disabled]="disabled() || !option.available || (group.selectionCount > 1 && !chosen(source, group, option.key) && optionCount(source, group) >= group.selectionCount)"
+                              (change)="chooseOption(source, group, option.key, $any($event.target).checked)" />
+                            <span>{{ option.label }}</span>
+                          </label>
+                          @if (option.unavailableReason) { <small class="reason">{{ option.unavailableReason }}</small> }
+                          <div class="option-entries">
+                            @for (entry of option.entries; track entry.path) {
+                              <ng-container *ngTemplateOutlet="entryTemplate; context: { $implicit: entry, source: source, active: chosen(source, group, option.key) }"></ng-container>
+                            }
+                          </div>
+                        </div>
+                      }
+                    </fieldset>
+                  }
+                  @for (requirement of configuration.deferredRequirements; track requirement.key) {
+                    @if (requirement.grantId) {
+                      <section class="trinket-picker">
+                        <h4>{{ requirementLabel(requirement) }} × {{ requirement.selectionCount }}</h4>
+                        @if (requirement.table; as table) {
+                          <p class="notice">{{ table.name }} · d{{ table.dieSides }}</p>
+                          @if (!table.entries.length) {
+                            <p class="notice">Cette table n’est pas encore renseignée.</p>
+                          }
+                        }
+                        @if (methods(requirement).length) {
+                          <label class="candidate-select">
+                            <span>Mode de sélection</span>
+                            <select [value]="trinketChoice(requirement)?.method ?? ''" [disabled]="disabled()"
+                              (change)="setTrinketMethod(requirement, $any($event.target).value)">
+                              <option value="" [selected]="!trinketChoice(requirement)">Choisir une méthode</option>
+                              @for (method of methods(requirement); track method) {
+                                <option [value]="method" [selected]="trinketChoice(requirement)?.method === method">{{ methodLabel(method) }}</option>
+                              }
+                            </select>
+                          </label>
+                          @if (trinketChoice(requirement); as choice) {
+                            @if (choice.method === 'choose') {
+                              @if (requirement.table; as table) {
+                                @for (slot of trinketSlots(requirement); track slot) {
+                                  <label class="candidate-select">
+                                    <span>Babiole {{ slot + 1 }}</span>
+                                    <select [value]="choice.keys[slot]" [disabled]="disabled()"
+                                      (change)="setTrinketKey(requirement, slot, $any($event.target).value)">
+                                      <option value="" [selected]="!choice.keys[slot]">Sélectionner un résultat</option>
+                                      @for (entry of table.entries; track entry.key) {
+                                        <option [value]="entry.key" [selected]="choice.keys[slot] === entry.key"
+                                          [disabled]="!requirement.allowDuplicates && choice.keys.includes(entry.key) && choice.keys[slot] !== entry.key">{{ range(entry) }} — {{ entry.name }}</option>
+                                      }
+                                    </select>
+                                  </label>
+                                }
+                              }
+                            } @else if (choice.method === 'roll') {
+                              @for (slot of trinketSlots(requirement); track slot) {
+                                <label class="candidate-select">
+                                  <span>Résultat du dé {{ slot + 1 }} (1–{{ requirement.table?.dieSides }})</span>
+                                  <input type="number" min="1" [max]="requirement.table?.dieSides ?? 100" step="1"
+                                    [value]="choice.rolls[slot] || ''" [disabled]="disabled()"
+                                    (input)="setTrinketRoll(requirement, slot, $any($event.target).value)" />
+                                </label>
+                                @if (trinketEntryForRoll(requirement, choice.rolls[slot]); as entry) {
+                                  <p class="trinket-result">{{ range(entry) }} — {{ entry.name }}</p>
+                                }
+                              }
+                            } @else if (choice.method === 'personal') {
+                              <label class="candidate-select"><span>Nom de l’objet personnel</span>
+                                <input maxlength="200" [value]="choice.name" [disabled]="disabled()" (input)="setPersonalTrinket(requirement, 'name', $any($event.target).value)" />
+                              </label>
+                              <label class="candidate-select"><span>Description (facultative)</span>
+                                <textarea maxlength="10000" rows="3" [value]="choice.description" [disabled]="disabled()" (input)="setPersonalTrinket(requirement, 'description', $any($event.target).value)"></textarea>
+                              </label>
+                            }
+                            @if (resolveTrinket(requirement, choice); as resolved) {
+                              @for (entry of resolved; track $index) {
+                                @if (entry.description) { <p class="notice">{{ entry.description }}</p> }
+                              }
+                            } @else {
+                              <p class="notice">Choix incomplet ou résultat invalide.</p>
+                            }
+                          }
+                        }
+                        @if (requirement.table; as table) {
+                          @if (table.entries.length) {
+                            <details class="trinket-table">
+                              <summary>Consulter la table d{{ table.dieSides }} ({{ table.entries.length }} entrées)</summary>
+                              <ol>
+                                @for (entry of table.entries; track entry.key) {
+                                  <li><strong>{{ range(entry) }}</strong><div>{{ entry.name }}
+                                    @if (entry.description) { <small>{{ entry.description }}</small> }
+                                  </div></li>
+                                }
+                              </ol>
+                            </details>
+                          }
+                        }
+                      </section>
+                    }
+                  }
+                }
+              </section>
+            }
+          }
+        </div>
+
+        <aside class="summary" aria-label="Récapitulatif des équipements">
+          <h3>Inventaire de départ</h3>
+          @if (!result().complete) { <p class="notice">Récapitulatif provisoire, complète les choix.</p> }
+          <ul class="item-list">
+            @for (item of result().items; track item.itemId) {
+              <li><span>{{ item.name }}</span><strong>× {{ item.quantity }}</strong></li>
+            } @empty { <li>Aucun objet sélectionné.</li> }
+          </ul>
+          @if (result().trinkets.length) {
+            <h4>Babioles et objets personnels</h4>
+            <ul class="item-list">
+              @for (entry of result().trinkets; track $index) {
+                <li><span>{{ entry.name }}</span><strong>× 1</strong></li>
+              }
+            </ul>
+          }
+          <div class="money"><span>Monnaie</span><strong>{{ money(result().amountCopper) }}</strong></div>
+          @if (result().limitExceeded) {
+            <p class="notice error" role="alert">La quantité ou le montant total dépasse la limite autorisée.</p>
+          }
+          @if (result().deferredRequirements.length) {
+            <section class="deferred">
+              <h4>À gérer séparément</h4>
+              <ul>
+                @for (requirement of result().deferredRequirements; track requirement.source + '/' + requirement.key) {
+                  <li>{{ requirementLabel(requirement) }} × {{ requirement.selectionCount }}</li>
+                }
+              </ul>
+              <label class="manual-choice">
+                <input type="checkbox" [checked]="draft().deferredManual" [disabled]="disabled()"
+                  (change)="confirmDeferred($any($event.target).checked)" />
+                <span>Le MJ prendra en charge ces éléments manuellement. Aucun tirage automatique ne sera effectué.</span>
+              </label>
+            </section>
+          }
+        </aside>
+      </div>
+    }
+  }
+</section>
+
+<ng-template #entryTemplate let-entry let-source="source" let-active="active">
+  @if (entry.pack; as pack) {
+    <details class="pack">
+      <summary>{{ pack.name }} @if (pack.quantity > 1) { × {{ pack.quantity }} }</summary>
+      <ul class="item-list">
+        @for (item of entry.items; track item.itemId) {
+          <li><span>{{ item.name }}</span><strong>× {{ item.quantity }}</strong></li>
+        }
+      </ul>
+    </details>
+  } @else if (entry.candidates !== undefined) {
+    <div class="candidate">
+      <small>{{ entry.selectionCount }} choix @if (entry.quantity > 1) { de {{ entry.quantity }} unités } @if (entry.requiresMastery) { · Maîtrise requise }</small>
+      @if (active && entry.available) {
+        @for (slot of slots(entry); track slot) {
+          <label class="candidate-select">
+            <span>Objet {{ slot + 1 }}</span>
+            <select [value]="value(source, entry.path, slot) || ''" [disabled]="disabled()"
+              (change)="chooseItem(source, entry, slot, $any($event.target).value)">
+              <option value="" [selected]="!value(source, entry.path, slot)">Choisir un objet</option>
+              @for (item of entry.candidates; track item.itemId) {
+                <option [value]="item.itemId" [selected]="value(source, entry.path, slot) === item.itemId" [disabled]="candidateDisabled(source, entry, slot, item.itemId)">{{ item.name }}</option>
+              }
+            </select>
+          </label>
+        }
+      } @else if (!entry.available) {
+        <small class="reason">Aucun choix suffisant avec les maîtrises actuelles.</small>
+      }
+    </div>
+  } @else if (entry.amountCopper !== undefined) {
+    <p class="entry-money">{{ money(entry.amountCopper) }}</p>
+  } @else {
+    <ul class="item-list">
+      @for (item of entry.items; track item.itemId) {
+        <li><span>{{ item.name }}</span><strong>× {{ item.quantity }}</strong></li>
+      }
+    </ul>
+  }
+</ng-template>

@@ -1,0 +1,127 @@
+<section class="equipment-editor">
+  <header class="editor-header">
+    <div>
+      <h2>Équipement de départ</h2>
+      <p>{{ official ? 'Configurations officielles des classes et historiques — consultation.' : 'Crée des configurations personnelles ou propres à une campagne, utilisables lors de la création d’un personnage.' }}</p>
+    </div>
+    <button type="button" class="secondary" (click)="reload()" [disabled]="busy()">Recharger</button>
+  </header>
+  @if (error() && !draft()) { <p class="error" role="alert">{{ error() }}</p> }
+  @if (busy()) { <p role="status">Chargement…</p> }
+  @if (catalogue(); as data) {
+    <fieldset class="source-panel" [disabled]="busy()">
+      @if (!official) {
+        <label class="field">Portée
+          <select [ngModel]="campaignId()" #campaignModel="ngModel" (ngModelChange)="changeCampaign($event, campaignModel)">
+            <option [ngValue]="null">Mes créations — toutes mes campagnes</option>
+            @for (campaign of data.campaigns; track campaign.id) { <option [ngValue]="campaign.id">{{ campaign.name }}</option> }
+          </select>
+        </label>
+      }
+      <label class="field">Source
+        <select [ngModel]="sourceType()" #typeModel="ngModel" (ngModelChange)="changeSourceType($event, typeModel)">
+          <option value="class">Classe</option><option value="background">Historique</option>
+        </select>
+      </label>
+      <label class="field">{{ sourceType() === 'class' ? 'Classe' : 'Historique' }}
+        <app-reference-picker [options]="sourceOptions()" label="Source d’équipement" [ngModel]="sourceId()" #sourceModel="ngModel" (ngModelChange)="selectSource($event, sourceModel)" />
+      </label>
+    </fieldset>
+    @if (draft(); as current) {
+      <fieldset class="definition-panel" [disabled]="busy() || official">
+        <section class="editor-panel">
+          <h3>Équipement accordé</h3>
+          <app-starting-equipment-entries [entries]="current.entries" [items]="data.items" [packs]="data.packs" [readOnly]="official || busy()" />
+        </section>
+
+        <section class="editor-panel">
+          <div class="section-header"><h3>Groupes de choix</h3>
+            @if (!official) { <button type="button" class="secondary" (click)="addGroup(current)">+ Ajouter un groupe</button> }
+          </div>
+          @for (group of current.groups; track group.key; let i = $index) {
+            <article class="group-card">
+              <div class="section-header">
+                <label class="field grow">Libellé du groupe
+                  <input type="text" maxlength="150" [(ngModel)]="group.label" placeholder="Ex. Armement principal" />
+                </label>
+                @if (!official) {
+                  <div class="row-actions">
+                    <button type="button" class="secondary" aria-label="Monter le groupe" (click)="move(current.groups, i, -1)" [disabled]="i === 0">↑</button>
+                    <button type="button" class="secondary" aria-label="Descendre le groupe" (click)="move(current.groups, i, 1)" [disabled]="i === current.groups.length - 1">↓</button>
+                    <button type="button" class="secondary danger" (click)="remove(current.groups, i)">Retirer le groupe</button>
+                  </div>
+                }
+              </div>
+              <label class="field short">Alternatives à choisir
+                <input type="number" min="1" [max]="group.options.length" step="1" [(ngModel)]="group.selectionCount" />
+              </label>
+              @for (option of group.options; track option.key; let j = $index) {
+                <div class="option-card">
+                  <div class="section-header">
+                    <label class="field grow">Alternative
+                      <input type="text" maxlength="150" [(ngModel)]="option.label" placeholder="Ex. Une épée et un bouclier" />
+                    </label>
+                    @if (!official) {
+                      <div class="row-actions">
+                        <button type="button" class="secondary" aria-label="Monter l’alternative" (click)="move(group.options, j, -1)" [disabled]="j === 0">↑</button>
+                        <button type="button" class="secondary" aria-label="Descendre l’alternative" (click)="move(group.options, j, 1)" [disabled]="j === group.options.length - 1">↓</button>
+                        <button type="button" class="secondary danger" (click)="remove(group.options, j)">Retirer</button>
+                      </div>
+                    }
+                  </div>
+                  <app-starting-equipment-entries [entries]="option.entries" [items]="data.items" [packs]="data.packs" [readOnly]="official || busy()" />
+                </div>
+              }
+              @if (!official) { <button type="button" class="secondary" (click)="addOption(group)">+ Ajouter une alternative</button> }
+            </article>
+          } @empty { <p class="muted">Aucun groupe de choix.</p> }
+        </section>
+
+        <section class="editor-panel">
+          <div class="section-header"><h3>Babioles</h3>
+            @if (!official) { <button type="button" class="secondary" (click)="addTrinket(current)">+ Ajouter une règle</button> }
+          </div>
+          @for (rule of current.trinkets; track rule.key; let i = $index) {
+            <article class="entry-card">
+              <div class="section-header">
+                <label class="field grow">Table de babioles
+                  @if (official) { <span>{{ tableName(rule.tableId) }}</span> }
+                  @else { <app-reference-picker [options]="tableOptions()" label="Table de babioles" [(ngModel)]="rule.tableId" /> }
+                </label>
+                @if (!official) { <button type="button" class="secondary danger" (click)="remove(current.trinkets, i)">Retirer</button> }
+              </div>
+              <div class="fields">
+                <label class="field">Mode
+                  <select [ngModel]="rule.mode" (ngModelChange)="changeMode(rule, $event)">
+                    @for (mode of trinketModes; track mode.value) { <option [value]="mode.value">{{ mode.label }}</option> }
+                  </select>
+                </label>
+                <label class="field">Nombre
+                  <input type="number" min="1" max="100" step="1" [(ngModel)]="rule.selectionCount" [disabled]="rule.mode === 'choose-personal-or-roll'" />
+                </label>
+                <label class="check"><input type="checkbox" [(ngModel)]="rule.allowDuplicates" [disabled]="rule.mode === 'choose-personal-or-roll'" /> Répétitions autorisées</label>
+              </div>
+            </article>
+          } @empty { <p class="muted">Aucune règle de babiole.</p> }
+        </section>
+      </fieldset>
+      @if (!official) {
+        @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+        @if (message()) { <p class="success" role="status">{{ message() }}</p> }
+        <footer class="save-bar">
+          <div>
+            @if (current.revision) { <button type="button" class="secondary danger" (click)="delete()" [disabled]="busy()">Supprimer la configuration</button> }
+          </div>
+          <div class="row-actions">
+            @if (dirty()) { <span class="muted">Modifications non enregistrées</span> }
+            <button type="button" class="primary" (click)="save()" [disabled]="busy() || !dirty()">{{ busy() ? 'En cours…' : 'Enregistrer' }}</button>
+          </div>
+        </footer>
+      }
+    } @else if (sourceId() !== null) {
+      <p class="muted">Aucune configuration officielle pour cette source.</p>
+    } @else {
+      <p class="muted">Sélectionne une classe ou un historique pour afficher sa configuration.</p>
+    }
+  }
+</section>

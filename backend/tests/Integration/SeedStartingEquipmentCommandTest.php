@@ -835,7 +835,7 @@ final class SeedStartingEquipmentCommandTest extends TestCase
         }
         self::assertSame(3, $bySource['feylost-wbtw']['selectionCount']);
         self::assertSame('feywild', $bySource['witchlight-hand-wbtw']['tableKey']);
-        self::assertSame('gothic', $bySource['haunted-one-cos']['tableKey']);
+        self::assertSame('horror', $bySource['haunted-one-cos']['tableKey']);
         self::assertSame('horror', $bySource['investigator-vrgr']['tableKey']);
         self::assertSame('general', $bySource['sailor-phb']['tableKey']);
         self::assertSame('companion', $bySource['urchin-phb']['kind']);

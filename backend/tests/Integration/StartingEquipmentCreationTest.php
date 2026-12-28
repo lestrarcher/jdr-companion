@@ -242,6 +242,63 @@ final class StartingEquipmentCreationTest extends TestCase
         foreach ($hero->getMagicItems() as $owned) self::assertNull($owned->getEquippedSlot());
     }
 
+    public function testEquipmentPreviewUsesProposedTrainingWithoutCreatingCharacter(): void
+    {
+        [$cleric, $domain, $clan, $selection, $rule, $smith, $cook, $smithTool, $cookTool] = $this->clericFixture();
+        $before = $this->counts();
+        $preview = (new Character($this->campaign, 'preview', 'Preview', Character::TYPE_PLAYER))
+            ->setRace($this->race)->setBackground($clan);
+        $preview->addClassLevel(new \App\Entity\CharacterClassLevel($preview, $cleric, 1, $domain));
+        $training = $this->service(\App\Service\CharacterTrainingService::class);
+        $projector = $this->service(\App\Service\StartingEquipmentPreview::class);
+        $initial = $projector->describe($preview, $cleric);
+        self::assertTrue($initial['classConfigurations'][0]['view']['groups'][0]['options'][0]['available']);
+        self::assertTrue($initial['classConfigurations'][0]['view']['groups'][1]['options'][0]['available']);
+        self::assertFalse($initial['backgroundConfigurations'][0]['view']['entries'][0]['available']);
+
+        $training->apply($preview, ['proficiencyChoices'=>[['ruleId'=>$rule->getId(), 'proficiencyIds'=>[$smith->getId()]]]], $this->campaign->getOwner(), false);
+        $first = $projector->describe($preview, $cleric);
+        self::assertSame([$smithTool->getId()], array_column($first['backgroundConfigurations'][0]['view']['entries'][0]['candidates'], 'itemId'));
+        $training->apply($preview, ['proficiencyChoices'=>[['ruleId'=>$rule->getId(), 'proficiencyIds'=>[$cook->getId()]]]], $this->campaign->getOwner(), false);
+        $second = $projector->describe($preview, $cleric);
+        self::assertSame([$cookTool->getId()], array_column($second['backgroundConfigurations'][0]['view']['entries'][0]['candidates'], 'itemId'));
+        self::assertNull($preview->getId());
+        self::assertSame($before, $this->counts());
+    }
+
+    public function testEquipmentPreviewResolvesMasteryFromAProposedFeatureChoiceOnly(): void
+    {
+        [$cleric, $domain, $clan, , , $smith, , $smithTool] = $this->clericFixture();
+        $source = new \App\Entity\CharacterFeatureDefinition('fixture-equipment-source', 'Source');
+        $option = new \App\Entity\CharacterFeatureDefinition('fixture-equipment-option', 'Option');
+        $featureRule = \App\Entity\CharacterFeatureRule::forClass($source, $cleric, 1);
+        $proficiency = (new ProficiencyGrantRule('Feature mastery'))->setCharacterFeatureDefinition($option)
+            ->setImportKey('fixture-equipment-feature-mastery')->addOption($smith);
+        foreach ([$source, $option, $featureRule, $proficiency] as $entity) $this->em->persist($entity);
+        $this->em->flush();
+        $this->db->insert('feature_choice_group', ['key'=>'fixture-equipment-group', 'name'=>'Choice']);
+        $this->db->insert('feature_choice_option', ['key'=>'fixture-equipment-option', 'group_key'=>'fixture-equipment-group', 'feature_id'=>$option->getId()]);
+        $this->db->insert('feature_choice_grant', ['key'=>'fixture-equipment-grant', 'group_key'=>'fixture-equipment-group', 'rule_id'=>$featureRule->getId(), 'choice_count'=>1]);
+
+        $before = $this->counts();
+        $preview = (new Character($this->campaign, 'preview', 'Preview', Character::TYPE_PLAYER))
+            ->setRace($this->race)->setBackground($clan);
+        $preview->addClassLevel(new \App\Entity\CharacterClassLevel($preview, $cleric, 1, $domain));
+        $projector = $this->service(\App\Service\StartingEquipmentPreview::class);
+        $initial = $projector->describe($preview, $cleric);
+        self::assertFalse($initial['backgroundConfigurations'][0]['view']['entries'][0]['available']);
+        $selected = $projector->describe($preview, $cleric, [['grantKey'=>'fixture-equipment-grant', 'optionKey'=>'fixture-equipment-option', 'slot'=>1]]);
+        self::assertSame([$smithTool->getId()], array_column($selected['backgroundConfigurations'][0]['view']['entries'][0]['candidates'], 'itemId'));
+        try {
+            $projector->describe($preview, $cleric, [['grantKey'=>'fixture-equipment-grant', 'optionKey'=>'forged-option', 'slot'=>1]]);
+            self::fail('Forged preview feature accepted.');
+        } catch (\DomainException $exception) {
+            self::assertStringContainsString('indisponible', $exception->getMessage());
+        }
+        self::assertSame($before, $this->counts());
+        self::assertSame(0, (int) $this->db->fetchOne('SELECT COUNT(*) FROM character_feature_choice'));
+    }
+
     public function testUnmasteredToolRejectsAndRollsBackTheWholeCreation(): void
     {
         [$cleric, $domain, $clan, $selection, $rule, , $cook] = $this->clericFixture();
@@ -296,6 +353,100 @@ final class StartingEquipmentCreationTest extends TestCase
             self::fail('Deferred requirements silently skipped.');
         } catch (\DomainException $exception) {
             self::assertStringContainsString('restent à choisir', $exception->getMessage());
+        }
+        self::assertSame($before, $this->counts());
+    }
+
+    private function trinketFixture(\App\Enum\StartingTrinketMode $mode, int $count = 1, bool $draft = false): \App\Entity\StartingEquipmentTrinketGrant
+    {
+        $table = new \App\Entity\StartingTrinketTable('fixture-trinkets', 'Babioles de test', 100, entries: $draft ? [] : [
+            ['key'=>'amber-thread', 'from'=>1, 'to'=>20, 'name'=>'Fil ambré', 'description'=>'Un fil lisse.'],
+            ['key'=>'glass-leaf', 'from'=>21, 'to'=>100, 'name'=>'Feuille de verre', 'description'=>null],
+        ]);
+        $grant = new \App\Entity\StartingEquipmentTrinketGrant($this->backgroundConfig, $table, 'fixture-trinket', $mode, $count);
+        $this->em->persist($table);
+        $this->em->persist($grant);
+        $this->em->flush();
+        return $grant;
+    }
+
+    public function testTrinketPreviewAndSelectedResultBecomePersonalInventory(): void
+    {
+        $grant = $this->trinketFixture(\App\Enum\StartingTrinketMode::ChooseOrRoll);
+        $before = $this->counts();
+        $preview = (new Character($this->campaign, 'preview-trinket', 'Preview', Character::TYPE_PLAYER))
+            ->setRace($this->race)->setBackground($this->background);
+        $preview->addClassLevel(new \App\Entity\CharacterClassLevel($preview, $this->class, 1));
+        $view = $this->service(\App\Service\StartingEquipmentPreview::class)->describe($preview, $this->class);
+        $requirement = $view['backgroundConfigurations'][0]['view']['deferredRequirements'][0];
+        self::assertSame($grant->getId(), $requirement['grantId']);
+        self::assertSame([1, 21], array_column($requirement['table']['entries'], 'from'));
+        self::assertSame($before, $this->counts());
+        $hero = $this->create('trinket-choose', $this->selection() + [
+            'trinketChoices'=>[['grantId'=>$grant->getId(), 'method'=>'choose', 'keys'=>['amber-thread']]],
+        ]);
+        $snapshot = $this->receipt($hero)->getSnapshot();
+        self::assertSame([], $snapshot['deferredRequirements']);
+        self::assertCount(1, $snapshot['trinkets']);
+        $item = $this->em->find(\App\Entity\CharacterMagicItem::class, $snapshot['trinkets'][0]['ownedItemId']);
+        self::assertSame($hero, $item->getCharacter());
+        self::assertNull($item->getMagicItem());
+        self::assertSame('Fil ambré', $item->getDisplayName());
+        self::assertSame('Un fil lisse.', $item->getCustomDescription());
+        self::assertSame(1, $item->getQuantity());
+    }
+
+    public function testReportedPhysicalRollUsesInclusiveRange(): void
+    {
+        $grant = $this->trinketFixture(\App\Enum\StartingTrinketMode::Roll, 2);
+        $hero = $this->create('trinket-roll', $this->selection() + [
+            'trinketChoices'=>[['grantId'=>$grant->getId(), 'method'=>'roll', 'rolls'=>[20, 21]]],
+        ]);
+        $snapshot = $this->receipt($hero)->getSnapshot();
+        self::assertSame([], $snapshot['deferredRequirements']);
+        self::assertSame([20, 21], array_column($snapshot['trinkets'], 'roll'));
+        self::assertSame(['amber-thread', 'glass-leaf'], array_column($snapshot['trinkets'], 'key'));
+    }
+
+    public function testPersonalAlternativeCanSatisfyDraftTable(): void
+    {
+        $grant = $this->trinketFixture(\App\Enum\StartingTrinketMode::ChoosePersonalOrRoll, draft: true);
+        $hero = $this->create('trinket-personal', $this->selection() + [
+            'trinketChoices'=>[['grantId'=>$grant->getId(), 'method'=>'personal', 'name'=>'  Souvenir  ', 'description'=>'De mon premier voyage.']],
+        ]);
+        $snapshot = $this->receipt($hero)->getSnapshot();
+        self::assertSame([], $snapshot['deferredRequirements']);
+        self::assertSame('Souvenir', $snapshot['trinkets'][0]['name']);
+    }
+
+    public function testDuplicateReportedTrinketRollsRollbackCreation(): void
+    {
+        $grant = $this->trinketFixture(\App\Enum\StartingTrinketMode::Roll, 2);
+        $before = $this->counts();
+        try {
+            $this->create('trinket-duplicate', $this->selection() + [
+                'trinketChoices'=>[['grantId'=>$grant->getId(), 'method'=>'roll', 'rolls'=>[1, 20]]],
+            ]);
+            self::fail('Duplicate result accepted.');
+        } catch (\DomainException $exception) {
+            self::assertStringContainsString('déjà obtenue', $exception->getMessage());
+        }
+        self::assertSame($before, $this->counts());
+    }
+
+    public function testForeignTrinketGrantIsRejectedEvenWithManualConfirmation(): void
+    {
+        $grant = $this->trinketFixture(\App\Enum\StartingTrinketMode::ChooseOrRoll);
+        $before = $this->counts();
+        try {
+            $this->create('trinket-unselected', [
+                'classConfigurationId'=>$this->classConfig->getId(), 'backgroundConfigurationId'=>null,
+                'deferredHandling'=>'manual',
+                'trinketChoices'=>[['grantId'=>$grant->getId(), 'method'=>'choose', 'keys'=>['amber-thread']]],
+            ]);
+            self::fail('Grant from unselected configuration accepted.');
+        } catch (\DomainException $exception) {
+            self::assertStringContainsString('inconnue', $exception->getMessage());
         }
         self::assertSame($before, $this->counts());
     }

@@ -145,6 +145,7 @@ final class CharacterBuilderController extends AbstractController
         CharacterTrainingService $trainingService,
         CharacterTrainingPresenter $presenter,
         \App\Service\CharacterFeatureChoices $featureChoices,
+        \App\Service\StartingEquipmentPreview $equipmentPreview,
     ): JsonResponse {
         $this->denyAccessUnlessGranted(CampaignVoter::MANAGE, $campaign);
         try {
@@ -186,7 +187,12 @@ final class CharacterBuilderController extends AbstractController
             $trainingService->apply($character, $this->parseTraining($payload), $campaign->getOwner(), false, $previewFeatureIds);
             foreach ($choices['grants'] as &$grant) $grant['newAtLevel'] = true;
             unset($grant);
-            return $this->json([...$presenter->options($character, true, $previewFeatureIds), 'featureChoices'=>$choices]);
+            $result = [...$presenter->options($character, true, $previewFeatureIds), 'featureChoices'=>$choices];
+            if (($payload['includeStartingEquipment'] ?? false) === true) {
+                if ($level !== 1) throw new \DomainException('L’équipement de départ est réservé au niveau 1.');
+                $result['startingEquipment'] = $equipmentPreview->describe($character, $class, $selected);
+            }
+            return $this->json($result);
         } catch (\DomainException|\InvalidArgumentException|\JsonException $exception) {
             return $this->json(['message' => $exception->getMessage()], 422);
         }
