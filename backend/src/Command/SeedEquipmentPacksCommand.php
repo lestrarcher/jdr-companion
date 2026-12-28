@@ -34,6 +34,11 @@ final class SeedEquipmentPacksCommand extends Command
             InputOption::VALUE_NONE,
             'Vérifie les packs sans écriture'
         );
+        $this->addOption(
+            'file', null, InputOption::VALUE_REQUIRED,
+            'Fichier JSON de packs à importer',
+            dirname(__DIR__, 2).'/data/equipment-packs-2014.json'
+        );
     }
 
     protected function execute(
@@ -43,8 +48,10 @@ final class SeedEquipmentPacksCommand extends Command
         $dryRun = (bool) $input->getOption('dry-run');
 
         try {
-            $path = dirname(__DIR__, 2)
-                .'/data/equipment-packs-2014.json';
+            $path = (string) $input->getOption('file');
+            if (!is_file($path) || !is_readable($path)) {
+                throw new \RuntimeException('Fichier JSON inaccessible : '.$path);
+            }
 
             $rows = json_decode(
                 (string) file_get_contents($path),

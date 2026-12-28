@@ -84,6 +84,7 @@ final class CharacterBuilderController extends AbstractController
                 $entityManager,
             );
 
+            $startingEquipment = \App\Service\StartingEquipmentGrantService::selection($payload['startingEquipment'] ?? null);
             $character = $builder->create(
                 campaign: $campaign,
                 slug: (string) ($payload['slug'] ?? ''),
@@ -107,10 +108,13 @@ final class CharacterBuilderController extends AbstractController
                 background: $this->resolveBackground($payload, $entityManager),
                 training: $this->parseTraining($payload),
                 featureChoices: \App\Service\CharacterFeatureChoices::selections($payload['featureChoices'] ?? []),
+                startingEquipment: $startingEquipment,
             );
 
+            $equipmentReceipt = $startingEquipment === null ? null : $entityManager->getRepository(\App\Entity\CharacterStartingEquipmentGrant::class)->findOneBy(['character' => $character]);
             return $this->json(
                 [
+                    ...($equipmentReceipt === null ? [] : ['startingEquipment' => $equipmentReceipt->getSnapshot()]),
                     'character' => $this->serializeCharacter(
                         $character,
                         $abilityCalculator,

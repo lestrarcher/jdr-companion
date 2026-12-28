@@ -26,7 +26,7 @@ final class StartingEquipmentTest extends TestCase
         $this->em = $this->kernel->getContainer()->get('doctrine')->getManager();
         $this->db = $this->em->getConnection();
         $this->db->beginTransaction();
-        $new = [StartingEquipment::class, Group::class, Option::class, Entry::class, EquipmentPack::class, EquipmentPackItem::class];
+        $new = [StartingEquipment::class, Group::class, Option::class, Entry::class, EquipmentPack::class, EquipmentPackItem::class, \App\Entity\StartingTrinketTable::class, \App\Entity\StartingEquipmentTrinketGrant::class];
         $old = array_values(array_filter($this->em->getMetadataFactory()->getAllMetadata(), static fn ($m) => !in_array($m->name, $new, true)));
         foreach ((new SchemaTool($this->em))->getCreateSchemaSql($old) as $sql) $this->db->executeStatement(preg_replace(['/^CREATE TABLE /','/^CREATE SEQUENCE /'], ['CREATE TEMP TABLE ','CREATE TEMP SEQUENCE '], $sql));
         $existing = new MagicItem(null, 'Existing catalogue item', null, null, ReferenceOrigin::Official);

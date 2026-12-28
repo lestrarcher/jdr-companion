@@ -2,7 +2,7 @@
 declare(strict_types=1);
 namespace App\Service;
 
-use App\Entity\{EquipmentPack, MagicItem, StartingEquipment, StartingEquipmentEntry};
+use App\Entity\{EquipmentPack, MagicItem, StartingEquipment, StartingEquipmentEntry, StartingTrinketTable};
 use App\Enum\{ReferenceOrigin, StartingEquipmentEntryType};
 
 /** Local invariants also used by Doctrine lifecycle validation. */
@@ -21,7 +21,7 @@ final class StartingEquipmentRules
         $keys = array_map(static fn ($child) => $child->getKey(), $children);
         if (count($keys) !== count(array_unique($keys))) throw new \DomainException('Clé enfant dupliquée.');
     }
-    public static function reference(StartingEquipment|EquipmentPack $scope, MagicItem|EquipmentPack $reference): void
+    public static function reference(StartingEquipment|EquipmentPack $scope, MagicItem|EquipmentPack|StartingTrinketTable $reference): void
     {
         if ($reference->getOrigin() === ReferenceOrigin::Official) {
             if ($reference->getOwner() !== null || $reference->getCampaign() !== null || $reference->getEdition() !== '2014') throw new \DomainException('Référence officielle hors édition 2014.');

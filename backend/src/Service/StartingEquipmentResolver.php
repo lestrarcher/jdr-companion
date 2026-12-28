@@ -100,9 +100,9 @@ final readonly class StartingEquipmentResolver
     public function resolve(
         Campaign $campaign,
         CharacterClass $class,
-        CharacterBackground $background,
+        ?CharacterBackground $background,
         int $classConfigurationId,
-        int $backgroundConfigurationId,
+        ?int $backgroundConfigurationId,
         array $classChoices,
         array $backgroundChoices,
         StartingEquipmentMasteries $masteries,
@@ -110,7 +110,17 @@ final readonly class StartingEquipmentResolver
         $items = [];
         $copper = 0;
         $deferred = [];
-        foreach ([[$class, $classConfigurationId, $classChoices], [$background, $backgroundConfigurationId, $backgroundChoices]] as [$source, $id, $choices]) {
+        if ($backgroundConfigurationId !== null && $background === null) {
+            throw new \DomainException('Configuration d’historique sans historique.');
+        }
+        if ($backgroundConfigurationId === null && $backgroundChoices !== []) {
+            throw new \DomainException('Choix d’historique sans configuration.');
+        }
+        $sources = [[$class, $classConfigurationId, $classChoices]];
+        if ($backgroundConfigurationId !== null) {
+            $sources[] = [$background, $backgroundConfigurationId, $backgroundChoices];
+        }
+        foreach ($sources as [$source, $id, $choices]) {
             $view = $this->describe($campaign, $source, $id, $masteries);
             $this->resolveConfiguration($view, $choices, $items, $copper);
             foreach ($view['deferredRequirements'] as $requirement) {

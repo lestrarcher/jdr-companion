@@ -25,13 +25,16 @@ final class SeedAdventuringEquipmentCommand extends Command
     protected function configure(): void
     {
         $this->addOption('dry-run', null, InputOption::VALUE_NONE, 'Vérifie les correspondances sans écriture');
+        $this->addOption('file', null, InputOption::VALUE_REQUIRED, 'Fichier JSON d’équipement à importer', dirname(__DIR__, 2).'/data/adventuring-equipment-2014.json');
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
-        $path = dirname(__DIR__, 2).'/data/adventuring-equipment-2014.json';
-        $rows = json_decode((string) file_get_contents($path), true, 512, JSON_THROW_ON_ERROR);
         try {
+            $path = (string) $input->getOption('file');
+            if (!is_file($path) || !is_readable($path)) throw new \RuntimeException('Fichier JSON inaccessible : '.$path);
+            $rows = json_decode((string) file_get_contents($path), true, 512, JSON_THROW_ON_ERROR);
+            if (!is_array($rows) || !array_is_list($rows) || $rows === []) throw new \RuntimeException('Liste d’équipements invalide.');
             $counts = $this->em->wrapInTransaction(function () use ($rows, $input, $output): array {
                 // Serialize catalogue writers, including concurrent imports without a unique import-key index.
                 $this->em->getConnection()->executeStatement('LOCK TABLE magic_item IN SHARE ROW EXCLUSIVE MODE');
@@ -40,6 +43,11 @@ final class SeedAdventuringEquipmentCommand extends Command
                 ]);
                 $plan = $seenKeys = $seenItems = [];
                 foreach ($rows as $row) {
+                    if (!is_array($row)) throw new \RuntimeException('Entrée d’équipement invalide.');
+                    if (array_key_exists('sourceReference', $row)
+                        && (!is_string($row['sourceReference']) || trim($row['sourceReference']) === '' || mb_strlen($row['sourceReference']) > 255)) {
+                        throw new \RuntimeException('Source de référence invalide.');
+                    }
                     $key = $this->importKey($row);
                     if (isset($seenKeys[$key])) throw new \RuntimeException('Clé dupliquée dans le fichier : '.$key);
                     $seenKeys[$key] = true;
@@ -97,12 +105,12 @@ final class SeedAdventuringEquipmentCommand extends Command
                         $item->setDescription($row['description']);
                         $this->em->persist($item);
                     }
-                    if ($metadataMissing) $item->setImportMetadata($key, $item->getSourceReference() ?? ($row['category'] === 'potion' ? 'SRD 5.1 (CC BY 4.0)' : 'PHB 2014 — Adventuring gear'));
+                    if ($metadataMissing) $item->setImportMetadata($key, $item->getSourceReference() ?? $row['sourceReference'] ?? ($row['category'] === 'potion' ? 'SRD 5.1 (CC BY 4.0)' : 'PHB 2014 — Adventuring gear'));
                     if ($detailsChanged) $item->setReferenceDetails(...$details);
                 }
                 return $counts;
             });
-        } catch (\RuntimeException $exception) {
+        } catch (\RuntimeException|\JsonException $exception) {
             $output->writeln('<error>Import annulé : '.$exception->getMessage().'</error>');
             return Command::FAILURE;
         }

@@ -1,0 +1,53 @@
+[
+  {
+    "importKey": "phb2014-pack-monster-hunter",
+    "name": "Sac de chasseur de monstres",
+    "description": null,
+    "items": [
+      {
+        "importKey": "phb2014-gear-chest",
+        "quantity": 1
+      },
+      {
+        "importKey": "phb2014-gear-crowbar",
+        "quantity": 1
+      },
+      {
+        "importKey": "phb2014-gear-hammer",
+        "quantity": 1
+      },
+      {
+        "importKey": "phb2014-gear-wooden-stake",
+        "quantity": 3
+      },
+      {
+        "importKey": "phb2014-gear-holy-symbol",
+        "quantity": 1
+      },
+      {
+        "importKey": "phb2014-gear-holy-water",
+        "quantity": 1
+      },
+      {
+        "importKey": "phb2014-gear-manacles",
+        "quantity": 1
+      },
+      {
+        "importKey": "phb2014-gear-mirror-steel",
+        "quantity": 1
+      },
+      {
+        "importKey": "phb2014-gear-oil",
+        "quantity": 1
+      },
+      {
+        "importKey": "phb2014-gear-tinderbox",
+        "quantity": 1
+      },
+      {
+        "importKey": "phb2014-gear-torch",
+        "quantity": 3
+      }
+    ]
+  }
+]

@@ -1,0 +1,30 @@
+[
+  {
+    "importKey": "phb2014-trinkets-general",
+    "name": "Babioles classiques",
+    "dieSides": 100,
+    "sourceReference": "Player's Handbook (2014) / Basic Rules (2014)",
+    "entries": []
+  },
+  {
+    "importKey": "phb2014-trinkets-gothic",
+    "name": "Babioles gothiques",
+    "dieSides": 100,
+    "sourceReference": "Curse of Strahd (2016)",
+    "entries": []
+  },
+  {
+    "importKey": "phb2014-trinkets-horror",
+    "name": "Babioles horrifiques",
+    "dieSides": 100,
+    "sourceReference": "Van Richten's Guide to Ravenloft (2021)",
+    "entries": []
+  },
+  {
+    "importKey": "phb2014-trinkets-feywild",
+    "name": "Babioles féeriques",
+    "dieSides": 100,
+    "sourceReference": "The Wild Beyond the Witchlight (2021)",
+    "entries": []
+  }
+]
