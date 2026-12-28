@@ -1,0 +1,1484 @@
+[
+  {
+    "importKey": "phb2014-start-criminal-phb",
+    "sourceType": "background",
+    "sourceSlug": "criminal-phb",
+    "entries": [
+      {
+        "key": "crowbar",
+        "type": "item",
+        "item": "phb2014-gear-crowbar",
+        "quantity": 1
+      },
+      {
+        "key": "dark-clothes-with-hood",
+        "type": "item",
+        "item": "phb2014-gear-clothes-common",
+        "quantity": 1
+      },
+      {
+        "key": "pouch",
+        "type": "item",
+        "item": "phb2014-gear-pouch",
+        "quantity": 1
+      },
+      {
+        "key": "coins",
+        "type": "currency",
+        "amountCopper": 1500
+      }
+    ],
+    "groups": []
+  },
+  {
+    "importKey": "phb2014-start-courtier-scag",
+    "sourceType": "background",
+    "sourceSlug": "courtier-scag",
+    "entries": [
+      {
+        "key": "clothes-fine",
+        "type": "item",
+        "item": "phb2014-gear-clothes-fine",
+        "quantity": 1
+      },
+      {
+        "key": "pouch",
+        "type": "item",
+        "item": "phb2014-gear-pouch",
+        "quantity": 1
+      },
+      {
+        "key": "coins",
+        "type": "currency",
+        "amountCopper": 500
+      }
+    ],
+    "groups": []
+  },
+  {
+    "importKey": "phb2014-start-folk-hero-phb",
+    "sourceType": "background",
+    "sourceSlug": "folk-hero-phb",
+    "entries": [
+      {
+        "key": "artisan-tools",
+        "type": "item-choice",
+        "candidates": [
+          "phb2014-tool-alchemist",
+          "phb2014-tool-brewer",
+          "phb2014-tool-calligrapher",
+          "phb2014-tool-carpenter",
+          "phb2014-tool-cartographer",
+          "phb2014-tool-cobbler",
+          "phb2014-tool-cook",
+          "phb2014-tool-glassblower",
+          "phb2014-tool-jeweler",
+          "phb2014-tool-leatherworker",
+          "phb2014-tool-mason",
+          "phb2014-tool-painter",
+          "phb2014-tool-potter",
+          "phb2014-tool-smith",
+          "phb2014-tool-tinker",
+          "phb2014-tool-weaver",
+          "phb2014-tool-woodcarver"
+        ],
+        "selectionCount": 1,
+        "quantity": 1,
+        "allowDuplicates": false
+      },
+      {
+        "key": "shovel",
+        "type": "item",
+        "item": "phb2014-gear-shovel",
+        "quantity": 1
+      },
+      {
+        "key": "pot-iron",
+        "type": "item",
+        "item": "phb2014-gear-pot-iron",
+        "quantity": 1
+      },
+      {
+        "key": "clothes-common",
+        "type": "item",
+        "item": "phb2014-gear-clothes-common",
+        "quantity": 1
+      },
+      {
+        "key": "pouch",
+        "type": "item",
+        "item": "phb2014-gear-pouch",
+        "quantity": 1
+      },
+      {
+        "key": "coins",
+        "type": "currency",
+        "amountCopper": 1000
+      }
+    ],
+    "groups": []
+  },
+  {
+    "importKey": "phb2014-start-hermit-phb",
+    "sourceType": "background",
+    "sourceSlug": "hermit-phb",
+    "entries": [
+      {
+        "key": "scroll-case-with-notes",
+        "type": "item",
+        "item": "phb2014-gear-case-map-or-scroll",
+        "quantity": 1
+      },
+      {
+        "key": "blanket",
+        "type": "item",
+        "item": "phb2014-gear-blanket",
+        "quantity": 1
+      },
+      {
+        "key": "clothes-common",
+        "type": "item",
+        "item": "phb2014-gear-clothes-common",
+        "quantity": 1
+      },
+      {
+        "key": "herbalism-kit",
+        "type": "item",
+        "item": "phb2014-tool-herbalism",
+        "quantity": 1
+      },
+      {
+        "key": "coins",
+        "type": "currency",
+        "amountCopper": 500
+      }
+    ],
+    "groups": []
+  },
+  {
+    "importKey": "phb2014-start-rune-carver-bgg",
+    "sourceType": "background",
+    "sourceSlug": "rune-carver-bgg",
+    "entries": [
+      {
+        "key": "artisan-tools",
+        "type": "item-choice",
+        "candidates": [
+          "phb2014-tool-alchemist",
+          "phb2014-tool-brewer",
+          "phb2014-tool-calligrapher",
+          "phb2014-tool-carpenter",
+          "phb2014-tool-cartographer",
+          "phb2014-tool-cobbler",
+          "phb2014-tool-cook",
+          "phb2014-tool-glassblower",
+          "phb2014-tool-jeweler",
+          "phb2014-tool-leatherworker",
+          "phb2014-tool-mason",
+          "phb2014-tool-painter",
+          "phb2014-tool-potter",
+          "phb2014-tool-smith",
+          "phb2014-tool-tinker",
+          "phb2014-tool-weaver",
+          "phb2014-tool-woodcarver"
+        ],
+        "selectionCount": 1,
+        "quantity": 1,
+        "allowDuplicates": false
+      },
+      {
+        "key": "small-knife",
+        "type": "item",
+        "item": "phb2014-gear-small-knife",
+        "quantity": 1
+      },
+      {
+        "key": "whetstone",
+        "type": "item",
+        "item": "phb2014-gear-whetstone",
+        "quantity": 1
+      },
+      {
+        "key": "clothes-common",
+        "type": "item",
+        "item": "phb2014-gear-clothes-common",
+        "quantity": 1
+      },
+      {
+        "key": "pouch",
+        "type": "item",
+        "item": "phb2014-gear-pouch",
+        "quantity": 1
+      },
+      {
+        "key": "coins",
+        "type": "currency",
+        "amountCopper": 1000
+      }
+    ],
+    "groups": []
+  },
+  {
+    "importKey": "phb2014-start-urban-bounty-hunter-scag",
+    "sourceType": "background",
+    "sourceSlug": "urban-bounty-hunter-scag",
+    "entries": [
+      {
+        "key": "clothes-for-duties",
+        "type": "item-choice",
+        "candidates": [
+          "phb2014-gear-clothes-common",
+          "phb2014-gear-clothes-costume",
+          "phb2014-gear-clothes-fine",
+          "phb2014-gear-clothes-travelers"
+        ],
+        "selectionCount": 1,
+        "quantity": 1,
+        "allowDuplicates": false
+      },
+      {
+        "key": "pouch",
+        "type": "item",
+        "item": "phb2014-gear-pouch",
+        "quantity": 1
+      },
+      {
+        "key": "coins",
+        "type": "currency",
+        "amountCopper": 2000
+      }
+    ],
+    "groups": []
+  },
+  {
+    "importKey": "phb2014-start-acolyte-phb",
+    "sourceType": "background",
+    "sourceSlug": "acolyte-phb",
+    "entries": [
+      {
+        "key": "holy-symbol",
+        "type": "item-choice",
+        "candidates": [
+          "phb2014-gear-amulet",
+          "phb2014-gear-emblem",
+          "phb2014-gear-reliquary"
+        ],
+        "selectionCount": 1,
+        "quantity": 1,
+        "allowDuplicates": false
+      },
+      {
+        "key": "prayer-object",
+        "type": "item-choice",
+        "candidates": [
+          "phb2014-gear-prayer-book",
+          "phb2014-gear-prayer-wheel"
+        ],
+        "selectionCount": 1,
+        "quantity": 1,
+        "allowDuplicates": false
+      },
+      {
+        "key": "incense-stick",
+        "type": "item",
+        "item": "phb2014-gear-incense-stick",
+        "quantity": 5
+      },
+      {
+        "key": "vestments",
+        "type": "item",
+        "item": "phb2014-gear-vestments",
+        "quantity": 1
+      },
+      {
+        "key": "clothes-common",
+        "type": "item",
+        "item": "phb2014-gear-clothes-common",
+        "quantity": 1
+      },
+      {
+        "key": "pouch",
+        "type": "item",
+        "item": "phb2014-gear-pouch",
+        "quantity": 1
+      },
+      {
+        "key": "coins",
+        "type": "currency",
+        "amountCopper": 1500
+      }
+    ],
+    "groups": []
+  },
+  {
+    "importKey": "phb2014-start-faction-agent-scag",
+    "sourceType": "background",
+    "sourceSlug": "faction-agent-scag",
+    "entries": [
+      {
+        "key": "faction-badge",
+        "type": "item",
+        "item": "phb2014-gear-faction-badge",
+        "quantity": 1
+      },
+      {
+        "key": "faction-document",
+        "type": "item",
+        "item": "phb2014-gear-faction-document",
+        "quantity": 1
+      },
+      {
+        "key": "clothes-common",
+        "type": "item",
+        "item": "phb2014-gear-clothes-common",
+        "quantity": 1
+      },
+      {
+        "key": "pouch",
+        "type": "item",
+        "item": "phb2014-gear-pouch",
+        "quantity": 1
+      },
+      {
+        "key": "coins",
+        "type": "currency",
+        "amountCopper": 1500
+      }
+    ],
+    "groups": []
+  },
+  {
+    "importKey": "phb2014-start-clan-crafter-scag",
+    "sourceType": "background",
+    "sourceSlug": "clan-crafter-scag",
+    "entries": [
+      {
+        "key": "proficient-artisan-tools",
+        "type": "item-choice",
+        "candidates": [
+          "phb2014-tool-alchemist",
+          "phb2014-tool-brewer",
+          "phb2014-tool-calligrapher",
+          "phb2014-tool-carpenter",
+          "phb2014-tool-cartographer",
+          "phb2014-tool-cobbler",
+          "phb2014-tool-cook",
+          "phb2014-tool-glassblower",
+          "phb2014-tool-jeweler",
+          "phb2014-tool-leatherworker",
+          "phb2014-tool-mason",
+          "phb2014-tool-painter",
+          "phb2014-tool-potter",
+          "phb2014-tool-smith",
+          "phb2014-tool-tinker",
+          "phb2014-tool-weaver",
+          "phb2014-tool-woodcarver"
+        ],
+        "selectionCount": 1,
+        "quantity": 1,
+        "allowDuplicates": false
+      },
+      {
+        "key": "makers-mark-chisel",
+        "type": "item",
+        "item": "phb2014-gear-makers-mark-chisel",
+        "quantity": 1
+      },
+      {
+        "key": "clothes-travelers",
+        "type": "item",
+        "item": "phb2014-gear-clothes-travelers",
+        "quantity": 1
+      },
+      {
+        "key": "gem-10-gp",
+        "type": "item",
+        "item": "phb2014-gear-gem-10-gp",
+        "quantity": 1
+      },
+      {
+        "key": "pouch",
+        "type": "item",
+        "item": "phb2014-gear-pouch",
+        "quantity": 1
+      },
+      {
+        "key": "coins",
+        "type": "currency",
+        "amountCopper": 500
+      }
+    ],
+    "groups": []
+  },
+  {
+    "importKey": "phb2014-start-guild-artisan-phb",
+    "sourceType": "background",
+    "sourceSlug": "guild-artisan-phb",
+    "entries": [
+      {
+        "key": "artisan-tools",
+        "type": "item-choice",
+        "candidates": [
+          "phb2014-tool-alchemist",
+          "phb2014-tool-brewer",
+          "phb2014-tool-calligrapher",
+          "phb2014-tool-carpenter",
+          "phb2014-tool-cartographer",
+          "phb2014-tool-cobbler",
+          "phb2014-tool-cook",
+          "phb2014-tool-glassblower",
+          "phb2014-tool-jeweler",
+          "phb2014-tool-leatherworker",
+          "phb2014-tool-mason",
+          "phb2014-tool-painter",
+          "phb2014-tool-potter",
+          "phb2014-tool-smith",
+          "phb2014-tool-tinker",
+          "phb2014-tool-weaver",
+          "phb2014-tool-woodcarver"
+        ],
+        "selectionCount": 1,
+        "quantity": 1,
+        "allowDuplicates": false
+      },
+      {
+        "key": "guild-letter",
+        "type": "item",
+        "item": "phb2014-gear-guild-letter",
+        "quantity": 1
+      },
+      {
+        "key": "clothes-travelers",
+        "type": "item",
+        "item": "phb2014-gear-clothes-travelers",
+        "quantity": 1
+      },
+      {
+        "key": "pouch",
+        "type": "item",
+        "item": "phb2014-gear-pouch",
+        "quantity": 1
+      },
+      {
+        "key": "coins",
+        "type": "currency",
+        "amountCopper": 1500
+      }
+    ],
+    "groups": []
+  },
+  {
+    "importKey": "phb2014-start-entertainer-phb",
+    "sourceType": "background",
+    "sourceSlug": "entertainer-phb",
+    "entries": [
+      {
+        "key": "instrument",
+        "type": "item-choice",
+        "candidates": [
+          "phb2014-tool-bagpipes",
+          "phb2014-tool-drum",
+          "phb2014-tool-dulcimer",
+          "phb2014-tool-flute",
+          "phb2014-tool-horn",
+          "phb2014-tool-lute",
+          "phb2014-tool-lyre",
+          "phb2014-tool-pan-flute",
+          "phb2014-tool-shawm",
+          "phb2014-tool-viol"
+        ],
+        "selectionCount": 1,
+        "quantity": 1,
+        "allowDuplicates": false
+      },
+      {
+        "key": "admirers-keepsake",
+        "type": "item",
+        "item": "phb2014-gear-admirers-keepsake",
+        "quantity": 1
+      },
+      {
+        "key": "clothes-costume",
+        "type": "item",
+        "item": "phb2014-gear-clothes-costume",
+        "quantity": 1
+      },
+      {
+        "key": "pouch",
+        "type": "item",
+        "item": "phb2014-gear-pouch",
+        "quantity": 1
+      },
+      {
+        "key": "coins",
+        "type": "currency",
+        "amountCopper": 1500
+      }
+    ],
+    "groups": []
+  },
+  {
+    "importKey": "phb2014-start-charlatan-phb",
+    "sourceType": "background",
+    "sourceSlug": "charlatan-phb",
+    "entries": [
+      {
+        "key": "clothes-fine",
+        "type": "item",
+        "item": "phb2014-gear-clothes-fine",
+        "quantity": 1
+      },
+      {
+        "key": "disguise-kit",
+        "type": "item",
+        "item": "phb2014-tool-disguise",
+        "quantity": 1
+      },
+      {
+        "key": "pouch",
+        "type": "item",
+        "item": "phb2014-gear-pouch",
+        "quantity": 1
+      },
+      {
+        "key": "coins",
+        "type": "currency",
+        "amountCopper": 1500
+      }
+    ],
+    "groups": [
+      {
+        "key": "con-tools",
+        "label": "Matériel de l’escroquerie",
+        "selectionCount": 1,
+        "options": [
+          {
+            "key": "coloured-bottles",
+            "label": "Dix flacons d’élixir factice",
+            "entries": [
+              {
+                "key": "colored-liquid-bottle",
+                "type": "item",
+                "item": "phb2014-gear-colored-liquid-bottle",
+                "quantity": 10
+              }
+            ]
+          },
+          {
+            "key": "weighted-dice",
+            "label": "Dés pipés",
+            "entries": [
+              {
+                "key": "weighted-dice",
+                "type": "item",
+                "item": "phb2014-gear-weighted-dice",
+                "quantity": 1
+              }
+            ]
+          },
+          {
+            "key": "marked-cards",
+            "label": "Cartes marquées",
+            "entries": [
+              {
+                "key": "marked-cards",
+                "type": "item",
+                "item": "phb2014-gear-marked-cards",
+                "quantity": 1
+              }
+            ]
+          },
+          {
+            "key": "false-signet",
+            "label": "Fausse chevalière",
+            "entries": [
+              {
+                "key": "false-signet-ring",
+                "type": "item",
+                "item": "phb2014-gear-false-signet-ring",
+                "quantity": 1
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "importKey": "phb2014-start-knight-of-the-order-scag",
+    "sourceType": "background",
+    "sourceSlug": "knight-of-the-order-scag",
+    "entries": [
+      {
+        "key": "clothes-travelers",
+        "type": "item",
+        "item": "phb2014-gear-clothes-travelers",
+        "quantity": 1
+      },
+      {
+        "key": "order-insignia",
+        "type": "item-choice",
+        "candidates": [
+          "phb2014-gear-signet-ring",
+          "phb2014-gear-banner",
+          "phb2014-gear-order-seal"
+        ],
+        "selectionCount": 1,
+        "quantity": 1,
+        "allowDuplicates": false
+      },
+      {
+        "key": "pouch",
+        "type": "item",
+        "item": "phb2014-gear-pouch",
+        "quantity": 1
+      },
+      {
+        "key": "coins",
+        "type": "currency",
+        "amountCopper": 1000
+      }
+    ],
+    "groups": []
+  },
+  {
+    "importKey": "phb2014-start-witchlight-hand-wbtw",
+    "sourceType": "background",
+    "sourceSlug": "witchlight-hand-wbtw",
+    "entries": [
+      {
+        "key": "cards",
+        "type": "item",
+        "item": "phb2014-tool-cards",
+        "quantity": 1
+      },
+      {
+        "key": "carnival-clothing",
+        "type": "item-choice",
+        "candidates": [
+          "phb2014-gear-carnival-uniform",
+          "phb2014-gear-clothes-costume"
+        ],
+        "selectionCount": 1,
+        "quantity": 1,
+        "allowDuplicates": false
+      },
+      {
+        "key": "pouch",
+        "type": "item",
+        "item": "phb2014-gear-pouch",
+        "quantity": 1
+      },
+      {
+        "key": "coins",
+        "type": "currency",
+        "amountCopper": 800
+      }
+    ],
+    "groups": [
+      {
+        "key": "tool",
+        "label": "Matériel d’artiste",
+        "selectionCount": 1,
+        "options": [
+          {
+            "key": "disguise",
+            "label": "Kit de déguisement",
+            "entries": [
+              {
+                "key": "disguise-kit",
+                "type": "item",
+                "item": "phb2014-tool-disguise",
+                "quantity": 1
+              }
+            ]
+          },
+          {
+            "key": "instrument",
+            "label": "Instrument de musique",
+            "entries": [
+              {
+                "key": "instrument",
+                "type": "item-choice",
+                "candidates": [
+                  "phb2014-tool-bagpipes",
+                  "phb2014-tool-drum",
+                  "phb2014-tool-dulcimer",
+                  "phb2014-tool-flute",
+                  "phb2014-tool-horn",
+                  "phb2014-tool-lute",
+                  "phb2014-tool-lyre",
+                  "phb2014-tool-pan-flute",
+                  "phb2014-tool-shawm",
+                  "phb2014-tool-viol"
+                ],
+                "selectionCount": 1,
+                "quantity": 1,
+                "allowDuplicates": false
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "importKey": "phb2014-start-urchin-phb",
+    "sourceType": "background",
+    "sourceSlug": "urchin-phb",
+    "entries": [
+      {
+        "key": "small-knife",
+        "type": "item",
+        "item": "phb2014-gear-small-knife",
+        "quantity": 1
+      },
+      {
+        "key": "city-map",
+        "type": "item",
+        "item": "phb2014-gear-city-map",
+        "quantity": 1
+      },
+      {
+        "key": "family-keepsake",
+        "type": "item",
+        "item": "phb2014-gear-family-keepsake",
+        "quantity": 1
+      },
+      {
+        "key": "clothes-common",
+        "type": "item",
+        "item": "phb2014-gear-clothes-common",
+        "quantity": 1
+      },
+      {
+        "key": "pouch",
+        "type": "item",
+        "item": "phb2014-gear-pouch",
+        "quantity": 1
+      },
+      {
+        "key": "coins",
+        "type": "currency",
+        "amountCopper": 1000
+      }
+    ],
+    "groups": []
+  },
+  {
+    "importKey": "phb2014-start-investigator-vrgr",
+    "sourceType": "background",
+    "sourceSlug": "investigator-vrgr",
+    "entries": [
+      {
+        "key": "magnifying-glass",
+        "type": "item",
+        "item": "phb2014-gear-magnifying-glass",
+        "quantity": 1
+      },
+      {
+        "key": "clothes-common",
+        "type": "item",
+        "item": "phb2014-gear-clothes-common",
+        "quantity": 1
+      },
+      {
+        "key": "coins",
+        "type": "currency",
+        "amountCopper": 1000
+      }
+    ],
+    "groups": []
+  },
+  {
+    "importKey": "phb2014-start-city-watch-investigator-scag",
+    "sourceType": "background",
+    "sourceSlug": "city-watch-investigator-scag",
+    "entries": [
+      {
+        "key": "watch-uniform",
+        "type": "item",
+        "item": "phb2014-gear-watch-uniform",
+        "quantity": 1
+      },
+      {
+        "key": "signal-horn",
+        "type": "item",
+        "item": "phb2014-tool-horn",
+        "quantity": 1
+      },
+      {
+        "key": "manacles",
+        "type": "item",
+        "item": "phb2014-gear-manacles",
+        "quantity": 1
+      },
+      {
+        "key": "pouch",
+        "type": "item",
+        "item": "phb2014-gear-pouch",
+        "quantity": 1
+      },
+      {
+        "key": "coins",
+        "type": "currency",
+        "amountCopper": 1000
+      }
+    ],
+    "groups": []
+  },
+  {
+    "importKey": "phb2014-start-city-watch-scag",
+    "sourceType": "background",
+    "sourceSlug": "city-watch-scag",
+    "entries": [
+      {
+        "key": "watch-uniform",
+        "type": "item",
+        "item": "phb2014-gear-watch-uniform",
+        "quantity": 1
+      },
+      {
+        "key": "signal-horn",
+        "type": "item",
+        "item": "phb2014-tool-horn",
+        "quantity": 1
+      },
+      {
+        "key": "manacles",
+        "type": "item",
+        "item": "phb2014-gear-manacles",
+        "quantity": 1
+      },
+      {
+        "key": "pouch",
+        "type": "item",
+        "item": "phb2014-gear-pouch",
+        "quantity": 1
+      },
+      {
+        "key": "coins",
+        "type": "currency",
+        "amountCopper": 1000
+      }
+    ],
+    "groups": []
+  },
+  {
+    "importKey": "phb2014-start-giant-foundling-bgg",
+    "sourceType": "background",
+    "sourceSlug": "giant-foundling-bgg",
+    "entries": [
+      {
+        "key": "backpack",
+        "type": "item",
+        "item": "phb2014-gear-backpack",
+        "quantity": 1
+      },
+      {
+        "key": "clothes-travelers",
+        "type": "item",
+        "item": "phb2014-gear-clothes-travelers",
+        "quantity": 1
+      },
+      {
+        "key": "home-keepsake",
+        "type": "item-choice",
+        "candidates": [
+          "phb2014-gear-home-stone",
+          "phb2014-gear-home-sprig"
+        ],
+        "selectionCount": 1,
+        "quantity": 1,
+        "allowDuplicates": false
+      },
+      {
+        "key": "pouch",
+        "type": "item",
+        "item": "phb2014-gear-pouch",
+        "quantity": 1
+      },
+      {
+        "key": "coins",
+        "type": "currency",
+        "amountCopper": 1000
+      }
+    ],
+    "groups": []
+  },
+  {
+    "importKey": "phb2014-start-haunted-one-cos",
+    "sourceType": "background",
+    "sourceSlug": "haunted-one-cos",
+    "entries": [
+      {
+        "key": "monster-hunter",
+        "type": "pack",
+        "pack": "phb2014-pack-monster-hunter",
+        "quantity": 1
+      },
+      {
+        "key": "clothes-common",
+        "type": "item",
+        "item": "phb2014-gear-clothes-common",
+        "quantity": 1
+      },
+      {
+        "key": "coins",
+        "type": "currency",
+        "amountCopper": 10
+      }
+    ],
+    "groups": []
+  },
+  {
+    "importKey": "phb2014-start-inheritor-scag",
+    "sourceType": "background",
+    "sourceSlug": "inheritor-scag",
+    "entries": [
+      {
+        "key": "clothes-travelers",
+        "type": "item",
+        "item": "phb2014-gear-clothes-travelers",
+        "quantity": 1
+      },
+      {
+        "key": "instrument-or-game",
+        "type": "item-choice",
+        "candidates": [
+          "phb2014-tool-bagpipes",
+          "phb2014-tool-drum",
+          "phb2014-tool-dulcimer",
+          "phb2014-tool-flute",
+          "phb2014-tool-horn",
+          "phb2014-tool-lute",
+          "phb2014-tool-lyre",
+          "phb2014-tool-pan-flute",
+          "phb2014-tool-shawm",
+          "phb2014-tool-viol",
+          "phb2014-tool-dice",
+          "phb2014-tool-cards"
+        ],
+        "selectionCount": 1,
+        "quantity": 1,
+        "allowDuplicates": false
+      },
+      {
+        "key": "pouch",
+        "type": "item",
+        "item": "phb2014-gear-pouch",
+        "quantity": 1
+      },
+      {
+        "key": "coins",
+        "type": "currency",
+        "amountCopper": 1500
+      }
+    ],
+    "groups": []
+  },
+  {
+    "importKey": "phb2014-start-sailor-phb",
+    "sourceType": "background",
+    "sourceSlug": "sailor-phb",
+    "entries": [
+      {
+        "key": "belaying-pin",
+        "type": "item",
+        "item": "phb2014-weapon-club",
+        "quantity": 1
+      },
+      {
+        "key": "rope-silk",
+        "type": "item",
+        "item": "phb2014-gear-rope-silk",
+        "quantity": 15
+      },
+      {
+        "key": "clothes-common",
+        "type": "item",
+        "item": "phb2014-gear-clothes-common",
+        "quantity": 1
+      },
+      {
+        "key": "pouch",
+        "type": "item",
+        "item": "phb2014-gear-pouch",
+        "quantity": 1
+      },
+      {
+        "key": "coins",
+        "type": "currency",
+        "amountCopper": 1000
+      }
+    ],
+    "groups": []
+  },
+  {
+    "importKey": "phb2014-start-uthgardt-tribe-member-scag",
+    "sourceType": "background",
+    "sourceSlug": "uthgardt-tribe-member-scag",
+    "entries": [
+      {
+        "key": "hunting-trap",
+        "type": "item",
+        "item": "phb2014-gear-hunting-trap",
+        "quantity": 1
+      },
+      {
+        "key": "clothes-travelers",
+        "type": "item",
+        "item": "phb2014-gear-clothes-travelers",
+        "quantity": 1
+      },
+      {
+        "key": "pouch",
+        "type": "item",
+        "item": "phb2014-gear-pouch",
+        "quantity": 1
+      },
+      {
+        "key": "coins",
+        "type": "currency",
+        "amountCopper": 1000
+      }
+    ],
+    "groups": []
+  },
+  {
+    "importKey": "phb2014-start-mercenary-veteran-scag",
+    "sourceType": "background",
+    "sourceSlug": "mercenary-veteran-scag",
+    "entries": [
+      {
+        "key": "company-uniform",
+        "type": "item",
+        "item": "phb2014-gear-clothes-travelers",
+        "quantity": 1
+      },
+      {
+        "key": "rank-insignia",
+        "type": "item",
+        "item": "phb2014-gear-rank-insignia",
+        "quantity": 1
+      },
+      {
+        "key": "gaming-set",
+        "type": "item-choice",
+        "candidates": [
+          "phb2014-tool-dice",
+          "phb2014-tool-cards"
+        ],
+        "selectionCount": 1,
+        "quantity": 1,
+        "allowDuplicates": false
+      },
+      {
+        "key": "pouch",
+        "type": "item",
+        "item": "phb2014-gear-pouch",
+        "quantity": 1
+      },
+      {
+        "key": "coins",
+        "type": "currency",
+        "amountCopper": 1000
+      }
+    ],
+    "groups": []
+  },
+  {
+    "importKey": "phb2014-start-noble-phb",
+    "sourceType": "background",
+    "sourceSlug": "noble-phb",
+    "entries": [
+      {
+        "key": "clothes-fine",
+        "type": "item",
+        "item": "phb2014-gear-clothes-fine",
+        "quantity": 1
+      },
+      {
+        "key": "signet-ring",
+        "type": "item",
+        "item": "phb2014-gear-signet-ring",
+        "quantity": 1
+      },
+      {
+        "key": "pedigree-scroll",
+        "type": "item",
+        "item": "phb2014-gear-pedigree-scroll",
+        "quantity": 1
+      },
+      {
+        "key": "pouch",
+        "type": "item",
+        "item": "phb2014-gear-pouch",
+        "quantity": 1
+      },
+      {
+        "key": "coins",
+        "type": "currency",
+        "amountCopper": 2500
+      }
+    ],
+    "groups": []
+  },
+  {
+    "importKey": "phb2014-start-waterdhavian-noble-scag",
+    "sourceType": "background",
+    "sourceSlug": "waterdhavian-noble-scag",
+    "entries": [
+      {
+        "key": "clothes-fine",
+        "type": "item",
+        "item": "phb2014-gear-clothes-fine",
+        "quantity": 1
+      },
+      {
+        "key": "family-jewel",
+        "type": "item-choice",
+        "candidates": [
+          "phb2014-gear-signet-ring",
+          "phb2014-gear-brooch"
+        ],
+        "selectionCount": 1,
+        "quantity": 1,
+        "allowDuplicates": false
+      },
+      {
+        "key": "pedigree-scroll",
+        "type": "item",
+        "item": "phb2014-gear-pedigree-scroll",
+        "quantity": 1
+      },
+      {
+        "key": "fine-wine-skin",
+        "type": "item",
+        "item": "phb2014-gear-fine-wine-skin",
+        "quantity": 1
+      },
+      {
+        "key": "pouch",
+        "type": "item",
+        "item": "phb2014-gear-pouch",
+        "quantity": 1
+      },
+      {
+        "key": "coins",
+        "type": "currency",
+        "amountCopper": 2000
+      }
+    ],
+    "groups": []
+  },
+  {
+    "importKey": "phb2014-start-sage-phb",
+    "sourceType": "background",
+    "sourceSlug": "sage-phb",
+    "entries": [
+      {
+        "key": "ink",
+        "type": "item",
+        "item": "phb2014-gear-ink",
+        "quantity": 1
+      },
+      {
+        "key": "ink-pen",
+        "type": "item",
+        "item": "phb2014-gear-ink-pen",
+        "quantity": 1
+      },
+      {
+        "key": "small-knife",
+        "type": "item",
+        "item": "phb2014-gear-small-knife",
+        "quantity": 1
+      },
+      {
+        "key": "colleague-letter",
+        "type": "item",
+        "item": "phb2014-gear-colleague-letter",
+        "quantity": 1
+      },
+      {
+        "key": "clothes-common",
+        "type": "item",
+        "item": "phb2014-gear-clothes-common",
+        "quantity": 1
+      },
+      {
+        "key": "pouch",
+        "type": "item",
+        "item": "phb2014-gear-pouch",
+        "quantity": 1
+      },
+      {
+        "key": "coins",
+        "type": "currency",
+        "amountCopper": 1000
+      }
+    ],
+    "groups": []
+  },
+  {
+    "importKey": "phb2014-start-outlander-phb",
+    "sourceType": "background",
+    "sourceSlug": "outlander-phb",
+    "entries": [
+      {
+        "key": "walking-staff",
+        "type": "item",
+        "item": "phb2014-weapon-quarterstaff",
+        "quantity": 1
+      },
+      {
+        "key": "hunting-trap",
+        "type": "item",
+        "item": "phb2014-gear-hunting-trap",
+        "quantity": 1
+      },
+      {
+        "key": "animal-trophy",
+        "type": "item",
+        "item": "phb2014-gear-animal-trophy",
+        "quantity": 1
+      },
+      {
+        "key": "clothes-travelers",
+        "type": "item",
+        "item": "phb2014-gear-clothes-travelers",
+        "quantity": 1
+      },
+      {
+        "key": "pouch",
+        "type": "item",
+        "item": "phb2014-gear-pouch",
+        "quantity": 1
+      },
+      {
+        "key": "coins",
+        "type": "currency",
+        "amountCopper": 1000
+      }
+    ],
+    "groups": []
+  },
+  {
+    "importKey": "phb2014-start-soldier-phb",
+    "sourceType": "background",
+    "sourceSlug": "soldier-phb",
+    "entries": [
+      {
+        "key": "rank-insignia",
+        "type": "item",
+        "item": "phb2014-gear-rank-insignia",
+        "quantity": 1
+      },
+      {
+        "key": "enemy-trophy",
+        "type": "item-choice",
+        "candidates": [
+          "phb2014-weapon-dagger",
+          "phb2014-gear-broken-blade",
+          "phb2014-gear-banner-fragment"
+        ],
+        "selectionCount": 1,
+        "quantity": 1,
+        "allowDuplicates": false
+      },
+      {
+        "key": "gaming-set",
+        "type": "item-choice",
+        "candidates": [
+          "phb2014-tool-dice",
+          "phb2014-tool-cards"
+        ],
+        "selectionCount": 1,
+        "quantity": 1,
+        "allowDuplicates": false
+      },
+      {
+        "key": "clothes-common",
+        "type": "item",
+        "item": "phb2014-gear-clothes-common",
+        "quantity": 1
+      },
+      {
+        "key": "pouch",
+        "type": "item",
+        "item": "phb2014-gear-pouch",
+        "quantity": 1
+      },
+      {
+        "key": "coins",
+        "type": "currency",
+        "amountCopper": 1000
+      }
+    ],
+    "groups": []
+  },
+  {
+    "importKey": "phb2014-start-far-traveler-scag",
+    "sourceType": "background",
+    "sourceSlug": "far-traveler-scag",
+    "entries": [
+      {
+        "key": "clothes-travelers",
+        "type": "item",
+        "item": "phb2014-gear-clothes-travelers",
+        "quantity": 1
+      },
+      {
+        "key": "proficient-instrument-or-game",
+        "type": "item-choice",
+        "candidates": [
+          "phb2014-tool-bagpipes",
+          "phb2014-tool-drum",
+          "phb2014-tool-dulcimer",
+          "phb2014-tool-flute",
+          "phb2014-tool-horn",
+          "phb2014-tool-lute",
+          "phb2014-tool-lyre",
+          "phb2014-tool-pan-flute",
+          "phb2014-tool-shawm",
+          "phb2014-tool-viol",
+          "phb2014-tool-dice",
+          "phb2014-tool-cards"
+        ],
+        "selectionCount": 1,
+        "quantity": 1,
+        "allowDuplicates": false
+      },
+      {
+        "key": "homeland-maps",
+        "type": "item",
+        "item": "phb2014-gear-homeland-maps",
+        "quantity": 1
+      },
+      {
+        "key": "homeland-jewelry-10-gp",
+        "type": "item",
+        "item": "phb2014-gear-homeland-jewelry-10-gp",
+        "quantity": 1
+      },
+      {
+        "key": "pouch",
+        "type": "item",
+        "item": "phb2014-gear-pouch",
+        "quantity": 1
+      },
+      {
+        "key": "coins",
+        "type": "currency",
+        "amountCopper": 500
+      }
+    ],
+    "groups": []
+  },
+  {
+    "importKey": "phb2014-start-feylost-wbtw",
+    "sourceType": "background",
+    "sourceSlug": "feylost-wbtw",
+    "entries": [
+      {
+        "key": "instrument",
+        "type": "item-choice",
+        "candidates": [
+          "phb2014-tool-bagpipes",
+          "phb2014-tool-drum",
+          "phb2014-tool-dulcimer",
+          "phb2014-tool-flute",
+          "phb2014-tool-horn",
+          "phb2014-tool-lute",
+          "phb2014-tool-lyre",
+          "phb2014-tool-pan-flute",
+          "phb2014-tool-shawm",
+          "phb2014-tool-viol"
+        ],
+        "selectionCount": 1,
+        "quantity": 1,
+        "allowDuplicates": false
+      },
+      {
+        "key": "clothes-travelers",
+        "type": "item",
+        "item": "phb2014-gear-clothes-travelers",
+        "quantity": 1
+      },
+      {
+        "key": "pouch",
+        "type": "item",
+        "item": "phb2014-gear-pouch",
+        "quantity": 1
+      },
+      {
+        "key": "coins",
+        "type": "currency",
+        "amountCopper": 800
+      }
+    ],
+    "groups": []
+  },
+  {
+    "importKey": "phb2014-start-cloistered-scholar-scag",
+    "sourceType": "background",
+    "sourceSlug": "cloistered-scholar-scag",
+    "entries": [
+      {
+        "key": "scholars-robes",
+        "type": "item",
+        "item": "phb2014-gear-robes",
+        "quantity": 1
+      },
+      {
+        "key": "writing-pouch",
+        "type": "item",
+        "item": "phb2014-gear-pouch",
+        "quantity": 1
+      },
+      {
+        "key": "ink-pen",
+        "type": "item",
+        "item": "phb2014-gear-ink-pen",
+        "quantity": 1
+      },
+      {
+        "key": "ink",
+        "type": "item",
+        "item": "phb2014-gear-ink",
+        "quantity": 1
+      },
+      {
+        "key": "parchment",
+        "type": "item",
+        "item": "phb2014-gear-parchment",
+        "quantity": 1
+      },
+      {
+        "key": "penknife",
+        "type": "item",
+        "item": "phb2014-gear-small-knife",
+        "quantity": 1
+      },
+      {
+        "key": "borrowed-book",
+        "type": "item",
+        "item": "phb2014-gear-book",
+        "quantity": 1
+      },
+      {
+        "key": "pouch",
+        "type": "item",
+        "item": "phb2014-gear-pouch",
+        "quantity": 1
+      },
+      {
+        "key": "coins",
+        "type": "currency",
+        "amountCopper": 1000
+      }
+    ],
+    "groups": []
+  }
+]

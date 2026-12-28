@@ -3,12 +3,15 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, ElementRef, inject, signal, ViewChild } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { finalize, of, throwError } from 'rxjs';
+import { finalize, of, Subscription, throwError } from 'rxjs';
 import { FeatureChoiceLoader, FeatureChoiceSelection } from '@core/services/feature-choices-api.service';
 import { CharacterFeatureChoices } from '../campaign-characters/components/character-feature-choices/character-feature-choices';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CharacterBuilderIdentity } from './character-builder-identity/character-builder-identity';
 import { CharacterBuilderTraining } from './character-builder-training/character-builder-training';
+import { CharacterBuilderEquipment } from './character-builder-equipment/character-builder-equipment';
+import { StartingEquipmentPayload, StartingEquipmentPreview, StartingEquipmentReceipt } from '@core/services/starting-equipment.model';
+import { formatStartingMoney } from './character-builder-equipment/equipment-draft';
 import {
   CharacterBuilderApiService,
   StructuredCharacterResponse,
@@ -47,6 +50,7 @@ interface FeatFormChoice {
     RouterLink,
     CharacterBuilderIdentity,
     CharacterBuilderTraining,
+    CharacterBuilderEquipment,
     CharacterFeatureChoices,
   ],
   templateUrl: './character-builder.html',
@@ -75,7 +79,15 @@ export class CharacterBuilder {
 
   public readonly reference = signal<DndReferenceResponse | null>(null);
   protected readonly loading = signal(true);
-  protected readonly currentStep = signal<1 | 2>(1);
+  protected readonly currentStep = signal<1 | 2 | 3>(1);
+  protected readonly equipmentPreview = signal<StartingEquipmentPreview | null>(null);
+  protected readonly equipmentLoading = signal(false);
+  protected readonly equipmentError = signal<string | null>(null);
+  protected readonly equipmentComplete = signal(false);
+  private readonly equipmentSelection = signal<StartingEquipmentPayload | null>(null);
+  private equipmentRequest?: Subscription;
+  protected readonly createdEquipment = signal<StartingEquipmentReceipt | null>(null);
+  protected readonly startingMoney = formatStartingMoney;
   public readonly options = signal<BuilderOptions | null>(null);
   public readonly optionsLoading = signal(false);
   public readonly optionsError = signal<string | null>(null);
@@ -276,6 +288,16 @@ export class CharacterBuilder {
 
   protected nextStep(): void {
     this.error.set(null);
+    if (this.currentStep() === 2) {
+      if (!this.trainingComplete() || !this.featuresComplete()) {
+        this.error.set('Actualise et complète les choix de formation et de capacités.');
+        return;
+      }
+      this.currentStep.set(3);
+      this.refreshEquipmentOptions();
+      return;
+    }
+    if (this.currentStep() !== 1) return;
     this.form.markAllAsTouched();
     if (this.form.invalid) {
       this.error.set('Certains champs obligatoires sont absents ou invalides.');
@@ -294,8 +316,10 @@ export class CharacterBuilder {
   }
 
   public refreshOptions(reset = false): void {
-    this.featuresComplete.set(false);
+    const previousFingerprint = this.options()?.featureChoices?.fingerprint;
     if (reset) {
+      this.featuresComplete.set(false);
+      this.featureSelection.set([]);
       this.training.set(this.emptyTraining());
       this.options.set(null);
     }
@@ -306,7 +330,11 @@ export class CharacterBuilder {
       .subscribe({
         next: (options) => {
           this.options.set(options);
-          this.loadFeatures.set(() => options.featureChoices ? of(options.featureChoices) : throwError(() => new Error('Aperçu des capacités indisponible.')));
+          // A training refresh alone must not discard the selected features.
+          if (reset || !options.featureChoices || options.featureChoices.fingerprint !== previousFingerprint) {
+            this.featuresComplete.set(false);
+            this.loadFeatures.set(() => options.featureChoices ? of(options.featureChoices) : throwError(() => new Error('Aperçu des capacités indisponible.')));
+          }
           this.trainingStale.set(false);
         },
         error: (err: HttpErrorResponse) => {
@@ -375,15 +403,65 @@ export class CharacterBuilder {
     );
   }
 
+  protected equipmentChanged(value: { complete: boolean; payload: StartingEquipmentPayload | null }): void {
+    this.equipmentComplete.set(value.complete);
+    this.equipmentSelection.set(value.payload);
+  }
+
+  protected refreshEquipmentOptions(): void {
+    if (this.currentStep() !== 3 || this.submitting()) return;
+    this.equipmentRequest?.unsubscribe();
+    this.equipmentComplete.set(false);
+    this.equipmentSelection.set(null);
+    this.equipmentPreview.set(null);
+    this.equipmentError.set(null);
+    this.equipmentLoading.set(true);
+    this.equipmentRequest = this.builderApi.options(this.campaignId, {
+      ...this.buildSelection(),
+      includeStartingEquipment: true,
+    }).pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.equipmentLoading.set(false)))
+      .subscribe({
+        next: options => {
+          // A selected feature may introduce another training requirement.
+          // Keep the feature picker mounted and retain the actual selections.
+          this.options.set(options);
+          this.trainingStale.set(false);
+          if (!this.trainingComplete()) {
+            this.currentStep.set(2);
+            this.error.set('Complète les nouvelles formations avant de choisir l’équipement.');
+            return;
+          }
+          if (!options.startingEquipment) {
+            this.equipmentError.set('Le serveur n’a pas retourné les configurations d’équipement.');
+            return;
+          }
+          this.equipmentPreview.set(options.startingEquipment);
+        },
+        error: (err: HttpErrorResponse) => this.equipmentError.set(err.error?.message ?? 'Impossible de charger les équipements.'),
+      });
+  }
+
   protected previousStep(): void {
     this.error.set(null);
+    if (this.currentStep() === 3) {
+      this.equipmentRequest?.unsubscribe();
+      this.equipmentComplete.set(false);
+      this.equipmentSelection.set(null);
+      this.currentStep.set(2);
+      return;
+    }
     this.currentStep.set(1);
   }
 
   protected submit(): void {
+    if (this.currentStep() !== 3 || this.submitting() || this.equipmentLoading() || !this.equipmentComplete()) {
+      this.error.set('Complète l’équipement de départ ou choisis la gestion manuelle.');
+      return;
+    }
     if (!this.featuresComplete()) { this.error.set('Complète les choix de capacités avant de créer le personnage.'); return; }
     this.error.set(null);
     this.createdCharacter.set(null);
+    this.createdEquipment.set(null);
     if (!this.trainingComplete()) {
       this.error.set('Actualise et complète les choix de formation avant de créer le personnage.');
       return;
@@ -430,6 +508,7 @@ export class CharacterBuilder {
     this.submitting.set(true);
 
     this.builderApi.create(this.campaignId, {
+      startingEquipment: this.equipmentSelection(),
       featureChoices: this.featureSelection(),
       slug: rawValue.slug,
       name: rawValue.name,
@@ -459,6 +538,7 @@ export class CharacterBuilder {
       .subscribe({
         next: (response) => {
           this.createdCharacter.set(response.character);
+          this.createdEquipment.set(response.startingEquipment ?? null);
 
           setTimeout(() => {
             this.creationResult?.nativeElement.scrollIntoView({

@@ -27,9 +27,9 @@ final readonly class CharacterProficiencyResolver
      * No stacking, substitution or persistence is performed here.
      * @return array<string, array{definition: ProficiencyDefinition, grants: list<ProficiencyGrantRule>}>
      */
-    public function resolve(Character $character, array $progressionValues = [], ?CharacterFeatureReadContext $featureContext = null, bool $includeRenewable = true): array
+    public function resolve(Character $character, array $progressionValues = [], ?CharacterFeatureReadContext $featureContext = null, bool $includeRenewable = true, ?array $previewFeatureIds = null): array
     {
-        $result = $this->resolveBase($character, $progressionValues, $featureContext, $includeRenewable);
+        $result = $this->resolveBase($character, $progressionValues, $featureContext, $includeRenewable, $previewFeatureIds);
         // Temporary grants must not manufacture or invalidate a permanent background substitution.
         $renewed = [];
         foreach ($result as $slug => &$entry) {
@@ -70,16 +70,25 @@ final readonly class CharacterProficiencyResolver
     }
 
     /** Grants before explicit background substitutions or manual grants. */
-    public function resolveBase(Character $character, array $progressionValues = [], ?CharacterFeatureReadContext $featureContext = null, bool $includeRenewable = true): array
+    public function resolveBase(Character $character, array $progressionValues = [], ?CharacterFeatureReadContext $featureContext = null, bool $includeRenewable = true, ?array $previewFeatureIds = null): array
     {
         $result = [];
+        // Only a trusted read-only creation preview supplies proposed feature IDs.
+        // Include directly granted features as well; persisted characters always
+        // use their actual effective feature rules in isApplicable().
+        if ($character->getId() === null && $previewFeatureIds !== null) {
+            foreach ($this->features->applicableRules($character, $progressionValues, false) as $featureRule) {
+                $previewFeatureIds[] = $featureRule->getFeatureDefinition()->getId();
+            }
+            $previewFeatureIds = array_values(array_unique($previewFeatureIds));
+        }
         $owner = $character->getCampaign()->getOwner();
         foreach ($this->ruleRepository->findVisibleForOwner($owner) as $rule) {
             if ((!$includeRenewable && $rule->isRenewableAfterLongRest()) || !ReferenceVisibility::allows($rule, $owner)) {
                 continue;
             }
             $rule->validateRule();
-            if (!$this->isApplicable($character, $rule, progressionValues: $progressionValues, featureContext: $featureContext)) {
+            if (!$this->isApplicable($character, $rule, previewFeatureIds: $previewFeatureIds ?? [], progressionValues: $progressionValues, featureContext: $featureContext)) {
                 continue;
             }
 

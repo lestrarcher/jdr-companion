@@ -1,0 +1,62 @@
+:host { display: block; color: #f5f0e8; }
+.equipment-section {
+  border: 1px solid rgba(216, 180, 92, .25);
+  background: rgba(8, 8, 14, .9);
+  padding: clamp(16px, 3vw, 26px);
+}
+.equipment-heading h2, h3 { font-family: Georgia, serif; margin: 0 0 8px; }
+.equipment-heading p, .notice, small { color: #b8b1bc; }
+.equipment-heading p { margin: 0 0 20px; }
+.manual-choice {
+  display: flex; align-items: flex-start; gap: 10px; padding: 14px;
+  border: 1px solid rgba(216, 180, 92, .25); margin-bottom: 20px;
+  input { flex: 0 0 auto; margin-top: 3px; accent-color: #d8b45c; }
+  small { display: block; margin-top: 4px; }
+}
+.equipment-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, .53fr); gap: 22px; align-items: start; }
+.sources { min-width: 0; display: grid; gap: 22px; }
+.source, .summary { border: 1px solid rgba(216, 180, 92, .25); padding: 18px; min-width: 0; }
+.config-select, .candidate-select { display: grid; gap: 6px; margin: 10px 0; }
+.config-select span, .candidate-select span { font-size: .85rem; color: #d8cbb3; }
+select, .trinket-picker input, .trinket-picker textarea {
+  box-sizing: border-box; width: 100%; padding: 10px; border: 1px solid rgba(216, 180, 92, .4);
+  border-radius: 3px; color: #f5f0e8; background: #171522;
+  &:focus-visible { outline: 2px solid #d8b45c; outline-offset: 2px; }
+}
+.group { border: 0; padding: 0; margin: 20px 0 0; min-width: 0; }
+legend { font-weight: 700; width: 100%; margin-bottom: 8px; small { float: right; color: #d8b45c; } }
+.option { border: 1px solid #34313a; padding: 12px; margin-top: 7px; background: #111019; }
+.option.selected { border-color: #d8b45c; background: rgba(216, 180, 92, .08); }
+.option.unavailable { opacity: .63; }
+.option-label { display: flex; align-items: baseline; gap: 10px; font-weight: 600; input { accent-color: #d8b45c; } }
+.option-entries { padding-left: 24px; }
+.fixed-entries h4, .deferred h4 { margin: 18px 0 8px; }
+.item-list {
+  list-style: none; padding: 0; margin: 6px 0;
+  li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 5px 0; color: #ddd6cf; }
+  strong { flex: 0 0 auto; color: #e4c66f; font-variant-numeric: tabular-nums; }
+}
+.pack { margin: 8px 0; summary { cursor: pointer; color: #e8d9b2; } ul { margin-left: 12px; } }
+.candidate { margin: 8px 0; small { display: block; } }
+.entry-money { margin: 8px 0; color: #e4c66f; }
+.summary { position: sticky; top: 104px; max-height: calc(100dvh - 124px); overflow: auto; }
+.money { display: flex; justify-content: space-between; gap: 10px; border-top: 1px solid rgba(216, 180, 92, .25); margin-top: 14px; padding-top: 14px; strong { color: #e4c66f; } }
+.notice { font-size: .9rem; margin: 9px 0; }
+.error, .reason { color: #f0b1b1; }
+.reason { display: block; margin: 6px 0 0 24px; }
+.deferred { border-top: 1px solid rgba(216, 180, 92, .25); margin-top: 16px; ul { padding-left: 20px; } .manual-choice { margin-bottom: 0; } }
+.retry { color: #e8d9b2; background: transparent; padding: 8px 12px; border: 1px solid #d8b45c; margin: 8px; cursor: pointer; }
+@media (max-width: 850px) { .equipment-layout { grid-template-columns: 1fr; } .summary { position: static; max-height: none; overflow: visible; } }
+@media (max-width: 480px) { .source, .summary { padding: 12px; } .option-entries { padding-left: 0; } }
+
+.trinket-picker { border-top: 1px solid rgba(216,180,92,.25); margin-top: 20px; padding-top: 12px; }
+.trinket-picker h4 { margin: 0 0 8px; }
+.trinket-picker input, .trinket-picker textarea { font: inherit; }
+.trinket-picker textarea { resize: vertical; }
+.trinket-result { color: #e4c66f; margin: 6px 0; }
+.trinket-table { margin: 12px 0; }
+.trinket-table summary { cursor: pointer; color: #e8d9b2; }
+.trinket-table ol { list-style: none; margin: 10px 0 0; padding: 0; max-height: 360px; overflow: auto; }
+.trinket-table li { display: grid; grid-template-columns: 3.5rem minmax(0, 1fr); gap: 8px; padding: 8px; border-bottom: 1px solid #34313a; overflow-wrap: anywhere; }
+.trinket-table li strong { color: #e4c66f; font-variant-numeric: tabular-nums; }
+.trinket-table li small { display: block; margin-top: 4px; }

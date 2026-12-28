@@ -18,12 +18,16 @@ import { CommonActionIconManager } from '../components/common-action-icon-manage
 import { ProgressionManager } from '../components/progression-manager/progression-manager';
 import { BackgroundEditor } from '../../custom-content/background-editor/background-editor';
 import { SpellEditor } from '../../custom-content/spell-editor/spell-editor';
+import { StartingEquipmentEditor } from '../components/starting-equipment-editor/starting-equipment-editor';
+import { StartingTrinketEditor } from '../components/starting-trinket-editor/starting-trinket-editor';
 
 type ManagerSection =
   | 'icons'
   | 'actions'
   | 'beasts'
   | 'items'
+  | 'starting-equipment'
+  | 'starting-trinkets'
   | 'classes'
   | 'races'
   | 'subclasses'
@@ -65,6 +69,8 @@ interface ManagerTab {
     ProgressionManager,
     BackgroundEditor,
     SpellEditor,
+    StartingEquipmentEditor,
+    StartingTrinketEditor,
   ],
   templateUrl: './feature-manager.html',
   styleUrl: './feature-manager.scss',
@@ -72,8 +78,10 @@ interface ManagerTab {
 export class FeatureManager {
   private readonly iconLibrary = viewChild(IconLibrary);
   private readonly commonActions = viewChild(CommonActionIconManager);
+  private readonly startingEquipmentEditor = viewChild(StartingEquipmentEditor);
+  private readonly startingTrinketEditor = viewChild(StartingTrinketEditor);
   private readonly route = inject(ActivatedRoute);
-  canLeavePreparation(): boolean { return (this.iconLibrary()?.canDiscard() ?? true) && (this.commonActions()?.canDiscard() ?? true); }
+  canLeavePreparation(): boolean { return (this.iconLibrary()?.canDiscard() ?? true) && (this.commonActions()?.canDiscard() ?? true) && (this.startingEquipmentEditor()?.canDiscard() ?? true) && (this.startingTrinketEditor()?.canDiscard() ?? true); }
   private readonly backgroundEditor = viewChild(BackgroundEditor);
   private readonly spellEditor = viewChild(SpellEditor);
   protected readonly official = inject(REFERENCE_VIEW_ORIGIN) === 'OFFICIAL';
@@ -82,6 +90,8 @@ export class FeatureManager {
 
   protected readonly tabs: ManagerTab[] = [
     { section: 'items' as const, label: 'Équipement', description: this.official ? 'Objets et matériel officiels' : 'Mes objets personnalisés' },
+    { section: 'starting-equipment', label: 'Équipement de départ', description: 'Configurations de classes et historiques' },
+    { section: 'starting-trinkets', label: 'Babioles', description: 'Tables de résultats et tirages' },
     {
       section: 'classes',
       label: 'Classes',
@@ -143,7 +153,7 @@ export class FeatureManager {
   ];
 
   protected selectSection(section: ManagerSection): void {
-    if (section === this.activeSection() || !(this.commonActions()?.canDiscard() ?? true) || !(this.iconLibrary()?.canDiscard() ?? true) || !(this.backgroundEditor()?.canDiscard() ?? true) || !(this.spellEditor()?.canDiscard() ?? true)) return;
+    if (section === this.activeSection() || !(this.commonActions()?.canDiscard() ?? true) || !(this.iconLibrary()?.canDiscard() ?? true) || !(this.backgroundEditor()?.canDiscard() ?? true) || !(this.spellEditor()?.canDiscard() ?? true) || !(this.startingEquipmentEditor()?.canDiscard() ?? true) || !(this.startingTrinketEditor()?.canDiscard() ?? true)) return;
     this.activeSection.set(section);
   }
 }

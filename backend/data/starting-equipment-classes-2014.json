@@ -1,0 +1,1625 @@
+[
+  {
+    "importKey": "phb2014-start-fighter",
+    "sourceType": "class",
+    "sourceSlug": "fighter",
+    "entries": [],
+    "groups": [
+      {
+        "key": "armor",
+        "label": "Armure",
+        "selectionCount": 1,
+        "options": [
+          {
+            "key": "chain-mail",
+            "label": "Cotte de mailles",
+            "entries": [
+              {
+                "key": "armor",
+                "type": "item",
+                "item": "phb2014-armor-chain-mail",
+                "quantity": 1
+              }
+            ]
+          },
+          {
+            "key": "leather-longbow",
+            "label": "Armure de cuir, arc long et 20 flèches",
+            "entries": [
+              {
+                "key": "armor",
+                "type": "item",
+                "item": "phb2014-armor-leather",
+                "quantity": 1
+              },
+              {
+                "key": "longbow",
+                "type": "item",
+                "item": "phb2014-weapon-longbow",
+                "quantity": 1
+              },
+              {
+                "key": "arrows",
+                "type": "item",
+                "item": "phb2014-gear-arrow",
+                "quantity": 20
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "key": "weapons",
+        "label": "Armement principal",
+        "selectionCount": 1,
+        "options": [
+          {
+            "key": "weapon-shield",
+            "label": "Une arme de guerre et un bouclier",
+            "entries": [
+              {
+                "key": "martial-weapon",
+                "type": "catalogue-choice",
+                "category": "weapon",
+                "selectionCount": 1,
+                "quantity": 1,
+                "allowDuplicates": false,
+                "magical": false,
+                "weaponGroup": "martial-weapons"
+              },
+              {
+                "key": "shield",
+                "type": "item",
+                "item": "phb2014-shield",
+                "quantity": 1
+              }
+            ]
+          },
+          {
+            "key": "two-weapons",
+            "label": "Deux armes de guerre",
+            "entries": [
+              {
+                "key": "martial-weapons",
+                "type": "catalogue-choice",
+                "category": "weapon",
+                "selectionCount": 2,
+                "quantity": 1,
+                "allowDuplicates": true,
+                "magical": false,
+                "weaponGroup": "martial-weapons"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "key": "secondary",
+        "label": "Armement secondaire",
+        "selectionCount": 1,
+        "options": [
+          {
+            "key": "crossbow",
+            "label": "Arbalète légère et 20 carreaux",
+            "entries": [
+              {
+                "key": "crossbow",
+                "type": "item",
+                "item": "phb2014-weapon-light-crossbow",
+                "quantity": 1
+              },
+              {
+                "key": "bolts",
+                "type": "item",
+                "item": "phb2014-gear-crossbow-bolts",
+                "quantity": 20
+              }
+            ]
+          },
+          {
+            "key": "handaxes",
+            "label": "Deux hachettes",
+            "entries": [
+              {
+                "key": "handaxes",
+                "type": "item",
+                "item": "phb2014-weapon-handaxe",
+                "quantity": 2
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "key": "pack",
+        "label": "Sac d’équipement",
+        "selectionCount": 1,
+        "options": [
+          {
+            "key": "dungeoneer",
+            "label": "Sac d’exploration souterraine",
+            "entries": [
+              {
+                "key": "pack",
+                "type": "pack",
+                "pack": "phb2014-pack-dungeoneer",
+                "quantity": 1
+              }
+            ]
+          },
+          {
+            "key": "explorer",
+            "label": "Sac d’explorateur",
+            "entries": [
+              {
+                "key": "pack",
+                "type": "pack",
+                "pack": "phb2014-pack-explorer",
+                "quantity": 1
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "importKey": "phb2014-start-artificer",
+    "sourceType": "class",
+    "sourceSlug": "artificer",
+    "entries": [
+      {
+        "key": "simple-weapons",
+        "type": "catalogue-choice",
+        "category": "weapon",
+        "selectionCount": 2,
+        "quantity": 1,
+        "allowDuplicates": true,
+        "magical": false,
+        "weaponGroup": "simple-weapons"
+      },
+      {
+        "key": "crossbow",
+        "type": "item",
+        "item": "phb2014-weapon-light-crossbow",
+        "quantity": 1
+      },
+      {
+        "key": "bolts",
+        "type": "item",
+        "item": "phb2014-gear-crossbow-bolts",
+        "quantity": 20
+      },
+      {
+        "key": "thieves-tools",
+        "type": "item",
+        "item": "phb2014-tool-thieves",
+        "quantity": 1
+      },
+      {
+        "key": "pack",
+        "type": "pack",
+        "pack": "phb2014-pack-dungeoneer",
+        "quantity": 1
+      }
+    ],
+    "groups": [
+      {
+        "key": "armor",
+        "label": "Armure",
+        "selectionCount": 1,
+        "options": [
+          {
+            "key": "studded-leather",
+            "label": "Armure de cuir clouté",
+            "entries": [
+              {
+                "key": "armor",
+                "type": "item",
+                "item": "phb2014-armor-studded-leather",
+                "quantity": 1
+              }
+            ]
+          },
+          {
+            "key": "scale-mail",
+            "label": "Armure d’écailles",
+            "entries": [
+              {
+                "key": "armor",
+                "type": "item",
+                "item": "phb2014-armor-scale-mail",
+                "quantity": 1
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "importKey": "phb2014-start-barbarian",
+    "sourceType": "class",
+    "sourceSlug": "barbarian",
+    "entries": [
+      {
+        "key": "pack",
+        "type": "pack",
+        "pack": "phb2014-pack-explorer",
+        "quantity": 1
+      },
+      {
+        "key": "javelins",
+        "type": "item",
+        "item": "phb2014-weapon-javelin",
+        "quantity": 4
+      }
+    ],
+    "groups": [
+      {
+        "key": "weapon",
+        "label": "Armement principal",
+        "selectionCount": 1,
+        "options": [
+          {
+            "key": "greataxe",
+            "label": "Hache à deux mains",
+            "entries": [
+              {
+                "key": "greataxe",
+                "type": "item",
+                "item": "phb2014-weapon-greataxe",
+                "quantity": 1
+              }
+            ]
+          },
+          {
+            "key": "martial-melee",
+            "label": "Une arme de guerre de corps à corps",
+            "entries": [
+              {
+                "key": "martial-melee",
+                "type": "catalogue-choice",
+                "category": "weapon",
+                "selectionCount": 1,
+                "quantity": 1,
+                "allowDuplicates": false,
+                "magical": false,
+                "weaponGroup": "martial-weapons",
+                "weaponMode": "melee"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "key": "secondary",
+        "label": "Armement secondaire",
+        "selectionCount": 1,
+        "options": [
+          {
+            "key": "handaxes",
+            "label": "Deux hachettes",
+            "entries": [
+              {
+                "key": "handaxes",
+                "type": "item",
+                "item": "phb2014-weapon-handaxe",
+                "quantity": 2
+              }
+            ]
+          },
+          {
+            "key": "simple-weapon",
+            "label": "Une arme courante",
+            "entries": [
+              {
+                "key": "simple-weapon",
+                "type": "catalogue-choice",
+                "category": "weapon",
+                "selectionCount": 1,
+                "quantity": 1,
+                "allowDuplicates": false,
+                "magical": false,
+                "weaponGroup": "simple-weapons"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "importKey": "phb2014-start-bard",
+    "sourceType": "class",
+    "sourceSlug": "bard",
+    "entries": [
+      {
+        "key": "armor",
+        "type": "item",
+        "item": "phb2014-armor-leather",
+        "quantity": 1
+      },
+      {
+        "key": "dagger",
+        "type": "item",
+        "item": "phb2014-weapon-dagger",
+        "quantity": 1
+      }
+    ],
+    "groups": [
+      {
+        "key": "weapon",
+        "label": "Armement",
+        "selectionCount": 1,
+        "options": [
+          {
+            "key": "rapier",
+            "label": "Rapière",
+            "entries": [
+              {
+                "key": "rapier",
+                "type": "item",
+                "item": "phb2014-weapon-rapier",
+                "quantity": 1
+              }
+            ]
+          },
+          {
+            "key": "longsword",
+            "label": "Épée longue",
+            "entries": [
+              {
+                "key": "longsword",
+                "type": "item",
+                "item": "phb2014-weapon-longsword",
+                "quantity": 1
+              }
+            ]
+          },
+          {
+            "key": "simple-weapon",
+            "label": "Une arme courante",
+            "entries": [
+              {
+                "key": "simple-weapon",
+                "type": "catalogue-choice",
+                "category": "weapon",
+                "selectionCount": 1,
+                "quantity": 1,
+                "allowDuplicates": false,
+                "magical": false,
+                "weaponGroup": "simple-weapons"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "key": "pack",
+        "label": "Sac d’équipement",
+        "selectionCount": 1,
+        "options": [
+          {
+            "key": "diplomat",
+            "label": "Sac de diplomate",
+            "entries": [
+              {
+                "key": "pack",
+                "type": "pack",
+                "pack": "phb2014-pack-diplomat",
+                "quantity": 1
+              }
+            ]
+          },
+          {
+            "key": "entertainer",
+            "label": "Sac d’artiste",
+            "entries": [
+              {
+                "key": "pack",
+                "type": "pack",
+                "pack": "phb2014-pack-entertainer",
+                "quantity": 1
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "key": "instrument",
+        "label": "Instrument de musique",
+        "selectionCount": 1,
+        "options": [
+          {
+            "key": "lute",
+            "label": "Luth",
+            "entries": [
+              {
+                "key": "lute",
+                "type": "item",
+                "item": "phb2014-tool-lute",
+                "quantity": 1
+              }
+            ]
+          },
+          {
+            "key": "other-instrument",
+            "label": "Un autre instrument de musique",
+            "entries": [
+              {
+                "key": "instrument",
+                "type": "item-choice",
+                "candidates": [
+                  "phb2014-tool-bagpipes",
+                  "phb2014-tool-drum",
+                  "phb2014-tool-dulcimer",
+                  "phb2014-tool-flute",
+                  "phb2014-tool-horn",
+                  "phb2014-tool-lyre",
+                  "phb2014-tool-pan-flute",
+                  "phb2014-tool-shawm",
+                  "phb2014-tool-viol"
+                ],
+                "selectionCount": 1,
+                "quantity": 1,
+                "allowDuplicates": false
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "importKey": "phb2014-start-cleric",
+    "sourceType": "class",
+    "sourceSlug": "cleric",
+    "entries": [
+      {
+        "key": "shield",
+        "type": "item",
+        "item": "phb2014-shield",
+        "quantity": 1
+      },
+      {
+        "key": "holy-symbol",
+        "type": "item-choice",
+        "candidates": [
+          "phb2014-gear-amulet",
+          "phb2014-gear-emblem",
+          "phb2014-gear-reliquary"
+        ],
+        "selectionCount": 1,
+        "quantity": 1,
+        "allowDuplicates": false
+      }
+    ],
+    "groups": [
+      {
+        "key": "weapon",
+        "label": "Armement principal",
+        "selectionCount": 1,
+        "options": [
+          {
+            "key": "mace",
+            "label": "Masse d’armes",
+            "entries": [
+              {
+                "key": "mace",
+                "type": "item",
+                "item": "phb2014-weapon-mace",
+                "quantity": 1
+              }
+            ]
+          },
+          {
+            "key": "warhammer",
+            "label": "Marteau de guerre (si maîtrisé)",
+            "entries": [
+              {
+                "key": "warhammer",
+                "type": "item",
+                "item": "phb2014-weapon-warhammer",
+                "quantity": 1
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "key": "armor",
+        "label": "Armure",
+        "selectionCount": 1,
+        "options": [
+          {
+            "key": "scale-mail",
+            "label": "Armure d’écailles",
+            "entries": [
+              {
+                "key": "armor",
+                "type": "item",
+                "item": "phb2014-armor-scale-mail",
+                "quantity": 1
+              }
+            ]
+          },
+          {
+            "key": "leather",
+            "label": "Armure de cuir",
+            "entries": [
+              {
+                "key": "armor",
+                "type": "item",
+                "item": "phb2014-armor-leather",
+                "quantity": 1
+              }
+            ]
+          },
+          {
+            "key": "chain-mail",
+            "label": "Cotte de mailles (si maîtrisée)",
+            "entries": [
+              {
+                "key": "armor",
+                "type": "item",
+                "item": "phb2014-armor-chain-mail",
+                "quantity": 1
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "key": "secondary",
+        "label": "Armement secondaire",
+        "selectionCount": 1,
+        "options": [
+          {
+            "key": "crossbow",
+            "label": "Arbalète légère et 20 carreaux",
+            "entries": [
+              {
+                "key": "crossbow",
+                "type": "item",
+                "item": "phb2014-weapon-light-crossbow",
+                "quantity": 1
+              },
+              {
+                "key": "bolts",
+                "type": "item",
+                "item": "phb2014-gear-crossbow-bolts",
+                "quantity": 20
+              }
+            ]
+          },
+          {
+            "key": "simple-weapon",
+            "label": "Une arme courante",
+            "entries": [
+              {
+                "key": "simple-weapon",
+                "type": "catalogue-choice",
+                "category": "weapon",
+                "selectionCount": 1,
+                "quantity": 1,
+                "allowDuplicates": false,
+                "magical": false,
+                "weaponGroup": "simple-weapons"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "key": "pack",
+        "label": "Sac d’équipement",
+        "selectionCount": 1,
+        "options": [
+          {
+            "key": "priest",
+            "label": "Sac d’ecclésiastique",
+            "entries": [
+              {
+                "key": "pack",
+                "type": "pack",
+                "pack": "phb2014-pack-priest",
+                "quantity": 1
+              }
+            ]
+          },
+          {
+            "key": "explorer",
+            "label": "Sac d’explorateur",
+            "entries": [
+              {
+                "key": "pack",
+                "type": "pack",
+                "pack": "phb2014-pack-explorer",
+                "quantity": 1
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "importKey": "phb2014-start-druid",
+    "sourceType": "class",
+    "sourceSlug": "druid",
+    "entries": [
+      {
+        "key": "armor",
+        "type": "item",
+        "item": "phb2014-armor-leather",
+        "quantity": 1
+      },
+      {
+        "key": "pack",
+        "type": "pack",
+        "pack": "phb2014-pack-explorer",
+        "quantity": 1
+      },
+      {
+        "key": "druidic-focus",
+        "type": "item-choice",
+        "candidates": [
+          "phb2014-gear-sprig-of-mistletoe",
+          "phb2014-gear-totem",
+          "phb2014-gear-wooden-staff",
+          "phb2014-gear-yew-wand"
+        ],
+        "selectionCount": 1,
+        "quantity": 1,
+        "allowDuplicates": false
+      }
+    ],
+    "groups": [
+      {
+        "key": "shield-or-weapon",
+        "label": "Bouclier ou arme",
+        "selectionCount": 1,
+        "options": [
+          {
+            "key": "wooden-shield",
+            "label": "Bouclier en bois",
+            "entries": [
+              {
+                "key": "shield",
+                "type": "item",
+                "item": "phb2014-shield",
+                "quantity": 1
+              }
+            ]
+          },
+          {
+            "key": "simple-weapon",
+            "label": "Une arme courante",
+            "entries": [
+              {
+                "key": "simple-weapon",
+                "type": "catalogue-choice",
+                "category": "weapon",
+                "selectionCount": 1,
+                "quantity": 1,
+                "allowDuplicates": false,
+                "magical": false,
+                "weaponGroup": "simple-weapons"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "key": "weapon",
+        "label": "Armement de corps à corps",
+        "selectionCount": 1,
+        "options": [
+          {
+            "key": "scimitar",
+            "label": "Cimeterre",
+            "entries": [
+              {
+                "key": "scimitar",
+                "type": "item",
+                "item": "phb2014-weapon-scimitar",
+                "quantity": 1
+              }
+            ]
+          },
+          {
+            "key": "simple-weapon",
+            "label": "Une arme courante de corps à corps",
+            "entries": [
+              {
+                "key": "simple-weapon",
+                "type": "catalogue-choice",
+                "category": "weapon",
+                "selectionCount": 1,
+                "quantity": 1,
+                "allowDuplicates": false,
+                "magical": false,
+                "weaponGroup": "simple-weapons",
+                "weaponMode": "melee"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "importKey": "phb2014-start-monk",
+    "sourceType": "class",
+    "sourceSlug": "monk",
+    "entries": [
+      {
+        "key": "darts",
+        "type": "item",
+        "item": "phb2014-weapon-dart",
+        "quantity": 10
+      }
+    ],
+    "groups": [
+      {
+        "key": "weapon",
+        "label": "Armement",
+        "selectionCount": 1,
+        "options": [
+          {
+            "key": "shortsword",
+            "label": "Épée courte",
+            "entries": [
+              {
+                "key": "shortsword",
+                "type": "item",
+                "item": "phb2014-weapon-shortsword",
+                "quantity": 1
+              }
+            ]
+          },
+          {
+            "key": "simple-weapon",
+            "label": "Une arme courante",
+            "entries": [
+              {
+                "key": "simple-weapon",
+                "type": "catalogue-choice",
+                "category": "weapon",
+                "selectionCount": 1,
+                "quantity": 1,
+                "allowDuplicates": false,
+                "magical": false,
+                "weaponGroup": "simple-weapons"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "key": "pack",
+        "label": "Sac d’équipement",
+        "selectionCount": 1,
+        "options": [
+          {
+            "key": "dungeoneer",
+            "label": "Sac d’exploration souterraine",
+            "entries": [
+              {
+                "key": "pack",
+                "type": "pack",
+                "pack": "phb2014-pack-dungeoneer",
+                "quantity": 1
+              }
+            ]
+          },
+          {
+            "key": "explorer",
+            "label": "Sac d’explorateur",
+            "entries": [
+              {
+                "key": "pack",
+                "type": "pack",
+                "pack": "phb2014-pack-explorer",
+                "quantity": 1
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "importKey": "phb2014-start-paladin",
+    "sourceType": "class",
+    "sourceSlug": "paladin",
+    "entries": [
+      {
+        "key": "armor",
+        "type": "item",
+        "item": "phb2014-armor-chain-mail",
+        "quantity": 1
+      },
+      {
+        "key": "holy-symbol",
+        "type": "item-choice",
+        "candidates": [
+          "phb2014-gear-amulet",
+          "phb2014-gear-emblem",
+          "phb2014-gear-reliquary"
+        ],
+        "selectionCount": 1,
+        "quantity": 1,
+        "allowDuplicates": false
+      }
+    ],
+    "groups": [
+      {
+        "key": "weapons",
+        "label": "Armement principal",
+        "selectionCount": 1,
+        "options": [
+          {
+            "key": "weapon-shield",
+            "label": "Une arme de guerre et un bouclier",
+            "entries": [
+              {
+                "key": "martial-weapon",
+                "type": "catalogue-choice",
+                "category": "weapon",
+                "selectionCount": 1,
+                "quantity": 1,
+                "allowDuplicates": false,
+                "magical": false,
+                "weaponGroup": "martial-weapons"
+              },
+              {
+                "key": "shield",
+                "type": "item",
+                "item": "phb2014-shield",
+                "quantity": 1
+              }
+            ]
+          },
+          {
+            "key": "two-weapons",
+            "label": "Deux armes de guerre",
+            "entries": [
+              {
+                "key": "martial-weapons",
+                "type": "catalogue-choice",
+                "category": "weapon",
+                "selectionCount": 2,
+                "quantity": 1,
+                "allowDuplicates": true,
+                "magical": false,
+                "weaponGroup": "martial-weapons"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "key": "secondary",
+        "label": "Armement secondaire",
+        "selectionCount": 1,
+        "options": [
+          {
+            "key": "javelins",
+            "label": "Cinq javelines",
+            "entries": [
+              {
+                "key": "javelins",
+                "type": "item",
+                "item": "phb2014-weapon-javelin",
+                "quantity": 5
+              }
+            ]
+          },
+          {
+            "key": "simple-weapon",
+            "label": "Une arme courante de corps à corps",
+            "entries": [
+              {
+                "key": "simple-weapon",
+                "type": "catalogue-choice",
+                "category": "weapon",
+                "selectionCount": 1,
+                "quantity": 1,
+                "allowDuplicates": false,
+                "magical": false,
+                "weaponGroup": "simple-weapons",
+                "weaponMode": "melee"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "key": "pack",
+        "label": "Sac d’équipement",
+        "selectionCount": 1,
+        "options": [
+          {
+            "key": "priest",
+            "label": "Sac d’ecclésiastique",
+            "entries": [
+              {
+                "key": "pack",
+                "type": "pack",
+                "pack": "phb2014-pack-priest",
+                "quantity": 1
+              }
+            ]
+          },
+          {
+            "key": "explorer",
+            "label": "Sac d’explorateur",
+            "entries": [
+              {
+                "key": "pack",
+                "type": "pack",
+                "pack": "phb2014-pack-explorer",
+                "quantity": 1
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "importKey": "phb2014-start-ranger",
+    "sourceType": "class",
+    "sourceSlug": "ranger",
+    "entries": [
+      {
+        "key": "longbow",
+        "type": "item",
+        "item": "phb2014-weapon-longbow",
+        "quantity": 1
+      },
+      {
+        "key": "quiver",
+        "type": "item",
+        "item": "phb2014-gear-quiver",
+        "quantity": 1
+      },
+      {
+        "key": "arrows",
+        "type": "item",
+        "item": "phb2014-gear-arrow",
+        "quantity": 20
+      }
+    ],
+    "groups": [
+      {
+        "key": "armor",
+        "label": "Armure",
+        "selectionCount": 1,
+        "options": [
+          {
+            "key": "scale-mail",
+            "label": "Armure d’écailles",
+            "entries": [
+              {
+                "key": "armor",
+                "type": "item",
+                "item": "phb2014-armor-scale-mail",
+                "quantity": 1
+              }
+            ]
+          },
+          {
+            "key": "leather",
+            "label": "Armure de cuir",
+            "entries": [
+              {
+                "key": "armor",
+                "type": "item",
+                "item": "phb2014-armor-leather",
+                "quantity": 1
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "key": "weapons",
+        "label": "Armement de corps à corps",
+        "selectionCount": 1,
+        "options": [
+          {
+            "key": "shortswords",
+            "label": "Deux épées courtes",
+            "entries": [
+              {
+                "key": "shortswords",
+                "type": "item",
+                "item": "phb2014-weapon-shortsword",
+                "quantity": 2
+              }
+            ]
+          },
+          {
+            "key": "simple-melee",
+            "label": "Deux armes courantes de corps à corps",
+            "entries": [
+              {
+                "key": "simple-melee",
+                "type": "catalogue-choice",
+                "category": "weapon",
+                "selectionCount": 2,
+                "quantity": 1,
+                "allowDuplicates": true,
+                "magical": false,
+                "weaponGroup": "simple-weapons",
+                "weaponMode": "melee"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "key": "pack",
+        "label": "Sac d’équipement",
+        "selectionCount": 1,
+        "options": [
+          {
+            "key": "dungeoneer",
+            "label": "Sac d’exploration souterraine",
+            "entries": [
+              {
+                "key": "pack",
+                "type": "pack",
+                "pack": "phb2014-pack-dungeoneer",
+                "quantity": 1
+              }
+            ]
+          },
+          {
+            "key": "explorer",
+            "label": "Sac d’explorateur",
+            "entries": [
+              {
+                "key": "pack",
+                "type": "pack",
+                "pack": "phb2014-pack-explorer",
+                "quantity": 1
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "importKey": "phb2014-start-rogue",
+    "sourceType": "class",
+    "sourceSlug": "rogue",
+    "entries": [
+      {
+        "key": "armor",
+        "type": "item",
+        "item": "phb2014-armor-leather",
+        "quantity": 1
+      },
+      {
+        "key": "daggers",
+        "type": "item",
+        "item": "phb2014-weapon-dagger",
+        "quantity": 2
+      },
+      {
+        "key": "thieves-tools",
+        "type": "item",
+        "item": "phb2014-tool-thieves",
+        "quantity": 1
+      }
+    ],
+    "groups": [
+      {
+        "key": "weapon",
+        "label": "Armement principal",
+        "selectionCount": 1,
+        "options": [
+          {
+            "key": "rapier",
+            "label": "Rapière",
+            "entries": [
+              {
+                "key": "rapier",
+                "type": "item",
+                "item": "phb2014-weapon-rapier",
+                "quantity": 1
+              }
+            ]
+          },
+          {
+            "key": "shortsword",
+            "label": "Épée courte",
+            "entries": [
+              {
+                "key": "shortsword",
+                "type": "item",
+                "item": "phb2014-weapon-shortsword",
+                "quantity": 1
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "key": "secondary",
+        "label": "Armement secondaire",
+        "selectionCount": 1,
+        "options": [
+          {
+            "key": "shortbow",
+            "label": "Arc court, carquois et 20 flèches",
+            "entries": [
+              {
+                "key": "shortbow",
+                "type": "item",
+                "item": "phb2014-weapon-shortbow",
+                "quantity": 1
+              },
+              {
+                "key": "quiver",
+                "type": "item",
+                "item": "phb2014-gear-quiver",
+                "quantity": 1
+              },
+              {
+                "key": "arrows",
+                "type": "item",
+                "item": "phb2014-gear-arrow",
+                "quantity": 20
+              }
+            ]
+          },
+          {
+            "key": "shortsword",
+            "label": "Épée courte",
+            "entries": [
+              {
+                "key": "shortsword",
+                "type": "item",
+                "item": "phb2014-weapon-shortsword",
+                "quantity": 1
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "key": "pack",
+        "label": "Sac d’équipement",
+        "selectionCount": 1,
+        "options": [
+          {
+            "key": "burglar",
+            "label": "Sac de cambrioleur",
+            "entries": [
+              {
+                "key": "pack",
+                "type": "pack",
+                "pack": "phb2014-pack-burglar",
+                "quantity": 1
+              }
+            ]
+          },
+          {
+            "key": "dungeoneer",
+            "label": "Sac d’exploration souterraine",
+            "entries": [
+              {
+                "key": "pack",
+                "type": "pack",
+                "pack": "phb2014-pack-dungeoneer",
+                "quantity": 1
+              }
+            ]
+          },
+          {
+            "key": "explorer",
+            "label": "Sac d’explorateur",
+            "entries": [
+              {
+                "key": "pack",
+                "type": "pack",
+                "pack": "phb2014-pack-explorer",
+                "quantity": 1
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "importKey": "phb2014-start-sorcerer",
+    "sourceType": "class",
+    "sourceSlug": "sorcerer",
+    "entries": [
+      {
+        "key": "daggers",
+        "type": "item",
+        "item": "phb2014-weapon-dagger",
+        "quantity": 2
+      }
+    ],
+    "groups": [
+      {
+        "key": "weapon",
+        "label": "Armement",
+        "selectionCount": 1,
+        "options": [
+          {
+            "key": "crossbow",
+            "label": "Arbalète légère et 20 carreaux",
+            "entries": [
+              {
+                "key": "crossbow",
+                "type": "item",
+                "item": "phb2014-weapon-light-crossbow",
+                "quantity": 1
+              },
+              {
+                "key": "bolts",
+                "type": "item",
+                "item": "phb2014-gear-crossbow-bolts",
+                "quantity": 20
+              }
+            ]
+          },
+          {
+            "key": "simple-weapon",
+            "label": "Une arme courante",
+            "entries": [
+              {
+                "key": "simple-weapon",
+                "type": "catalogue-choice",
+                "category": "weapon",
+                "selectionCount": 1,
+                "quantity": 1,
+                "allowDuplicates": false,
+                "magical": false,
+                "weaponGroup": "simple-weapons"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "key": "focus",
+        "label": "Focaliseur ou composantes",
+        "selectionCount": 1,
+        "options": [
+          {
+            "key": "component-pouch",
+            "label": "Sacoche à composantes",
+            "entries": [
+              {
+                "key": "pouch",
+                "type": "item",
+                "item": "phb2014-gear-component-pouch",
+                "quantity": 1
+              }
+            ]
+          },
+          {
+            "key": "arcane-focus",
+            "label": "Un focaliseur arcanique",
+            "entries": [
+              {
+                "key": "arcane-focus",
+                "type": "item-choice",
+                "candidates": [
+                  "phb2014-gear-crystal",
+                  "phb2014-gear-orb",
+                  "phb2014-gear-rod",
+                  "phb2014-gear-staff",
+                  "phb2014-gear-wand"
+                ],
+                "selectionCount": 1,
+                "quantity": 1,
+                "allowDuplicates": false
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "key": "pack",
+        "label": "Sac d’équipement",
+        "selectionCount": 1,
+        "options": [
+          {
+            "key": "dungeoneer",
+            "label": "Sac d’exploration souterraine",
+            "entries": [
+              {
+                "key": "pack",
+                "type": "pack",
+                "pack": "phb2014-pack-dungeoneer",
+                "quantity": 1
+              }
+            ]
+          },
+          {
+            "key": "explorer",
+            "label": "Sac d’explorateur",
+            "entries": [
+              {
+                "key": "pack",
+                "type": "pack",
+                "pack": "phb2014-pack-explorer",
+                "quantity": 1
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "importKey": "phb2014-start-warlock",
+    "sourceType": "class",
+    "sourceSlug": "warlock",
+    "entries": [
+      {
+        "key": "armor",
+        "type": "item",
+        "item": "phb2014-armor-leather",
+        "quantity": 1
+      },
+      {
+        "key": "simple-weapon",
+        "type": "catalogue-choice",
+        "category": "weapon",
+        "selectionCount": 1,
+        "quantity": 1,
+        "allowDuplicates": false,
+        "magical": false,
+        "weaponGroup": "simple-weapons"
+      },
+      {
+        "key": "daggers",
+        "type": "item",
+        "item": "phb2014-weapon-dagger",
+        "quantity": 2
+      }
+    ],
+    "groups": [
+      {
+        "key": "weapon",
+        "label": "Armement",
+        "selectionCount": 1,
+        "options": [
+          {
+            "key": "crossbow",
+            "label": "Arbalète légère et 20 carreaux",
+            "entries": [
+              {
+                "key": "crossbow",
+                "type": "item",
+                "item": "phb2014-weapon-light-crossbow",
+                "quantity": 1
+              },
+              {
+                "key": "bolts",
+                "type": "item",
+                "item": "phb2014-gear-crossbow-bolts",
+                "quantity": 20
+              }
+            ]
+          },
+          {
+            "key": "simple-weapon",
+            "label": "Une arme courante",
+            "entries": [
+              {
+                "key": "simple-weapon",
+                "type": "catalogue-choice",
+                "category": "weapon",
+                "selectionCount": 1,
+                "quantity": 1,
+                "allowDuplicates": false,
+                "magical": false,
+                "weaponGroup": "simple-weapons"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "key": "focus",
+        "label": "Focaliseur ou composantes",
+        "selectionCount": 1,
+        "options": [
+          {
+            "key": "component-pouch",
+            "label": "Sacoche à composantes",
+            "entries": [
+              {
+                "key": "pouch",
+                "type": "item",
+                "item": "phb2014-gear-component-pouch",
+                "quantity": 1
+              }
+            ]
+          },
+          {
+            "key": "arcane-focus",
+            "label": "Un focaliseur arcanique",
+            "entries": [
+              {
+                "key": "arcane-focus",
+                "type": "item-choice",
+                "candidates": [
+                  "phb2014-gear-crystal",
+                  "phb2014-gear-orb",
+                  "phb2014-gear-rod",
+                  "phb2014-gear-staff",
+                  "phb2014-gear-wand"
+                ],
+                "selectionCount": 1,
+                "quantity": 1,
+                "allowDuplicates": false
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "key": "pack",
+        "label": "Sac d’équipement",
+        "selectionCount": 1,
+        "options": [
+          {
+            "key": "scholar",
+            "label": "Sac d’érudit",
+            "entries": [
+              {
+                "key": "pack",
+                "type": "pack",
+                "pack": "phb2014-pack-scholar",
+                "quantity": 1
+              }
+            ]
+          },
+          {
+            "key": "dungeoneer",
+            "label": "Sac d’exploration souterraine",
+            "entries": [
+              {
+                "key": "pack",
+                "type": "pack",
+                "pack": "phb2014-pack-dungeoneer",
+                "quantity": 1
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "importKey": "phb2014-start-wizard",
+    "sourceType": "class",
+    "sourceSlug": "wizard",
+    "entries": [
+      {
+        "key": "spellbook",
+        "type": "item",
+        "item": "phb2014-gear-spellbook",
+        "quantity": 1
+      }
+    ],
+    "groups": [
+      {
+        "key": "weapon",
+        "label": "Armement",
+        "selectionCount": 1,
+        "options": [
+          {
+            "key": "quarterstaff",
+            "label": "Bâton de combat",
+            "entries": [
+              {
+                "key": "quarterstaff",
+                "type": "item",
+                "item": "phb2014-weapon-quarterstaff",
+                "quantity": 1
+              }
+            ]
+          },
+          {
+            "key": "dagger",
+            "label": "Dague",
+            "entries": [
+              {
+                "key": "dagger",
+                "type": "item",
+                "item": "phb2014-weapon-dagger",
+                "quantity": 1
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "key": "focus",
+        "label": "Focaliseur ou composantes",
+        "selectionCount": 1,
+        "options": [
+          {
+            "key": "component-pouch",
+            "label": "Sacoche à composantes",
+            "entries": [
+              {
+                "key": "pouch",
+                "type": "item",
+                "item": "phb2014-gear-component-pouch",
+                "quantity": 1
+              }
+            ]
+          },
+          {
+            "key": "arcane-focus",
+            "label": "Un focaliseur arcanique",
+            "entries": [
+              {
+                "key": "arcane-focus",
+                "type": "item-choice",
+                "candidates": [
+                  "phb2014-gear-crystal",
+                  "phb2014-gear-orb",
+                  "phb2014-gear-rod",
+                  "phb2014-gear-staff",
+                  "phb2014-gear-wand"
+                ],
+                "selectionCount": 1,
+                "quantity": 1,
+                "allowDuplicates": false
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "key": "pack",
+        "label": "Sac d’équipement",
+        "selectionCount": 1,
+        "options": [
+          {
+            "key": "scholar",
+            "label": "Sac d’érudit",
+            "entries": [
+              {
+                "key": "pack",
+                "type": "pack",
+                "pack": "phb2014-pack-scholar",
+                "quantity": 1
+              }
+            ]
+          },
+          {
+            "key": "explorer",
+            "label": "Sac d’explorateur",
+            "entries": [
+              {
+                "key": "pack",
+                "type": "pack",
+                "pack": "phb2014-pack-explorer",
+                "quantity": 1
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+]
