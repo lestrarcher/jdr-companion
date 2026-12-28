@@ -1087,5 +1087,93 @@
     "category": "gear",
     "magical": false,
     "equippable": false
+  },
+  {
+    "name": "Ficelle (1 m)",
+    "englishName": "String",
+    "price": "-",
+    "weight": "-",
+    "description": null,
+    "rarity": null,
+    "category": "gear",
+    "magical": false,
+    "equippable": false
+  },
+  {
+    "name": "Boîte d'encens",
+    "englishName": "Incense box",
+    "price": "-",
+    "weight": "-",
+    "description": null,
+    "rarity": null,
+    "category": "gear",
+    "magical": false,
+    "equippable": false
+  },
+  {
+    "name": "Encensoir",
+    "englishName": "Censer",
+    "price": "-",
+    "weight": "-",
+    "description": null,
+    "rarity": null,
+    "category": "gear",
+    "magical": false,
+    "equippable": false
+  },
+  {
+    "name": "Vêtements sacerdotaux",
+    "englishName": "Vestments",
+    "price": "-",
+    "weight": "-",
+    "description": null,
+    "rarity": null,
+    "category": "gear",
+    "magical": false,
+    "equippable": false
+  },
+  {
+    "name": "Petit sac de sable",
+    "englishName": "Small bag of sand",
+    "price": "-",
+    "weight": "-",
+    "description": null,
+    "rarity": null,
+    "category": "gear",
+    "magical": false,
+    "equippable": false
+  },
+  {
+    "name": "Petit couteau",
+    "englishName": "Small knife",
+    "price": "-",
+    "weight": "-",
+    "description": null,
+    "rarity": null,
+    "category": "gear",
+    "magical": false,
+    "equippable": false
+  },
+  {
+    "name": "Boîte à offrandes",
+    "englishName": "Alms box",
+    "price": "-",
+    "weight": "-",
+    "description": null,
+    "rarity": null,
+    "category": "gear",
+    "magical": false,
+    "equippable": false
+  },
+  {
+    "name": "Bloc d'encens",
+    "englishName": "Block of incense",
+    "price": "-",
+    "weight": "-",
+    "description": null,
+    "rarity": null,
+    "category": "gear",
+    "magical": false,
+    "equippable": false
   }
 ]

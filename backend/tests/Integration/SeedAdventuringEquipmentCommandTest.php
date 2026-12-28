@@ -63,9 +63,9 @@ final class SeedAdventuringEquipmentCommandTest extends TestCase
         self::assertSame([], $this->snapshot());
         self::assertSame(0, $this->runImport()->getStatusCode());
         $before = $this->snapshot();
-        self::assertCount(99, $before);
-        self::assertSame(98, (int) $this->db->fetchOne("SELECT count(*) FROM magic_item WHERE category='gear' AND NOT magical"));
-        self::assertSame(99, (int) $this->db->fetchOne('SELECT count(DISTINCT import_key) FROM magic_item'));
+        self::assertCount($this->catalogueCount(), $before);
+        self::assertSame($this->catalogueCount() - 1, (int) $this->db->fetchOne("SELECT count(*) FROM magic_item WHERE category='gear' AND NOT magical"));
+        self::assertSame($this->catalogueCount(), (int) $this->db->fetchOne('SELECT count(DISTINCT import_key) FROM magic_item'));
         foreach (['phb2014-gear-staff','phb2014-gear-wooden-staff','phb2014-gear-scale-merchants','phb2014-gear-pick-miners','phb2014-gear-perfume'] as $key) {
             self::assertSame(1, (int) $this->db->fetchOne('SELECT count(*) FROM magic_item WHERE import_key=?', [$key]));
         }
@@ -77,7 +77,7 @@ final class SeedAdventuringEquipmentCommandTest extends TestCase
         self::assertSame(250, $potion['weight_grams']);
         $second = $this->runImport();
         self::assertSame(0, $second->getStatusCode());
-        self::assertStringContainsString('mis à jour : 0 ; inchangés : 99', $second->getDisplay());
+        self::assertStringContainsString('mis à jour : 0 ; inchangés : '.$this->catalogueCount(), $second->getDisplay());
         self::assertSame($before, $this->snapshot(), 'Includes timestamps: the second import must not write.');
     }
 
@@ -126,7 +126,7 @@ final class SeedAdventuringEquipmentCommandTest extends TestCase
         self::assertNull($chain->getWeightGrams(), 'Do not fill an unknown unit-weight with the pack-weight.');
         self::assertSame($protected, $this->db->fetchAllAssociative("SELECT * FROM magic_item WHERE origin='CUSTOM' ORDER BY id"));
         self::assertSame($associations, $this->db->fetchAllAssociative('SELECT * FROM character_magic_item ORDER BY id'));
-        self::assertCount(101, $this->snapshot());
+        self::assertCount($this->catalogueCount() + 2, $this->snapshot());
         $before = $this->snapshot();
         self::assertSame(0, $this->runImport()->getStatusCode());
         self::assertSame($before, $this->snapshot());
@@ -155,5 +155,17 @@ final class SeedAdventuringEquipmentCommandTest extends TestCase
         $before = $this->snapshot();
         self::assertSame(1, $this->runImport()->getStatusCode());
         self::assertSame($before, $this->snapshot());
+    }
+
+    private function catalogueCount(): int
+    {
+        return count(json_decode(
+            (string) file_get_contents(
+                dirname(__DIR__, 2).'/data/adventuring-equipment-2014.json'
+            ),
+            true,
+            512,
+            JSON_THROW_ON_ERROR
+        ));
     }
 }
