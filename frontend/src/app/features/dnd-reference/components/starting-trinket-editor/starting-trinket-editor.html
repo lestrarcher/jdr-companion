@@ -1,36 +1,53 @@
-<section class="trinket-editor">
-  <header class="editor-header">
-    <div>
-      <h2>Tables de babioles</h2>
-      <p>{{ official ? 'Consulte les tables officielles par résultat de dé ou par nom.' : 'Crée des tables pour tes historiques et tes campagnes.' }}</p>
-    </div>
-    <div class="row-actions">
-      <button type="button" class="secondary" (click)="reload()" [disabled]="busy()">Recharger</button>
-      @if (!official && catalogue()) { <button type="button" class="primary" (click)="newTable()" [disabled]="busy()">+ Nouvelle table</button> }
-    </div>
-  </header>
-  @if (busy()) { <p role="status">Chargement…</p> }
-  @if (!draft() && error()) { <p role="alert" class="error">{{ error() }}</p> }
-  @if (!draft() && message()) { <p role="status" class="success">{{ message() }}</p> }
-  @if (catalogue(); as data) {
-    <div class="editor-layout">
-      <nav class="table-list" aria-label="Tables de babioles">
-        @for (table of data.tables; track table.id) {
-          <button type="button" class="table-choice" [class.active]="draft()?.id === table.id"
+<section class="reference-manager">
+  <aside class="reference-sidebar">
+    <header class="library-header">
+      <h2>Babioles</h2>
+      <small>{{ tables().length }} table(s)</small>
+    </header>
+    @if (catalogue()) {
+      <label class="field library-search">Rechercher une table
+        <input type="search" aria-label="Rechercher une table" placeholder="Nom ou source…" [ngModel]="tableQuery()" (ngModelChange)="tableQuery.set($event)" />
+      </label>
+      @if (!readOnly) { <button type="button" class="primary" (click)="newTable()" [disabled]="busy()">+ Nouvelle table</button> }
+      <nav class="library-list" aria-label="Tables de babioles">
+        @for (table of tables(); track table.id) {
+          <button type="button" class="library-choice" [class.active]="draft()?.id === table.id"
             [attr.aria-current]="draft()?.id === table.id ? 'true' : null" (click)="selectTable(table)" [disabled]="busy()">
             <strong>{{ table.name }}</strong>
-            <span>d{{ table.dieSides }} · {{ table.entries.length }} résultat(s)</span>
-            @if (!official) { <small>{{ campaignName(table.campaignId) }}{{ !table.ready ? ' · Brouillon' : '' }}</small> }
+            <small>d{{ table.dieSides }} · {{ table.entries.length }} résultat(s) @if (!table.ready) { · Brouillon }</small>
+            @if (!official) { <small>{{ campaignName(table.campaignId) }}</small> }
           </button>
-        } @empty {
-          <p class="muted">{{ official ? 'Aucune table officielle publiée.' : 'Aucune table personnalisée.' }}</p>
-        }
+        } @empty { <p class="muted">Aucune table trouvée.</p> }
       </nav>
+    }
+  </aside>
+  <div class="reference-content">
+    <header class="content-header">
+      <div>
+        <h2>{{ draft()?.name || (editing() ? 'Nouvelle table' : 'Tables de babioles') }}</h2>
+        <p>{{ official ? 'Référentiel officiel · Règles 2014' : 'Tables personnalisées' }}</p>
+      </div>
+      <div class="row-actions">
+        <button type="button" class="secondary" (click)="reload()" [disabled]="busy()">Recharger</button>
+        @if (editing()) {
+          @if (draft(); as current) {
+            <button type="button" class="secondary" (click)="cancelEditing()" [disabled]="busy()">Annuler</button>
+            <button type="button" class="primary" (click)="save()" [disabled]="busy() || !dirty() || problem(current) !== null">Enregistrer la table</button>
+          }
+        } @else if (draft() && !readOnly) {
+          <button type="button" class="primary" (click)="startEditing()" [disabled]="busy()">Modifier</button>
+        }
+      </div>
+    </header>
+    @if (busy()) { <p role="status">Chargement…</p> }
+    @if (!editing() && error()) { <p role="alert" class="error">{{ error() }}</p> }
+    @if (!editing() && message()) { <p role="status" class="success">{{ message() }}</p> }
+    @if (catalogue(); as data) {
       @if (draft(); as current) {
         <div class="editor-content">
-          @if (official) {
+          @if (!editing()) {
             <div class="metadata">
-              <h3>{{ current.name }}</h3>
+              @if (!official) { <small>{{ campaignName(current.campaignId) }}</small> }
               <p>d{{ current.dieSides }} · {{ current.entries.length }} résultats</p>
               @if (current.sourceReference) { <small>{{ current.sourceReference }}</small> }
             </div>
@@ -42,7 +59,7 @@
               <label class="field">Faces du dé
                 <input type="number" [(ngModel)]="current.dieSides" min="2" max="1000" step="1" />
               </label>
-              <label class="field">Portée
+              @if (!official) { <label class="field">Portée
                 @if (current.id !== null) { <span>{{ campaignName(current.campaignId) }}</span> }
                 @else {
                   <select [(ngModel)]="current.campaignId">
@@ -52,7 +69,7 @@
                     }
                   </select>
                 }
-              </label>
+              </label> }
               <label class="field grow">Source (facultative)
                 <input type="text" maxlength="255" [(ngModel)]="current.sourceReference" />
               </label>
@@ -63,8 +80,8 @@
           }
           <section class="results">
             <div class="section-header">
-              <h3>Résultats <small>{{ current.entries.length }}</small></h3>
-              @if (!official) {
+              <h3>Résultats <small>{{ visibleRows(current).length }} / {{ current.entries.length }}</small></h3>
+              @if (editing()) {
                 <div class="row-actions">
                   @if (canGenerate(current)) {
                     <button type="button" class="secondary" (click)="generateEntries(current)" [disabled]="busy()">Générer une entrée par face</button>
@@ -74,10 +91,11 @@
               }
             </div>
             <label class="field search">Rechercher
-              <input type="search" placeholder="Numéro ou texte…" [ngModel]="query()" (ngModelChange)="query.set($event)" />
+              <input type="search" aria-label="Rechercher un résultat" placeholder="Numéro ou texte…" [ngModel]="query()" (ngModelChange)="query.set($event)" />
             </label>
-            @if (official) {
-              <div class="result-list">
+            @if (!editing()) {
+              <div class="result-list" aria-label="Résultats de la table">
+                <div class="result-heading"><span>d{{ current.dieSides }}</span><span>Babiole</span></div>
                 @for (entry of visibleRows(current); track entry.key) {
                   <article class="result-row">
                     <span class="roll">{{ range(entry) }}</span>
@@ -97,9 +115,12 @@
                     </div>
                     <div class="entry-text">
                       <label class="field">Babiole <input type="text" maxlength="200" [(ngModel)]="entry.name" /></label>
-                      <label class="field">Description (facultative)
-                        <textarea maxlength="10000" rows="2" [(ngModel)]="entry.description"></textarea>
-                      </label>
+                      <details class="description-editor">
+                        <summary>{{ entry.description ? 'Modifier la description' : 'Ajouter une description' }}</summary>
+                        <label class="field">Description (facultative)
+                          <textarea maxlength="10000" rows="2" [(ngModel)]="entry.description"></textarea>
+                        </label>
+                      </details>
                     </div>
                     <button type="button" class="secondary danger" (click)="removeEntry(current, entry)" [attr.aria-label]="'Retirer le résultat ' + range(entry)">Retirer</button>
                   </article>
@@ -109,7 +130,7 @@
               </fieldset>
             }
           </section>
-          @if (!official) {
+          @if (editing()) {
             @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
             @if (message()) { <p class="success" role="status">{{ message() }}</p> }
             @if (problem(current); as issue) {
@@ -118,24 +139,23 @@
               <p class="success">Tous les résultats de 1 à {{ current.dieSides }} sont couverts.</p>
             }
             <footer class="save-bar">
-              @if (current.id !== null) {
+              @if (current.id !== null && !official) {
                 <button type="button" class="secondary danger" (click)="delete()" [disabled]="busy() || usage(current) > 0"
                   [attr.title]="usage(current) > 0 ? 'Retire d’abord les règles qui utilisent cette table.' : null">Supprimer la table</button>
               }
               <div class="row-actions">
                 @if (dirty()) { <small>Modifications non enregistrées</small> }
+                <button type="button" class="secondary" (click)="cancelEditing()" [disabled]="busy()">Annuler</button>
                 <button type="button" class="primary" (click)="save()" [disabled]="busy() || !dirty() || problem(current) !== null">
                   {{ busy() ? 'En cours…' : 'Enregistrer la table' }}
                 </button>
               </div>
             </footer>
-          } @else if (error()) {
-            <p class="error" role="alert">{{ error() }}</p>
           }
         </div>
       } @else {
-        <div class="editor-content"><p class="muted">{{ official ? 'Sélectionne une table.' : 'Crée une table pour commencer.' }}</p></div>
+        <p class="muted">{{ readOnly ? 'Sélectionne une table.' : 'Sélectionne une table ou crée une nouvelle table.' }}</p>
       }
-    </div>
-  }
+    }
+  </div>
 </section>

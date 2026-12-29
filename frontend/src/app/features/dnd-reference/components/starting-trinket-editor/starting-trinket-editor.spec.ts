@@ -1,7 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { REFERENCE_VIEW_ORIGIN } from '@core/services/reference-editor-context';
+import { REFERENCE_VIEW_ORIGIN, REFERENCE_READ_ONLY } from '@core/services/reference-editor-context';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { StartingTrinketEditor } from './starting-trinket-editor';
 import { filterTrinkets, firstUncovered, tableProblem, toTrinketDraft, TrinketCatalogue, TrinketTable } from './starting-trinket-editor.model';
@@ -46,9 +46,9 @@ describe('Starting trinket reference editor', () => {
   let element: HTMLElement;
   const customUrl = '/api/reference/custom/starting-trinkets/editor';
 
-  async function render(origin: 'OFFICIAL' | 'CUSTOM', catalogue: TrinketCatalogue) {
+  async function render(origin: 'OFFICIAL' | 'CUSTOM', catalogue: TrinketCatalogue, readOnly = origin === 'OFFICIAL') {
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting(), { provide: REFERENCE_VIEW_ORIGIN, useValue: origin }],
+      providers: [provideHttpClient(), provideHttpClientTesting(), { provide: REFERENCE_VIEW_ORIGIN, useValue: origin }, { provide: REFERENCE_READ_ONLY, useValue: readOnly }],
     });
     fixture = TestBed.createComponent(StartingTrinketEditor);
     http = TestBed.inject(HttpTestingController);
@@ -80,7 +80,7 @@ describe('Starting trinket reference editor', () => {
     expect(element.querySelectorAll('.result-row')).toHaveLength(2);
     expect(element.textContent).not.toContain('Nouvelle table');
     expect(element.textContent).not.toContain('Enregistrer la table');
-    await input(element.querySelector<HTMLInputElement>('input[type=search]')!, '00');
+    await input(element.querySelector<HTMLInputElement>('input[aria-label="Rechercher un résultat"]')!, '00');
     expect(element.querySelectorAll('.result-row')).toHaveLength(1);
     expect(element.querySelector('.result-row')?.textContent).toContain('Caillou');
   });
@@ -109,12 +109,42 @@ describe('Starting trinket reference editor', () => {
     req.flush({ table: { ...req.request.body, id: 12, importKey: 'fixture-created', revision: 'saved', ready: true, usageCount: 0 } });
     await refresh();
     expect(element.textContent).toContain('Table enregistrée');
-    expect(button('Enregistrer la table').disabled).toBe(true);
+    expect(button('Modifier')).toBeTruthy();
+    expect(element.querySelectorAll('.result-row')).toHaveLength(2);
     expect(fixture.componentInstance.canDiscard()).toBe(true);
+  });
+
+  it('allows official administrators to edit without exposing delete and keeps result order', async () => {
+    await render('OFFICIAL', { tables: [table], campaigns: [] }, false);
+    expect(element.querySelectorAll('.result-row')).toHaveLength(2);
+    expect(element.querySelector('.result-row .roll')?.textContent).toBe('01–49');
+    button('Modifier').click();
+    await refresh();
+    expect(element.textContent).not.toContain('Supprimer la table');
+    await input(element.querySelector<HTMLInputElement>('input[placeholder="Babioles des Brumes"]')!, 'Table officielle modifiée');
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    button('Enregistrer la table').click();
+    const req = http.expectOne('/api/reference/official/starting-trinkets/editor');
+    expect(req.request.method).toBe('PUT');
+    expect(req.request.body.campaignId).toBeNull();
+    req.flush({ table: { ...table, ...req.request.body, revision: 'new' } });
+    await refresh();
+    expect(element.querySelectorAll('.result-row')).toHaveLength(2);
+    expect(element.textContent).toContain('Table officielle modifiée');
+  });
+
+  it('filters the tables independently from the numbered results', async () => {
+    await render('CUSTOM', { tables: [table, { ...table, id: 6, name: 'Étranges' }], campaigns: [] });
+    await input(element.querySelector<HTMLInputElement>('input[aria-label="Rechercher une table"]')!, 'etranges');
+    expect(element.querySelectorAll('.library-choice')).toHaveLength(1);
+    expect(element.querySelector('.library-choice')?.textContent).toContain('Étranges');
+    expect(element.querySelectorAll('.result-row')).toHaveLength(2);
   });
 
   it('protects used tables and keeps the draft after a server conflict', async () => {
     await render('CUSTOM', { tables: [{ ...table, usageCount: 1 }], campaigns: [] });
+    button('Modifier').click();
+    await refresh();
     expect(button('Supprimer la table').disabled).toBe(true);
     await input(element.querySelector<HTMLInputElement>('input[placeholder="Babioles des Brumes"]')!, 'Nouveau nom');
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);

@@ -1,7 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { REFERENCE_VIEW_ORIGIN } from '@core/services/reference-editor-context';
+import { REFERENCE_VIEW_ORIGIN, REFERENCE_READ_ONLY } from '@core/services/reference-editor-context';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { StartingEquipmentEditor } from './starting-equipment-editor';
 import { EquipmentConfiguration, EquipmentEditorCatalogue, newEntry, toDraft } from './starting-equipment-editor.model';
@@ -25,9 +25,9 @@ describe('Starting equipment reference editor', () => {
   let http: HttpTestingController;
   let element: HTMLElement;
 
-  async function render(origin: 'OFFICIAL' | 'CUSTOM' = 'CUSTOM', catalogue = data) {
+  async function render(origin: 'OFFICIAL' | 'CUSTOM' = 'CUSTOM', catalogue = data, readOnly = origin === 'OFFICIAL') {
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting(), { provide: REFERENCE_VIEW_ORIGIN, useValue: origin }],
+      providers: [provideHttpClient(), provideHttpClientTesting(), { provide: REFERENCE_VIEW_ORIGIN, useValue: origin }, { provide: REFERENCE_READ_ONLY, useValue: readOnly }],
     });
     fixture = TestBed.createComponent(StartingEquipmentEditor);
     http = TestBed.inject(HttpTestingController);
@@ -48,7 +48,8 @@ describe('Starting equipment reference editor', () => {
     node.dispatchEvent(new Event('change'));
     await refresh();
   }
-  async function chooseClass() { await select('select[aria-label="Source d’équipement"]', '1'); }
+  async function chooseClass() { element.querySelector<HTMLButtonElement>('.library-choice')!.click(); await refresh(); }
+  async function edit(label = 'Modifier') { button(label).click(); await refresh(); }
 
   afterEach(() => {
     http?.verify();
@@ -60,6 +61,7 @@ describe('Starting equipment reference editor', () => {
   it('creates a personal configuration with an item and a trinket rule', async () => {
     await render();
     await chooseClass();
+    await edit('Créer la configuration');
     expect(button('Enregistrer').disabled).toBe(true);
     button('+ Ajouter un équipement').click();
     await refresh();
@@ -81,13 +83,15 @@ describe('Starting equipment reference editor', () => {
     request.flush({ configuration: { ...request.request.body, id: 21, importKey: 'custom-start-class-1', revision: 'saved' } });
     await refresh();
     expect(element.textContent).toContain('Configuration enregistrée.');
-    expect(button('Enregistrer').disabled).toBe(true);
+    expect(button('Modifier')).toBeTruthy();
+    expect(element.querySelector('.summary-row')?.textContent).toContain('Torche');
     expect(fixture.componentInstance.canDiscard()).toBe(true);
   });
 
   it('keeps unsaved data after a conflict and protects against discarding it', async () => {
     await render('CUSTOM', { ...data, configurations: [{ ...official, revision: 'original' }] });
     await chooseClass();
+    await edit();
     button('+ Ajouter un équipement').click();
     await refresh();
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
@@ -107,10 +111,44 @@ describe('Starting equipment reference editor', () => {
     await render('OFFICIAL', { ...data, configurations: [official] });
     await chooseClass();
     expect(element.textContent).toContain('Torche');
-    expect(element.querySelector<HTMLFieldSetElement>('.definition-panel')?.disabled).toBe(true);
+    expect(element.querySelector('.definition-panel')).toBeNull();
+    expect(element.textContent).not.toContain('Modifier');
+    expect(element.querySelector('.summary-row')?.textContent).toContain('× 2');
     expect(Array.from(element.querySelectorAll('button')).map(b => b.textContent)).not.toContain('Enregistrer');
     expect(element.textContent).not.toContain('+ Ajouter un équipement');
     http.expectNone(request => request.method !== 'GET');
+  });
+
+  it('allows an official administrator to edit without offering deletion', async () => {
+    await render('OFFICIAL', { ...data, configurations: [official] }, false);
+    await chooseClass();
+    await edit();
+    expect(element.textContent).not.toContain('Supprimer la configuration');
+    const quantity = element.querySelector<HTMLInputElement>('input[type=number]')!;
+    quantity.value = '3';
+    quantity.dispatchEvent(new Event('input'));
+    await refresh();
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    button('Enregistrer').click();
+    const req = http.expectOne('/api/reference/official/starting-equipment/editor');
+    expect(req.request.method).toBe('PUT');
+    expect(req.request.body.entries[0].quantity).toBe(3);
+    req.flush({ configuration: { ...official, ...req.request.body, revision: 'new' } });
+    await refresh();
+    expect(element.querySelector('.summary-row')?.textContent).toContain('× 3');
+  });
+
+  it('filters the library by text and configured state without discarding the selection', async () => {
+    await render('CUSTOM', { ...data, sources: [...data.sources, { id: 8, type: 'class', name: 'Éclaireur', origin: 'OFFICIAL' }], configurations: [official] });
+    await chooseClass();
+    const search = element.querySelector<HTMLInputElement>('input[type=search]')!;
+    search.value = 'eclaireur'; search.dispatchEvent(new Event('input')); await refresh();
+    expect(element.querySelector('.library-list')?.textContent).toContain('Éclaireur');
+    expect(element.querySelector('.library-list')?.textContent).not.toContain('Classe test');
+    expect(element.querySelector('.content-header')?.textContent).toContain('Classe test');
+    const filter = element.querySelector<HTMLInputElement>('.source-panel input[type=checkbox]')!;
+    filter.click(); await refresh();
+    expect(element.querySelectorAll('.library-choice')).toHaveLength(0);
   });
 
   it('loads the selected campaign explicitly', async () => {

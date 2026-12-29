@@ -13,7 +13,7 @@ use App\Service\{StartingEquipmentEditor, StartingEquipmentMasteries, StartingEq
 use Doctrine\ORM\Tools\SchemaTool;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
-use Symfony\Component\HttpKernel\Exception\{ConflictHttpException, NotFoundHttpException};
+use Symfony\Component\HttpKernel\Exception\{AccessDeniedHttpException, ConflictHttpException, NotFoundHttpException};
 
 final class StartingEquipmentEditorTest extends TestCase
 {
@@ -145,6 +145,46 @@ final class StartingEquipmentEditorTest extends TestCase
         self::assertSame([$this->torch->getId()], array_column($official['items'], 'id'));
         self::assertSame([$this->officialId], array_column($official['configurations'], 'id'));
         self::assertSame([], $official['campaigns']);
+    }
+
+    public function testNormalUserCannotWriteOfficialDefinitions(): void
+    {
+        $this->expectException(AccessDeniedHttpException::class);
+        $this->editor->save($this->owner, null, $this->payload(), true);
+    }
+
+    public function testOfficialEditionPreservesIdentityAndDoesNotTouchCharacters(): void
+    {
+        $this->owner->setRoles(['ROLE_REFERENCE_ADMIN']);
+        $before = $this->immutableState();
+        $row = $this->editor->catalogue($this->owner, true)['configurations'][0];
+        $payload = array_intersect_key($row, $this->payload());
+        $payload['entries'][0]['quantity'] = 3;
+        $saved = $this->editor->save($this->owner, null, $payload, true);
+        self::assertSame($this->officialId, $saved['id']);
+        self::assertSame($row['importKey'], $saved['importKey']);
+        self::assertSame(3, $saved['entries'][0]['quantity']);
+        self::assertNotSame($row['revision'], $saved['revision']);
+        self::assertSame($before, $this->immutableState());
+        self::assertSame([], $this->editor->catalogue($this->owner, false)['configurations']);
+
+        $another = new CharacterClass('another-official-class', 'Autre classe', 8, 3);
+        $this->em->persist($another);
+        $this->em->flush();
+        $payload['sourceId'] = $another->getId();
+        $payload['revision'] = null;
+        $created = $this->editor->save($this->owner, null, $payload, true);
+        $entity = $this->em->find(StartingEquipment::class, $created['id']);
+        self::assertSame(ReferenceOrigin::Official, $entity->getOrigin());
+        self::assertNull($entity->getOwner());
+        self::assertNull($entity->getCampaign());
+    }
+
+    public function testOfficialEditionRejectsCustomSource(): void
+    {
+        $this->owner->setRoles(['ROLE_REFERENCE_ADMIN']);
+        $this->expectException(NotFoundHttpException::class);
+        $this->editor->save($this->owner, null, $this->payload(), true);
     }
 
     public function testCreateEditDeletePreservesReferenceIdentityAndDoesNotGrantInventory(): void

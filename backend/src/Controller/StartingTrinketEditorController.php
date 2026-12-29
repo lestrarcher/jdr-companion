@@ -20,14 +20,14 @@ final class StartingTrinketEditorController extends AbstractController
     #[Route('', name: 'api_starting_trinket_editor_list', methods: ['GET'])]
     public function list(string $scope): JsonResponse
     {
-        return $this->respond(fn () => $this->editor->catalogue($this->actor(), $scope === 'official'));
+        return $this->respond(fn () => $this->editor->catalogue($this->actor(), $scope === 'official', $scope === 'official' && $this->isGranted('ROLE_REFERENCE_ADMIN')));
     }
 
     #[Route('', name: 'api_starting_trinket_editor_save', methods: ['PUT'])]
     public function save(string $scope, Request $request): JsonResponse
     {
-        if ($scope !== 'custom') throw $this->createAccessDeniedException('Les tables officielles sont en consultation.');
-        return $this->respond(fn () => ['table' => $this->editor->save($this->actor(), $this->payload($request))]);
+        if ($scope === 'official') $this->denyAccessUnlessGranted('ROLE_REFERENCE_ADMIN');
+        return $this->respond(fn () => ['table' => $this->editor->save($this->actor(), $this->payload($request), $scope === 'official')]);
     }
 
     #[Route('', name: 'api_starting_trinket_editor_delete', methods: ['DELETE'])]
