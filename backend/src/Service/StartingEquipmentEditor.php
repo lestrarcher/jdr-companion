@@ -11,7 +11,7 @@ use App\Entity\{
 };
 use App\Enum\{ReferenceOrigin, StartingEquipmentEntryType as Type, StartingTrinketMode};
 use Doctrine\ORM\EntityManagerInterface;
-use Symfony\Component\HttpKernel\Exception\{ConflictHttpException, NotFoundHttpException};
+use Symfony\Component\HttpKernel\Exception\{AccessDeniedHttpException, ConflictHttpException, NotFoundHttpException};
 
 /** Edits reference definitions only. No character, inventory or wallet writes. */
 final readonly class StartingEquipmentEditor
@@ -55,16 +55,19 @@ final readonly class StartingEquipmentEditor
         ];
     }
 
-    public function save(User $actor, ?int $campaignId, array $data): array
+    public function save(User $actor, ?int $campaignId, array $data, bool $official = false): array
     {
+        if ($official && !in_array('ROLE_REFERENCE_ADMIN', $actor->getRoles(), true)) {
+            throw new AccessDeniedHttpException('Administration du référentiel requise.');
+        }
         $this->fields($data, ['sourceType', 'sourceId', 'revision', 'entries', 'groups', 'trinkets']);
-        return $this->em->wrapInTransaction(function () use ($actor, $campaignId, $data): array {
+        return $this->em->wrapInTransaction(function () use ($actor, $campaignId, $data, $official): array {
             $this->lockDefinitions();
-            [$source, $campaign, $current] = $this->context($actor, $campaignId, $data);
-            $key = $current?->getImportKey() ?? sprintf('custom-start-%s-%d', $data['sourceType'], $source->getId());
+            [$source, $campaign, $current] = $this->context($actor, $campaignId, $data, $official);
+            $key = $current?->getImportKey() ?? sprintf('%s-start-%s-%d', $official ? 'official' : 'custom', $data['sourceType'], $source->getId());
 
             // Construct and validate the entire replacement before changing a managed entity.
-            $candidate = new StartingEquipment($key, $source, $actor, $campaign);
+            $candidate = new StartingEquipment($key, $source, $official ? null : $actor, $campaign);
             $this->populate($candidate, $data);
             $newGrants = $this->trinkets($candidate, $data);
             $this->validator->validate($candidate);
@@ -92,7 +95,7 @@ final readonly class StartingEquipmentEditor
 
             // Doctrine inserts before deleting. Flush orphan removals in the same transaction
             // before reusing stable child keys. The configuration ID and unchanged grants survive.
-            if ($replaceContents) $current->clearCustomContents();
+            if ($replaceContents) $current->clearCustomContents($official);
             $this->em->flush();
             if ($replaceContents) $this->populate($current, $data);
             foreach ($this->trinkets($current, $data) as $grant) {
@@ -126,8 +129,10 @@ final readonly class StartingEquipmentEditor
         $db->executeStatement('LOCK TABLE starting_trinket_table, starting_equipment_trinket_grant IN SHARE ROW EXCLUSIVE MODE');
     }
 
-    private function context(User $actor, ?int $campaignId, array $data): array
+    private function context(User $actor, ?int $campaignId, array $data, bool $official = false): array
     {
+        if ($official && $campaignId !== null) throw new \DomainException('Portée officielle sans campagne.');
+        $owner = $official ? null : $actor;
         $campaign = $this->campaign($actor, $campaignId);
         $type = match ($data['sourceType'] ?? null) {
             'class' => CharacterClass::class,
@@ -135,10 +140,10 @@ final readonly class StartingEquipmentEditor
             default => throw new \DomainException('Type de source invalide.'),
         };
         $source = $this->em->find($type, $this->number($data, 'sourceId'));
-        if ($source === null || !ReferenceVisibility::allows($source, $actor)) throw new NotFoundHttpException('Source indisponible.');
+        if ($source === null || !ReferenceVisibility::allows($source, $owner)) throw new NotFoundHttpException('Source indisponible.');
         $current = $this->em->getRepository(StartingEquipment::class)->findOneBy([
             ($type === CharacterClass::class ? 'characterClass' : 'characterBackground') => $source,
-            'origin' => ReferenceOrigin::Custom, 'owner' => $actor, 'campaign' => $campaign,
+            'origin' => $official ? ReferenceOrigin::Official : ReferenceOrigin::Custom, 'owner' => $owner, 'campaign' => $campaign,
         ]);
         if (!array_key_exists('revision', $data) || $data['revision'] !== ($current === null ? null : $this->serialize($current)['revision'])) {
             throw new ConflictHttpException('Configuration modifiée depuis son chargement. Recharge avant de modifier.');

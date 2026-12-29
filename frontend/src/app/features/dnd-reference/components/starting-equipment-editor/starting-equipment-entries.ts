@@ -51,6 +51,21 @@ export class StartingEquipmentEntries {
   protected itemName(id: number | null): string {
     return this.itemOptions().find(item => item.id === id)?.name ?? (id === null ? 'Aucun objet' : 'Objet indisponible #' + id);
   }
+  protected itemLabel(id: number | null): string {
+    return this.items().find(item => item.id === id)?.name ?? (id === null ? 'Aucun objet' : 'Objet indisponible #' + id);
+  }
+  protected money(copper: number): string {
+    return [Math.floor(copper / 100) ? Math.floor(copper / 100) + ' po' : '', Math.floor(copper % 100 / 10) ? Math.floor(copper % 100 / 10) + ' pa' : '', copper % 10 ? copper % 10 + ' pc' : ''].filter(Boolean).join(' ') || '0 pc';
+  }
+  protected criteriaLabel(entry: Extract<EquipmentEntry, { type: 'catalogue-choice' }>): string {
+    return [
+      this.categories.find(category => category[0] === entry.category)?.[1] ?? entry.category,
+      entry.magical === null ? null : entry.magical ? 'magique' : 'non magique',
+      entry.weaponGroup === 'simple-weapons' ? 'courantes' : entry.weaponGroup === 'martial-weapons' ? 'de guerre' : null,
+      entry.weaponMode === 'melee' ? 'mêlée' : entry.weaponMode === 'ranged' ? 'distance' : null,
+      entry.armorType === 'light' ? 'légère' : entry.armorType === 'medium' ? 'intermédiaire' : entry.armorType === 'heavy' ? 'lourde' : null,
+    ].filter(Boolean).join(' · ');
+  }
   protected packName(id: number | null): string {
     return this.packs().find(pack => pack.id === id)?.name ?? (id === null ? 'Aucun pack' : 'Pack indisponible #' + id);
   }

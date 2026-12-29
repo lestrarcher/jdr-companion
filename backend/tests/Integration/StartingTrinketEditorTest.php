@@ -10,7 +10,7 @@ use App\Service\{StartingEquipmentEditor, StartingEquipmentValidator, StartingTr
 use Doctrine\ORM\Tools\SchemaTool;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
-use Symfony\Component\HttpKernel\Exception\{ConflictHttpException, NotFoundHttpException};
+use Symfony\Component\HttpKernel\Exception\{AccessDeniedHttpException, ConflictHttpException, NotFoundHttpException};
 
 final class StartingTrinketEditorTest extends TestCase
 {
@@ -100,6 +100,42 @@ final class StartingTrinketEditorTest extends TestCase
         self::assertSame(1, $custom['tables'][0]['usageCount']);
         self::assertSame([$this->campaign->getId()], array_column($custom['campaigns'], 'id'));
         self::assertSame([$this->foreign->getId()], array_column($this->editor->catalogue($this->other, false)['tables'], 'id'));
+    }
+
+    public function testNormalUserCannotWriteOfficialDefinitions(): void
+    {
+        $this->expectException(AccessDeniedHttpException::class);
+        $this->editor->save($this->owner, $this->payload(), true);
+    }
+
+    public function testOfficialEditionCanPublishDraftAndPreservesScope(): void
+    {
+        $this->owner->setRoles(['ROLE_REFERENCE_ADMIN']);
+        $all = $this->editor->catalogue($this->owner, true, true)['tables'];
+        self::assertCount(2, $all);
+        $draft = array_values(array_filter($all, static fn ($row) => !$row['ready']))[0];
+        $payload = $this->tablePayload($draft);
+        $payload['entries'] = $this->payload()['entries'];
+        $published = $this->editor->save($this->owner, $payload, true);
+        self::assertSame($draft['id'], $published['id']);
+        self::assertSame($draft['importKey'], $published['importKey']);
+        self::assertTrue($published['ready']);
+        self::assertNull($published['usageCount']);
+        self::assertNull($published['campaignId']);
+        self::assertCount(2, $this->editor->catalogue($this->owner, true)['tables']);
+        $payload = $this->payload();
+        $created = $this->editor->save($this->owner, $payload, true);
+        self::assertNull($this->em->find(StartingTrinketTable::class, $created['id'])->getOwner());
+        self::assertCount(3, $this->editor->catalogue($this->owner, true)['tables']);
+        self::assertCount(1, $this->editor->catalogue($this->owner, false)['tables']);
+    }
+
+    public function testOfficialEditionRejectsCustomTable(): void
+    {
+        $this->owner->setRoles(['ROLE_REFERENCE_ADMIN']);
+        $payload = $this->tablePayload($this->editor->catalogue($this->owner, false)['tables'][0]);
+        $this->expectException(NotFoundHttpException::class);
+        $this->editor->save($this->owner, $payload, true);
     }
 
     public function testDraftPublicationAndDeletionPreserveAllCharacterState(): void

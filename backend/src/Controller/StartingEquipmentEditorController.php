@@ -26,8 +26,8 @@ final class StartingEquipmentEditorController extends AbstractController
     #[Route('', name: 'api_starting_equipment_editor_save', methods: ['PUT'])]
     public function save(string $scope, Request $request): JsonResponse
     {
-        if ($scope !== 'custom') throw $this->createAccessDeniedException('Les configurations officielles sont en consultation.');
-        return $this->respond(fn () => ['configuration' => $this->editor->save($this->actor(), $this->campaignId($request), $this->payload($request))]);
+        if ($scope === 'official') $this->denyAccessUnlessGranted('ROLE_REFERENCE_ADMIN');
+        return $this->respond(fn () => ['configuration' => $this->editor->save($this->actor(), $this->campaignId($request), $this->payload($request), $scope === 'official')]);
     }
 
     #[Route('', name: 'api_starting_equipment_editor_delete', methods: ['DELETE'])]

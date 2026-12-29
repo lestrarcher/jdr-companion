@@ -2,7 +2,7 @@ import { Component, computed, DestroyRef, HostListener, inject, OnInit, signal }
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { FormsModule, NgModel } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { REFERENCE_VIEW_ORIGIN } from '@core/services/reference-editor-context';
+import { REFERENCE_VIEW_ORIGIN, REFERENCE_READ_ONLY } from '@core/services/reference-editor-context';
 import { ReferencePicker } from '../reference-picker/reference-picker';
 import { StartingEquipmentEntries } from './starting-equipment-entries';
 import {
@@ -21,6 +21,10 @@ export class StartingEquipmentEditor implements OnInit {
   private readonly http = inject(HttpClient);
   private readonly destroyRef = inject(DestroyRef);
   protected readonly official = inject(REFERENCE_VIEW_ORIGIN) === 'OFFICIAL';
+  protected readonly readOnly = inject(REFERENCE_READ_ONLY, { optional: true }) ?? this.official;
+  protected readonly editing = signal(false);
+  protected readonly search = signal('');
+  protected readonly configuredOnly = signal(false);
   protected readonly catalogue = signal<EquipmentEditorCatalogue | null>(null);
   protected readonly campaignId = signal<number | null>(null);
   protected readonly sourceType = signal<SourceType>('class');
@@ -30,12 +34,18 @@ export class StartingEquipmentEditor implements OnInit {
   protected readonly error = signal('');
   protected readonly message = signal('');
   private original = '';
-  protected readonly sourceOptions = computed(() => (this.catalogue()?.sources ?? [])
+  protected readonly allSources = computed(() => (this.catalogue()?.sources ?? [])
     .filter(source => source.type === this.sourceType())
-    .map(source => ({
-      ...source,
-      name: source.name + (this.catalogue()?.configurations.some(config => config.sourceType === source.type && config.sourceId === source.id) ? ' ✓' : ''),
-    })));
+    .sort((a, b) => a.name.localeCompare(b.name, 'fr')));
+  protected readonly selectedSource = computed(() => this.allSources().find(source => source.id === this.sourceId()));
+  protected readonly configurations = computed(() => new Map((this.catalogue()?.configurations ?? [])
+    .filter(config => config.sourceType === this.sourceType()).map(config => [config.sourceId, config])));
+  protected readonly sourceOptions = computed(() => {
+    const normalize = (value: string) => value.toLocaleLowerCase('fr').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const query = normalize(this.search().trim());
+    return this.allSources().filter(source => normalize(source.name).includes(query)
+      && (!this.configuredOnly() || this.configurations().has(source.id)));
+  });
   protected readonly tableOptions = computed(() => (this.catalogue()?.tables ?? [])
     .filter(table => table.ready)
     .map(table => ({ ...table, name: table.name + ' · d' + table.dieSides })));
@@ -88,23 +98,38 @@ export class StartingEquipmentEditor implements OnInit {
     if (type === this.sourceType()) return;
     if (!this.canDiscard()) { model.control.setValue(this.sourceType(), { emitEvent: false, emitViewToModelChange: false }); return; }
     this.sourceType.set(type);
+    this.search.set('');
     this.sourceId.set(null);
     this.openDraft();
   }
-  protected selectSource(id: number | null, model: NgModel): void {
-    if (id === this.sourceId()) return;
-    if (!this.canDiscard()) { model.control.setValue(this.sourceId(), { emitEvent: false, emitViewToModelChange: false }); return; }
+  protected selectSource(id: number): void {
+    if (id === this.sourceId() || !this.canDiscard()) return;
     this.sourceId.set(id);
     this.openDraft();
   }
   private openDraft(): void {
     const id = this.sourceId();
-    const configuration = this.catalogue()?.configurations.find(config => config.sourceId === id && config.sourceType === this.sourceType());
-    const draft = id === null || (this.official && !configuration) ? null : toDraft(this.sourceType(), id, configuration);
+    const configuration = this.configurations().get(id ?? -1);
+    const draft = id === null || !configuration ? null : toDraft(this.sourceType(), id, configuration);
     this.draft.set(draft);
     this.original = JSON.stringify(draft);
+    this.editing.set(false);
     this.error.set('');
     this.message.set('');
+  }
+  protected startEditing(): void {
+    const id = this.sourceId();
+    if (this.readOnly || this.busy() || id === null) return;
+    const draft = toDraft(this.sourceType(), id, this.configurations().get(id));
+    this.draft.set(draft);
+    this.original = JSON.stringify(draft);
+    this.editing.set(true);
+    this.message.set('');
+    this.error.set('');
+  }
+  protected cancelEditing(): void { if (this.canDiscard()) this.openDraft(); }
+  protected modeName(mode: TrinketMode): string {
+    return this.trinketModes.find(row => row.value === mode)?.label ?? mode;
   }
   protected addGroup(draft: EquipmentDraft): void { draft.groups.push(newGroup()); }
   protected addOption(group: EquipmentGroup): void { group.options.push(newOption()); }
@@ -124,11 +149,12 @@ export class StartingEquipmentEditor implements OnInit {
 
   protected save(): void {
     const draft = this.draft();
-    if (this.official || this.busy() || !draft) return;
+    if (this.readOnly || !this.editing() || this.busy() || !draft) return;
     if (!draft.entries.length && !draft.groups.length) {
       this.error.set('Ajoute au moins un équipement fixe ou un groupe de choix.');
       return;
     }
+    if (this.official && !window.confirm('Enregistrer cette configuration officielle pour les futures créations de personnages ?')) return;
     this.busy.set(true);
     this.message.set('');
     this.error.set('');
@@ -149,7 +175,7 @@ export class StartingEquipmentEditor implements OnInit {
 
   protected delete(): void {
     const draft = this.draft();
-    if (this.official || this.busy() || !draft?.revision || !window.confirm('Supprimer cette configuration personnalisée ? Les personnages existants ne seront pas modifiés.')) return;
+    if (this.official || this.readOnly || this.busy() || !draft?.revision || !window.confirm('Supprimer cette configuration personnalisée ? Les personnages existants ne seront pas modifiés.')) return;
     this.busy.set(true);
     this.message.set('');
     this.error.set('');

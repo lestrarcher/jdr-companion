@@ -57,9 +57,9 @@ class StartingTrinketTable
     }
 
     /** Explicit editor operation, separate from the non-overwriting seed import. */
-    public function replaceCustomContents(self $replacement): void
+    public function replaceCustomContents(self $replacement, bool $allowOfficial = false): void
     {
-        if ($this->getOrigin() !== \App\Enum\ReferenceOrigin::Custom
+        if ((!$allowOfficial && $this->getOrigin() !== \App\Enum\ReferenceOrigin::Custom)
             || $replacement->getOrigin() !== $this->getOrigin()
             || $replacement->getImportKey() !== $this->getImportKey()
             || $replacement->getOwner() !== $this->getOwner()

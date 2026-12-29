@@ -61,9 +61,9 @@ class StartingEquipment
         return $this;
     }
     /** Only after validation of the replacement, inside an editor transaction. */
-    public function clearCustomContents(): void
+    public function clearCustomContents(bool $allowOfficial = false): void
     {
-        if ($this->getOrigin() !== \App\Enum\ReferenceOrigin::Custom) {
+        if (!$allowOfficial && $this->getOrigin() !== \App\Enum\ReferenceOrigin::Custom) {
             throw new \DomainException('Configuration officielle protégée.');
         }
         $this->entries->clear();

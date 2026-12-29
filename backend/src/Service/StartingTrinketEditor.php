@@ -7,20 +7,21 @@ namespace App\Service;
 use App\Entity\{Campaign, StartingEquipmentTrinketGrant, StartingTrinketTable, User};
 use App\Enum\ReferenceOrigin;
 use Doctrine\ORM\EntityManagerInterface;
-use Symfony\Component\HttpKernel\Exception\{ConflictHttpException, NotFoundHttpException};
+use Symfony\Component\HttpKernel\Exception\{AccessDeniedHttpException, ConflictHttpException, NotFoundHttpException};
 
 /** Reference tables only; no character state is created or modified. */
 final readonly class StartingTrinketEditor
 {
     public function __construct(private EntityManagerInterface $em) {}
 
-    public function catalogue(User $actor, bool $official): array
+    public function catalogue(User $actor, bool $official, bool $includeOfficialDrafts = false): array
     {
+        $includeOfficialDrafts = $includeOfficialDrafts && in_array('ROLE_REFERENCE_ADMIN', $actor->getRoles(), true);
         $scope = ['origin' => $official ? ReferenceOrigin::Official : ReferenceOrigin::Custom, 'owner' => $official ? null : $actor];
         if ($official) $scope['campaign'] = null;
         $tables = $this->em->getRepository(StartingTrinketTable::class)->findBy($scope, ['name' => 'ASC', 'id' => 'ASC']);
         $tables = array_values(array_filter($tables, static fn (StartingTrinketTable $table) =>
-            $table->getEdition() === '2014' && (!$official || $table->isReady()) && ($table->getCampaign() === null || $table->getCampaign()->getOwner() === $actor)));
+            $table->getEdition() === '2014' && (!$official || $includeOfficialDrafts || $table->isReady()) && ($table->getCampaign() === null || $table->getCampaign()->getOwner() === $actor)));
         return [
             'tables' => array_map($this->serialize(...), $tables),
             'campaigns' => $official ? [] : array_map(static fn (Campaign $campaign) => ['id' => $campaign->getId(), 'name' => $campaign->getName()],
@@ -28,14 +29,18 @@ final readonly class StartingTrinketEditor
         ];
     }
 
-    public function save(User $actor, array $data): array
+    public function save(User $actor, array $data, bool $official = false): array
     {
+        if ($official && !in_array('ROLE_REFERENCE_ADMIN', $actor->getRoles(), true)) {
+            throw new AccessDeniedHttpException('Administration du référentiel requise.');
+        }
         $this->fields($data, ['id', 'revision', 'campaignId', 'name', 'dieSides', 'sourceReference', 'entries']);
-        return $this->em->wrapInTransaction(function () use ($actor, $data): array {
+        return $this->em->wrapInTransaction(function () use ($actor, $data, $official): array {
             $this->lockDefinitions();
             $id = $this->nullableId($data, 'id');
             $campaignId = $this->nullableId($data, 'campaignId');
-            $current = $id === null ? null : $this->owned($actor, $id);
+            if ($official && $campaignId !== null) throw new \DomainException('Portée officielle sans campagne.');
+            $current = $id === null ? null : $this->owned($actor, $id, $official);
             if ($current !== null && $campaignId !== $current->getCampaign()?->getId()) {
                 throw new \DomainException('La portée d’une table existante ne peut pas être changée.');
             }
@@ -53,8 +58,8 @@ final readonly class StartingTrinketEditor
             }
             $source = $source === null ? null : trim($source);
             $candidate = new StartingTrinketTable(
-                $current?->getImportKey() ?? 'custom-trinkets-'.bin2hex(random_bytes(12)),
-                trim($name), $die, $source === '' ? null : $source, $actor, $campaign, $entries,
+                $current?->getImportKey() ?? ($official ? 'official-trinkets-' : 'custom-trinkets-').bin2hex(random_bytes(12)),
+                trim($name), $die, $source === '' ? null : $source, $official ? null : $actor, $campaign, $entries,
             );
             $candidate->validate();
 
@@ -62,6 +67,10 @@ final readonly class StartingTrinketEditor
                 $this->em->persist($candidate);
                 $this->em->flush();
                 return $this->serialize($candidate);
+            }
+
+            if ($official && $current->isReady() && !$candidate->isReady()) {
+                throw new ConflictHttpException('Une table officielle publiée ne peut pas redevenir un brouillon.');
             }
 
             // Existing equipment configurations must remain usable. Validate against
@@ -76,7 +85,7 @@ final readonly class StartingTrinketEditor
                 }
             }
 
-            $current->replaceCustomContents($candidate);
+            $current->replaceCustomContents($candidate, $official);
             $this->em->flush();
             return $this->serialize($current);
         });
@@ -106,12 +115,12 @@ final readonly class StartingTrinketEditor
         $db->executeStatement('LOCK TABLE starting_trinket_table, starting_equipment_trinket_grant IN SHARE ROW EXCLUSIVE MODE');
     }
 
-    private function owned(User $actor, int $id): StartingTrinketTable
+    private function owned(User $actor, int $id, bool $official = false): StartingTrinketTable
     {
         $table = $this->em->getRepository(StartingTrinketTable::class)->findOneBy([
-            'id' => $id, 'origin' => ReferenceOrigin::Custom, 'owner' => $actor,
+            'id' => $id, 'origin' => $official ? ReferenceOrigin::Official : ReferenceOrigin::Custom, 'owner' => $official ? null : $actor,
         ]);
-        if ($table === null || $table->getEdition() !== '2014' || ($table->getCampaign() !== null && $table->getCampaign()->getOwner() !== $actor)) {
+        if ($table === null || $table->getEdition() !== '2014' || ($official && $table->getCampaign() !== null) || ($table->getCampaign() !== null && $table->getCampaign()->getOwner() !== $actor)) {
             throw new NotFoundHttpException('Table de babioles introuvable.');
         }
         return $table;

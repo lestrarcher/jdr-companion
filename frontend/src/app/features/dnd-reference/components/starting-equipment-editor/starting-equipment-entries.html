@@ -1,3 +1,46 @@
+@if (readOnly()) {
+  <div class="summary-list">
+    @for (entry of entries(); track entry.key) {
+      @switch (entry.type) {
+        @case ('item') {
+          <div class="summary-row"><span>{{ itemLabel(entry.itemId) }}</span><span class="quantity">× {{ entry.quantity }}</span></div>
+        }
+        @case ('currency') {
+          <div class="summary-row"><span>Monnaie</span><strong class="quantity">{{ money(entry.amountCopper) }}</strong></div>
+        }
+        @case ('pack') {
+          <div class="summary-row">
+            <details><summary>{{ packName(entry.packId) }}</summary>
+              <ul class="pack-content">
+                @for (line of packItems(entry.packId); track line.itemId) {
+                  <li>{{ itemLabel(line.itemId) }} <span class="quantity">× {{ line.quantity * entry.quantity }}</span></li>
+                } @empty { <li>Contenu indisponible.</li> }
+              </ul>
+            </details>
+            <span class="quantity">× {{ entry.quantity }}</span>
+          </div>
+        }
+        @case ('item-choice') {
+          <div class="summary-row">
+            <details><summary>{{ entry.selectionCount }} objet(s) au choix</summary>
+              <ul>@for (id of entry.candidateIds; track id) { <li>{{ itemLabel(id) }}</li> }</ul>
+              <small>{{ entry.allowDuplicates ? 'Répétitions autorisées' : 'Sans répétition' }}</small>
+            </details>
+            <span class="quantity">× {{ entry.quantity }} / choix</span>
+          </div>
+        }
+        @case ('catalogue-choice') {
+          <div class="summary-row">
+            <div><strong>{{ entry.selectionCount }} sélection(s) dans le catalogue</strong>
+              <p class="muted">{{ criteriaLabel(entry) }} · {{ entry.allowDuplicates ? 'Répétitions autorisées' : 'Sans répétition' }}</p>
+            </div>
+            <span class="quantity">× {{ entry.quantity }} / choix</span>
+          </div>
+        }
+      }
+    } @empty { <p class="muted">Aucun équipement fixe.</p> }
+  </div>
+} @else {
 <div class="entry-list">
   @for (entry of entries(); track entry.key; let i = $index) {
     <article class="entry-card">
@@ -117,3 +160,5 @@
     <button type="button" class="secondary add-button" (click)="add()">+ Ajouter un équipement</button>
   }
 </div>
+
+}
