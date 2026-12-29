@@ -56,6 +56,14 @@
       @case ('items') {
         <app-item-reference [official]="official" />
       }
+      @case ('starting-equipment') {
+        <app-starting-equipment-editor />
+      }
+
+      @case ('starting-trinkets') {
+        <app-starting-trinket-editor />
+      }
+
       @case ('classes') {
         <app-class-manager />
       }

@@ -26,6 +26,7 @@ final readonly class CharacterBuilderService
         private CharacterLevelUpService $levelUpService,
         private CharacterTrainingService $trainingService,
         private CharacterFeatureSpellService $featureSpells,
+        private StartingEquipmentGrantService $startingEquipmentGrants,
     ) {
     }
 
@@ -49,7 +50,9 @@ final readonly class CharacterBuilderService
         ?CharacterBackground $background = null,
         array $training = [],
         array $featureChoices = [],
+        ?array $startingEquipment = null,
     ): Character {
+        $startingEquipment = StartingEquipmentGrantService::selection($startingEquipment);
         if (!$race->isSelectable()) throw new \DomainException('Cette race ne peut pas être sélectionnée.');
         if ($background !== null) ReferenceVisibility::requireVisible($background, $campaign->getOwner());
         foreach ([$race, $startingClass, ...($startingSubclass ? [$startingSubclass] : []), ...array_column($racialAbilityChoices, 'modifier'), ...array_column($racialFeatChoices, 'feat')] as $reference) {
@@ -70,6 +73,7 @@ final readonly class CharacterBuilderService
             $background,
             $training,
             $featureChoices,
+            $startingEquipment,
         ): Character {
             $slug = strtolower(trim($slug));
             $name = trim($name);
@@ -126,6 +130,10 @@ final readonly class CharacterBuilderService
             // The character now has its race, racial feats and first class level.
             // Persist fixed feature-granted spells at creation, not on page load.
             $this->featureSpells->synchronize($character);
+
+            if ($startingEquipment !== null) {
+                $this->startingEquipmentGrants->grantForCreation($character, $startingEquipment);
+            }
 
             return $character;
         });

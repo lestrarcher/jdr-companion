@@ -3,6 +3,7 @@ import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { AbilityKey } from './dnd-reference-api.service';
 import { FeatureChoiceSelection, FeatureChoiceView } from './feature-choices-api.service';
+import { StartingEquipmentPayload, StartingEquipmentPreview, StartingEquipmentReceipt } from './starting-equipment.model';
 
 export interface RacialAbilityChoicePayload {
   modifierId: number;
@@ -29,12 +30,14 @@ export interface BuilderSelection {
   backgroundId: number | null;
   subclassId: number | null;
   level: 1;
+  includeStartingEquipment?: boolean;
   racialFeatChoices: RacialFeatChoicePayload[];
   training: TrainingPayload;
   featureChoices?: FeatureChoiceSelection[];
 }
 
 export interface BuilderOptions {
+  startingEquipment?: StartingEquipmentPreview;
   featureChoices?: FeatureChoiceView;
   proficiencyRules: {
     ruleId: number; key: string; label: string; sourceType: string;
@@ -61,6 +64,7 @@ export interface BuilderOptions {
 }
 
 export interface CreateStructuredCharacterPayload {
+  startingEquipment?: StartingEquipmentPayload | null;
   featureChoices?: FeatureChoiceSelection[];
   slug: string;
   name: string;
@@ -120,6 +124,7 @@ export interface StructuredCharacterResponse {
 
 interface CreateStructuredCharacterResponse {
   character: StructuredCharacterResponse;
+  startingEquipment?: StartingEquipmentReceipt;
 }
 
 @Injectable({ providedIn: 'root' })

@@ -12,7 +12,7 @@
 
 .page-header,
 .result-heading,
-.form-actions {
+.builder-actions {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -146,7 +146,8 @@
 }
 
 .builder-form {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 18px;
 }
 
@@ -290,10 +291,14 @@ select {
   }
 }
 
-.form-actions {
+.builder-actions {
+  position: static;
+  clear: both;
   border: 1px solid rgba(216, 180, 92, 0.25);
-  background: rgba(8, 8, 14, 0.92);
-  padding: 20px;
+  background: #0c0b12;
+  padding: 16px 20px;
+  flex-wrap: wrap;
+  .secondary-button { background: transparent; color: #e8d9b2; }
 }
 
 button {
@@ -323,7 +328,7 @@ button {
   }
 
   .page-header,
-  .form-actions {
+  .builder-actions {
     align-items: stretch;
     flex-direction: column;
   }
@@ -349,3 +354,14 @@ button {
 .builder-steps { display: flex; gap: 1rem; margin-bottom: 2rem; }
 .builder-steps span { flex: 1; padding: 1rem; text-align: center; border-bottom: 3px solid transparent; opacity: .5; font-weight: 600; }
 .builder-steps span.active { opacity: 1; border-bottom-color: currentColor; }
+
+.builder-form [hidden] { display: none !important; }
+@media (max-width: 700px) { .builder-steps { gap: .25rem; } .builder-steps span { padding: .5rem .25rem; font-size: .82rem; } }
+
+/* Let the training and capacity panels establish their own natural height.
+ * Percentage min-heights on nested hosts can push the second panel past
+ * the wrapper's computed height, underneath the navigation footer. */
+.training-content { display: flex; flex-direction: column; gap: 18px; min-width: 0; min-height: 0; }
+.training-content > app-character-builder-training,
+.training-content > app-character-feature-choices { display: block; flex: 0 0 auto; min-height: 0; min-width: 0; }
+.builder-form > * { flex: 0 0 auto; min-width: 0; }
