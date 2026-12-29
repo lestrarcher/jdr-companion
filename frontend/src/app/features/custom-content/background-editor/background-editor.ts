@@ -47,7 +47,7 @@ export class BackgroundEditor {
 
   constructor() { this.load(); }
   private blank(): BackgroundPayload {
-    return { name: '', slug: '', description: null, equipment: null, featureName: null, featureDescription: null,
+    return { name: '', slug: '', description: null, equipment: null,
       personalityTraits: [], ideals: [], bonds: [], flaws: [], proficiencyRules: [], languageRules: [] };
   }
   load(): void {

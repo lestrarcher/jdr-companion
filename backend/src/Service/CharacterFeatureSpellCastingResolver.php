@@ -32,7 +32,7 @@ final readonly class CharacterFeatureSpellCastingResolver
         foreach ($this->features->applicableRules($character,$progressionValues) as $rule) {
             if ($rule->getFeatureDefinition()->getId()!==(int)$grant['feature_id']) continue;
             foreach (['feat'=>$rule->getFeat(),'class'=>$rule->getCharacterClass(),'subclass'=>$rule->getCharacterSubclass(),
-                'race'=>$rule->getCharacterRace(),'progression'=>$rule->getProgressionDefinition(),'character'=>$rule->getCharacter()] as $type=>$source) {
+                'race'=>$rule->getCharacterRace(),'background'=>$rule->getCharacterBackground(),'progression'=>$rule->getProgressionDefinition(),'character'=>$rule->getCharacter()] as $type=>$source) {
                 if ($source===null) continue;
                 $key=$type.':'.$source->getId();
                 $origins[$key] ??= ['type'=>$type,'id'=>$source->getId(),'ruleIds'=>[],'characterFeatId'=>null];
@@ -64,12 +64,12 @@ final readonly class CharacterFeatureSpellCastingResolver
             $abilityReason = 'ability_not_configured';
         } elseif ($grant['casting_ability']==='CHOICE') {
             $ability=$origin['type']==='feat' ? ($assignments[0]->getChosenAbility() ?? null) : null;
-            if (in_array($origin['type'], ['race','character','progression'], true)) {
+            if (in_array($origin['type'], ['race','background','character','progression'], true)) {
                 $chosen=$this->db->fetchOne('SELECT ability FROM character_spell_grant_ability_choice WHERE character_id=? AND grant_id=?', [$character->getId(), $grantId]);
                 // Preserve legacy progression defaults until the player overrides them.
                 $ability=$chosen===false ? $progressionAbility : CharacterFeatureSpellService::castingAbility($chosen);
             }
-            $abilityReason=in_array($origin['type'], ['feat','race','character','progression'], true)?'ability_choice_missing':'ability_choice_unsupported';
+            $abilityReason=in_array($origin['type'], ['feat','race','background','character','progression'], true)?'ability_choice_missing':'ability_choice_unsupported';
         } else {
             $ability=CharacterFeatureSpellService::castingAbility($grant['casting_ability']);
             $abilityReason=$grant['casting_ability']===null?'ability_not_configured':'ability_invalid';

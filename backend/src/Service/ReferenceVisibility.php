@@ -71,7 +71,7 @@ final class ReferenceVisibility
             $reference instanceof CharacterFeatureRule => [
                 $reference->getFeatureDefinition(), $reference->getCharacterClass(),
                 $reference->getCharacterSubclass(), $reference->getCharacterRace(),
-                $reference->getFeat(), $reference->getProgressionDefinition(),
+                $reference->getFeat(), $reference->getProgressionDefinition(), $reference->getCharacterBackground(),
             ],
             $reference instanceof TrackableResourceRule => [
                 $reference->getResourceDefinition(), $reference->getCharacterClass(),

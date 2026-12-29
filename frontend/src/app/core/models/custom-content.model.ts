@@ -9,7 +9,7 @@ export interface CustomReferenceSummary {
 }
 
 export interface CustomReferenceSource extends CustomReferenceSummary {
-  type: CustomSourceType | 'progression';
+  type: CustomSourceType | 'background' | 'progression';
 }
 
 export interface CustomResource {

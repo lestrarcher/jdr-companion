@@ -9,7 +9,7 @@
             <option value="all">Toutes les sources</option>
             <option value="class">Classes</option><option value="subclass">Sous-classes</option>
             <option value="race">Races</option><option value="feat">Dons</option>
-            <option value="progression">Progressions</option>
+            <option value="background">Historiques</option><option value="progression">Progressions</option>
           </select>
         </label>
         <label>Niveau / seuil
@@ -51,14 +51,16 @@
                 @else { @for (r of resources(); track r.id) { <option [ngValue]="r.id">{{ r.name }}</option> } }
               </select>
             </label>
-            <label>Type de source <select name="sourceType" [ngModel]="sourceType()" (ngModelChange)="sourceType.set($event)">
+            <label>Type de source <select name="sourceType" [ngModel]="sourceType()" (ngModelChange)="changeSourceType($event)">
               <option value="class">Classe</option><option value="subclass">Sous-classe</option><option value="race">Race</option><option value="feat">Don</option>
-              @if (kind() === 'feature-rules') { <option value="progression">Progression</option> }
+              @if (kind() === 'feature-rules') { <option value="background">Historique</option><option value="progression">Progression</option> }
             </select></label>
             <label>Identifiant de la source <input name="sourceId" type="number" required min="1" step="1" [ngModel]="sourceId()" (ngModelChange)="sourceId.set($event)" /></label>
             <p class="hint">Sélection des sources par identifiant provisoire : seules les sources officielles ou personnelles autorisées sont acceptées par le backend. Un sélecteur par nom sera ajouté après raccordement du catalogue.</p>
             @if (kind() === 'feature-rules' && sourceType() === 'progression') {
               <label>Seuil de progression <input name="threshold" type="number" min="0" step="1" [ngModel]="threshold()" (ngModelChange)="threshold.set($event)" /></label>
+            } @else if (kind() === 'feature-rules' && sourceType() === 'background') {
+              <p>Disponible dès la création.</p>
             } @else {
               <label>Niveau de déblocage <input name="level" type="number" min="1" max="20" step="1" [ngModel]="unlockLevel()" (ngModelChange)="unlockLevel.set($event)" /></label>
             }

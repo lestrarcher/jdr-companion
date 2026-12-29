@@ -41,6 +41,17 @@ use Doctrine\ORM\Mapping as ORM;
     options: ['where' => "(((origin)::text = 'CUSTOM'::text) AND (character_race_id IS NOT NULL))"],
 )]
 #[ORM\UniqueConstraint(
+    name: 'uniq_background_feature_level_off',
+    columns: ['character_background_id', 'feature_definition_id', 'unlock_level'],
+    options: ['where' => "(((origin)::text = 'OFFICIAL'::text) AND (character_background_id IS NOT NULL))"],
+)]
+#[ORM\UniqueConstraint(
+    name: 'uniq_background_feature_level_own',
+    columns: ['owner_id', 'character_background_id', 'feature_definition_id', 'unlock_level'],
+    options: ['where' => "(((origin)::text = 'CUSTOM'::text) AND (character_background_id IS NOT NULL))"],
+)]
+#[ORM\Index(name: 'idx_feature_rule_background', columns: ['character_background_id'])]
+#[ORM\UniqueConstraint(
     name: 'uniq_feat_feature_level_off',
     columns: ['feat_id', 'feature_definition_id', 'unlock_level'],
     options: ['where' => "(((origin)::text = 'OFFICIAL'::text) AND (feat_id IS NOT NULL))"],
@@ -122,6 +133,10 @@ class CharacterFeatureRule
     #[ORM\JoinColumn(nullable: true, onDelete: 'CASCADE')]
     private ?Feat $feat = null;
 
+    #[ORM\ManyToOne(targetEntity: CharacterBackground::class)]
+    #[ORM\JoinColumn(nullable: true, onDelete: 'CASCADE')]
+    private ?CharacterBackground $characterBackground = null;
+
     #[ORM\ManyToOne]
     #[ORM\JoinColumn(nullable: true, onDelete: 'CASCADE')]
     private ?ProgressionDefinition $progressionDefinition = null;
@@ -199,6 +214,17 @@ class CharacterFeatureRule
         return $rule;
     }
 
+    public static function forBackground(
+        CharacterFeatureDefinition $featureDefinition,
+        CharacterBackground $characterBackground,
+        int $displayOrder = 0,
+    ): self {
+        $rule = new self($featureDefinition, 1, $displayOrder);
+        $rule->characterBackground = $characterBackground;
+
+        return $rule;
+    }
+
     public static function forFeat(
         CharacterFeatureDefinition $featureDefinition,
         Feat $feat,
@@ -257,6 +283,11 @@ class CharacterFeatureRule
         return $this->characterRace;
     }
 
+    public function getCharacterBackground(): ?CharacterBackground
+    {
+        return $this->characterBackground;
+    }
+
     public function getFeat(): ?Feat
     {
         return $this->feat;
@@ -294,6 +325,9 @@ class CharacterFeatureRule
 
     public function setUnlockLevel(int $unlockLevel): static
     {
+        if ($this->characterBackground !== null && $unlockLevel !== 1) {
+            throw new \InvalidArgumentException('Une aptitude d’historique est disponible dès la création.');
+        }
         if ($unlockLevel < 1 || $unlockLevel > 20) {
             throw new \InvalidArgumentException(
                 'Le niveau de déblocage doit être compris entre 1 et 20.',
@@ -335,6 +369,7 @@ class CharacterFeatureRule
             $this->characterClass !== null => 'class',
             $this->characterSubclass !== null => 'subclass',
             $this->characterRace !== null => 'race',
+            $this->characterBackground !== null => 'background',
             $this->feat !== null => 'feat',
             $this->progressionDefinition !== null => 'progression',
             default => throw new \LogicException('La capacité ne possède aucune source.'),
@@ -348,6 +383,7 @@ class CharacterFeatureRule
             'class' => $this->characterClass?->getId(),
             'subclass' => $this->characterSubclass?->getId(),
             'race' => $this->characterRace?->getId(),
+            'background' => $this->characterBackground?->getId(),
             'feat' => $this->feat?->getId(),
             'progression' => $this->progressionDefinition?->getId(),
         };
@@ -362,6 +398,7 @@ class CharacterFeatureRule
             'class' => $this->characterClass->getName(),
             'subclass' => $this->characterSubclass->getName(),
             'race' => $this->characterRace->getName(),
+            'background' => $this->characterBackground->getName(),
             'feat' => $this->feat->getName(),
             'progression' => $this->progressionDefinition->getName(),
         };

@@ -24,7 +24,7 @@ final readonly class CharacterFeatureSpellAbilityChoice
         $out=[];
         foreach ($rows as $row) {
             $resolved=$this->resolver->resolve($character, (int)$row['grant_id'], $progressionValues);
-            if (!in_array($resolved['provenance']['type'] ?? null, ['race', 'character', 'progression'], true)) continue;
+            if (!in_array($resolved['provenance']['type'] ?? null, ['race', 'background', 'character', 'progression'], true)) continue;
             $out[]=['grantId'=>(int)$row['grant_id'],'featureName'=>$row['feature_name'],'spellName'=>$row['spell_name'],
                 'chosenAbility'=>$row['chosen_ability'] ?? $resolved['castingAbility'],'allowedAbilities'=>['intelligence','wisdom','charisma']];
         }
@@ -43,7 +43,7 @@ final readonly class CharacterFeatureSpellAbilityChoice
                 WHERE c.character_id=? AND c.grant_id=? AND c.active=true
                   AND g.enabled=true AND g.casting_ability='CHOICE'", [$character->getId(), $grantId]);
             if ($choiceGrant === false
-                || !in_array($resolution['provenance']['type'] ?? null, ['race', 'character', 'progression'], true)
+                || !in_array($resolution['provenance']['type'] ?? null, ['race', 'background', 'character', 'progression'], true)
                 || !in_array($resolution['abilityReason'], ['ability_choice_missing', null], true)) {
                 throw new BadRequestHttpException('Ce sort ne propose pas de choix de caractéristique pour cette capacité.');
             }

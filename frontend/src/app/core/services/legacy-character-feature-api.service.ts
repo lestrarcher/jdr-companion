@@ -11,7 +11,7 @@ export type FeatureActivationType =
   | 'free_action'
   | 'special';
 
-export type FeatureSourceType = 'class' | 'subclass' | 'race' | 'feat' | 'progression';
+export type FeatureSourceType = 'class' | 'subclass' | 'race' | 'background' | 'feat' | 'progression';
 
 export interface EnumChoice<T extends string = string> {
   value: T;

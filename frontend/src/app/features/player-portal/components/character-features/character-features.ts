@@ -147,7 +147,7 @@ export class CharacterFeatures implements OnInit, OnChanges {
       description: feature.description,
       sourceName: feature.sourceName || this.sourceLabel(feature.sourceType),
       sourceType: feature.sourceType,
-      level: feature.sourceType === 'progression' || feature.unlockLevel <= 0 ? null : feature.unlockLevel,
+      level: feature.sourceType === 'progression' || feature.sourceType === 'background' || feature.unlockLevel <= 0 ? null : feature.unlockLevel,
       activationType: feature.activationType,
       filterKey: this.featureFilterKey(feature),
     })),
@@ -207,7 +207,7 @@ export class CharacterFeatures implements OnInit, OnChanges {
 
   private sourceLabel(sourceType: string): string {
     const labels: Record<string, string> = {
-      class: 'Classe', subclass: 'Sous-classe', race: 'Race',
+      class: 'Classe', subclass: 'Sous-classe', race: 'Race', background: 'Historique',
       ancestry: 'Ascendance', progression: 'Progression', feat: 'Don', character: 'Personnage', beast: 'Forme animale',
     };
     return labels[sourceType] ?? sourceType;
