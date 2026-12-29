@@ -1,0 +1,265 @@
+{
+  "schemaVersion": 1,
+  "entries": [
+    {
+      "type": "feature",
+      "backgroundSlug": "acolyte-phb",
+      "name": "Refuge des fidèles",
+      "description": "Les communautés de ta religion t'accueillent en tant que représentant de leur foi. Dans un temple de celle-ci, toi et tes compagnons pouvez obtenir soins et assistance gratuits, mais les composants matériels coûteux restent à fournir. Les fidèles peuvent soutenir ton train de vie modeste si nécessaire. Près d'un sanctuaire où tu entretiens des liens, demande l'aide des prêtres dans les limites de leurs moyens et sans les mettre en danger.",
+      "source": "Manuel des joueurs (2014)"
+    },
+    {
+      "type": "feature",
+      "backgroundSlug": "faction-agent-scag",
+      "name": "Refuge secret",
+      "description": "Utilise les codes de reconnaissance de ta faction pour demander à son réseau un abri discret, le gîte et le couvert ou des renseignements. Les contacts ne prennent pas le risque de révéler leur identité ou de mourir pour toi.",
+      "source": "Guide des aventuriers de la Côte des Épées (2015)"
+    },
+    {
+      "type": "feature",
+      "backgroundSlug": "clan-crafter-scag",
+      "name": "Respect des nains",
+      "description": "Les communautés de nains d'écu ou d'or reconnaissent le prestige de ton apprentissage. Elles te fournissent gratuitement nourriture et logement, et peuvent proposer à tes compagnons et à toi une hospitalité particulièrement généreuse.",
+      "source": "Guide des aventuriers de la Côte des Épées (2015)"
+    },
+    {
+      "type": "feature",
+      "backgroundSlug": "guild-artisan-phb",
+      "name": "Membre de la guilde",
+      "description": "Ta guilde peut fournir logement, repas, soutien professionnel et appui juridique ou politique. Elle facilite aussi les rencontres avec les autorités locales. Cette protection suppose que tu restes en règle avec elle, notamment en versant les 5 po de cotisation mensuelle ; l'aide importante peut nécessiter un don.",
+      "source": "Manuel des joueurs (2014)"
+    },
+    {
+      "type": "feature",
+      "backgroundSlug": "entertainer-phb",
+      "name": "À la demande du public",
+      "description": "Tes talents te permettent généralement de trouver un lieu où te produire. Pendant que tu donnes régulièrement des spectacles, tu peux y obtenir gratuitement un hébergement et des repas de niveau modeste ou confortable. Dans les lieux où l'on t'a vu jouer, les habitants te reconnaissent et sont souvent bien disposés envers toi.",
+      "source": "Manuel des joueurs (2014)"
+    },
+    {
+      "type": "feature",
+      "backgroundSlug": "charlatan-phb",
+      "name": "Fausse identité",
+      "description": "Tu disposes d'une identité d'emprunt établie, avec des papiers et des relations qui lui donnent de la crédibilité. Tu sais reproduire des documents personnels ou officiels à condition d'avoir pu examiner un exemplaire du document ou de l'écriture à imiter.",
+      "source": "Manuel des joueurs (2014)"
+    },
+    {
+      "type": "feature",
+      "backgroundSlug": "urban-bounty-hunter-scag",
+      "name": "À l'écoute de la rue",
+      "description": "Tes relations dans les milieux fréquentés par les chasseurs de primes te donnent un interlocuteur dans chaque ville visitée. Il peut te renseigner sur les personnes et les endroits de la région.",
+      "source": "Guide des aventuriers de la Côte des Épées (2015)"
+    },
+    {
+      "type": "feature",
+      "backgroundSlug": "knight-of-the-order-scag",
+      "name": "Considération chevaleresque",
+      "description": "Tu peux solliciter les membres de ton ordre et les personnes attachées à ses idéaux. Leur soutien prend souvent la forme du gîte, de repas et de soins appropriés, et parfois d'une aide plus risquée lorsqu'il s'agit de défendre la cause de l'ordre.",
+      "source": "Guide des aventuriers de la Côte des Épées (2015)"
+    },
+    {
+      "type": "deferred",
+      "backgroundSlug": "rune-carver-bgg",
+      "reason": "Accorde le don Rune Shaper (don de magie runique). À attribuer via le système de dons, avec ses choix de runes et de sorts ; aucun doublon passif ni automatisation fictive.",
+      "source": "Bigby présente : La gloire des géants (2023)"
+    },
+    {
+      "type": "feature",
+      "backgroundSlug": "courtier-scag",
+      "name": "Fonctionnaire de cour",
+      "description": "Tu connais les règles de fonctionnement des institutions et les usages des cours. Tu peux identifier les personnes influentes, comprendre leurs réseaux et trouver le bon intermédiaire pour présenter une requête ou obtenir des renseignements administratifs.",
+      "source": "Guide des aventuriers de la Côte des Épées (2015)"
+    },
+    {
+      "type": "feature",
+      "backgroundSlug": "criminal-phb",
+      "name": "Contact criminel",
+      "description": "Tu connais un interlocuteur fiable dans le milieu criminel. Même lorsque vous êtes éloignés, tu sais utiliser les réseaux de messagers et de voyageurs pour échanger des informations avec lui.",
+      "source": "Manuel des joueurs (2014)"
+    },
+    {
+      "type": "feature",
+      "backgroundSlug": "feylost-wbtw",
+      "name": "Lien avec la Féerie",
+      "description": "Les habitants bienveillants du monde féerique reconnaissent dans tes habitudes quelqu'un qui a vécu parmi eux. Lorsque tu es égaré ou en difficulté en Féerie, ces créatures sont disposées à t'aider. Ta marque féerique et les éventuelles visites oniriques sont des éléments narratifs à préciser avec le MJ.",
+      "source": "Au cœur de la Féerie (2021)"
+    },
+    {
+      "type": "feature",
+      "backgroundSlug": "witchlight-hand-wbtw",
+      "name": "Habitué du carnaval",
+      "description": "Le carnaval te fournit le gîte et le couvert modestes et te laisse profiter gratuitement de ses attractions tant que tu ne troubles pas ses activités. Tu as aussi un compagnon rencontré au carnaval : choisissez-le avec le MJ (ou tirez au d8 dans la table dédiée). Il te tient compagnie sur place mais ne quitte pas volontairement le carnaval.",
+      "source": "Au cœur de la Féerie (2021)"
+    },
+    {
+      "type": "feature",
+      "backgroundSlug": "urchin-phb",
+      "name": "Secrets de la ville",
+      "description": "Tu connais les raccourcis et les passages discrets des agglomérations. Hors combat, lorsque tu guides tes compagnons d'un point à un autre d'une ville, le groupe peut se déplacer deux fois plus vite qu'il ne le ferait normalement.",
+      "source": "Manuel des joueurs (2014)"
+    },
+    {
+      "type": "feature",
+      "backgroundSlug": "investigator-vrgr",
+      "name": "Enquête officielle",
+      "description": "Ton expérience de l'enquête et ta présentation crédible te permettent d'obtenir l'accès à des lieux ou des personnes liés à une affaire en cours. Les personnes étrangères à l'affaire tendent à te laisser travailler ou à transmettre tes demandes. Les autorités locales te considèrent comme un collègue ou comme une gêne, selon ta réputation.",
+      "source": "Guide de Van Richten sur Ravenloft (2021)"
+    },
+    {
+      "type": "feature",
+      "backgroundSlug": "city-watch-investigator-scag",
+      "name": "Œil du guet",
+      "description": "Ton expérience de la police urbaine t'aide à repérer les postes de garde, les autorités compétentes et les endroits fréquentés par les criminels. Les forces de l'ordre sont généralement plus accueillantes à ton égard que les milieux clandestins.",
+      "source": "Guide des aventuriers de la Côte des Épées (2015)"
+    },
+    {
+      "type": "feature",
+      "backgroundSlug": "hermit-phb",
+      "name": "Découverte",
+      "description": "Pendant ta retraite, tu as découvert une vérité singulière ou un secret déterminant. Définis avec le MJ ce que tu as appris, son importance et les conséquences de cette révélation ; son contenu dépend de ton parcours.",
+      "source": "Manuel des joueurs (2014)"
+    },
+    {
+      "type": "feature",
+      "backgroundSlug": "cloistered-scholar-scag",
+      "name": "Accès aux bibliothèques",
+      "description": "Tu consultes librement la plupart des fonds de la bibliothèque où tu as étudié ; les collections les plus précieuses ou secrètes restent soumises à autorisation. Tu connais son personnel et ses procédures, et les autres bibliothèques sont susceptibles de t'accorder un traitement de faveur.",
+      "source": "Guide des aventuriers de la Côte des Épées (2015)"
+    },
+    {
+      "type": "feature",
+      "backgroundSlug": "city-watch-scag",
+      "name": "Œil du guet",
+      "description": "Ton expérience de la police urbaine t'aide à repérer les postes de garde, les autorités compétentes et les endroits fréquentés par les criminels. Les forces de l'ordre sont généralement plus accueillantes à ton égard que les milieux clandestins.",
+      "source": "Guide des aventuriers de la Côte des Épées (2015)"
+    },
+    {
+      "type": "deferred",
+      "backgroundSlug": "giant-foundling-bgg",
+      "reason": "Accorde le don Strike of the Giants. À attribuer via le système de dons, avec le choix de l'effet de géant ; aucun doublon passif ni automatisation fictive.",
+      "source": "Bigby présente : La gloire des géants (2023)"
+    },
+    {
+      "type": "feature",
+      "backgroundSlug": "haunted-one-cos",
+      "name": "Cœur de ténèbres",
+      "description": "Les gens ordinaires perçoivent le poids des horreurs que tu as traversées. Malgré leur crainte, ils essaient de t'aider et te témoignent de la considération. Si tu es seul face à un adversaire, ils peuvent même se battre à tes côtés à condition que tu n'aies pas représenté une menace pour eux.",
+      "source": "La Malédiction de Strahd (2016)"
+    },
+    {
+      "type": "feature",
+      "backgroundSlug": "inheritor-scag",
+      "name": "Héritage",
+      "description": "Tu possèdes un bien unique qui t'a été confié. Avec le MJ, détermine sa nature, les secrets qui l'entourent et le rôle qu'il pourrait jouer dans tes aventures. Il peut attirer l'intérêt ou la convoitise d'autres personnes ; sa valeur et ses éventuels pouvoirs sont définis séparément.",
+      "source": "Guide des aventuriers de la Côte des Épées (2015)"
+    },
+    {
+      "type": "feature",
+      "backgroundSlug": "folk-hero-phb",
+      "name": "Hospitalité populaire",
+      "description": "Les gens modestes te considèrent comme l'un des leurs et sont disposés à offrir repos, abri ou cachette. Ils peuvent te soustraire aux recherches des autorités, mais ne sacrifieront pas leur vie pour toi.",
+      "source": "Manuel des joueurs (2014)"
+    },
+    {
+      "type": "feature",
+      "backgroundSlug": "idiot-du-village",
+      "name": "Pitoyable",
+      "description": "La plupart des gens te prennent pour quelqu'un d'inoffensif et te prêtent peu d'attention. Tu peux passer inaperçu dans nombre d'endroits ; si tu fais une bêtise ou pénètres par erreur dans un lieu interdit, les habitants ont tendance à être plus indulgents. Cet avantage reste narratif, à l'appréciation du MJ.",
+      "source": "Historique local : Gobelin de bronze 2015 (description déjà présente dans le projet)"
+    },
+    {
+      "type": "feature",
+      "backgroundSlug": "sailor-phb",
+      "name": "Passage maritime",
+      "description": "Tu peux faire appel à tes anciens contacts pour obtenir un passage gratuit en bateau pour toi et tes compagnons. Le trajet et la date du départ dépendent des possibilités du capitaine. En échange, vous prêtez main-forte à l'équipage durant la traversée.",
+      "source": "Manuel des joueurs (2014)"
+    },
+    {
+      "type": "feature",
+      "backgroundSlug": "uthgardt-tribe-member-scag",
+      "name": "Héritage uthgardt",
+      "description": "Ta connaissance du Nord et de ses ressources te permet de trouver deux fois plus de nourriture et d'eau que prévu lorsque tu pratiques la cueillette en terrain sauvage. Tu peux également solliciter l'hospitalité de ta tribu et de ses alliés.",
+      "source": "Guide des aventuriers de la Côte des Épées (2015)"
+    },
+    {
+      "type": "feature",
+      "backgroundSlug": "mercenary-veteran-scag",
+      "name": "Vie de mercenaire",
+      "description": "Tu reconnais les compagnies de mercenaires à leurs emblèmes et connais leurs grandes lignes d'activité, y compris leurs contrats récents. Tu sais où trouver un travail de mercenaire et peux, entre les aventures, en vivre à un niveau confortable.",
+      "source": "Guide des aventuriers de la Côte des Épées (2015)"
+    },
+    {
+      "type": "feature",
+      "backgroundSlug": "noble-phb",
+      "name": "Position privilégiée",
+      "description": "Ton statut ouvre les portes de la bonne société. Les personnes ordinaires évitent généralement de t'offenser, et tes pairs te reconnaissent comme noble. Tu peux obtenir une audience auprès de représentants de la noblesse locale lorsque tu en as besoin.",
+      "source": "Manuel des joueurs (2014)"
+    },
+    {
+      "type": "feature",
+      "backgroundSlug": "waterdhavian-noble-scag",
+      "name": "Train de vie de noble",
+      "description": "Dans les établissements qui acceptent le crédit de ta famille d'Eauprofonde, ton nom et ton sceau te permettent de faire porter certaines dépenses au compte familial. Tu économises 2 po par jour sur un train de vie confortable, riche ou aristocratique ; l'avantage dépend de la reconnaissance de ta maison.",
+      "source": "Guide des aventuriers de la Côte des Épées (2015)"
+    },
+    {
+      "type": "feature",
+      "backgroundSlug": "sage-phb",
+      "name": "Chercheur",
+      "description": "Lorsqu'une information te manque, ton expérience des études te permet souvent de savoir auprès de quelle personne ou dans quel fonds documentaire la chercher. Les connaissances rares peuvent toutefois demander des recherches ou une expédition, selon le MJ.",
+      "source": "Manuel des joueurs (2014)"
+    },
+    {
+      "type": "feature",
+      "backgroundSlug": "outlander-phb",
+      "name": "Éternel vagabond",
+      "description": "Tu mémorises particulièrement bien les cartes et la géographie et te rappelles l'organisation générale des terrains et des lieux avoisinants. Chaque jour, si le milieu dispose de ressources naturelles suffisantes, tu peux trouver nourriture et eau pour toi et jusqu'à cinq autres personnes.",
+      "source": "Manuel des joueurs (2014)"
+    },
+    {
+      "type": "feature",
+      "backgroundSlug": "soldier-phb",
+      "name": "Grade militaire",
+      "description": "Les soldats de ton ancienne organisation reconnaissent encore ton rang. Tu peux exercer ton autorité sur ceux qui te sont subordonnés, obtenir temporairement du matériel simple ou des montures, et souvent accéder aux camps et fortifications amis.",
+      "source": "Manuel des joueurs (2014)"
+    },
+    {
+      "type": "feature",
+      "backgroundSlug": "vagabond-des-brumes",
+      "name": "Talismans des Brumes",
+      "description": "Les Brumes vous chuchotent à l’oreille et vous guident au gré de leurs mystérieux remous. Quand vous touchez un talisman des Brumes, vous en avez aussitôt conscience. Vous savez aussi d’où il est issu si vous vous êtes déjà rendu dans son domaine d’origine.",
+      "source": "Historique local : description de CreateMistWandererBackgroundCommand"
+    },
+    {
+      "type": "feature",
+      "backgroundSlug": "far-traveler-scag",
+      "name": "Tous les regards sur toi",
+      "description": "Ton origine lointaine suscite la curiosité des gens que tu rencontres. Les personnes intéressées par les cultures et pays étrangers, dont des érudits ou des notables, peuvent t'inviter pour entendre tes récits, ce qui facilite certaines rencontres autrement inaccessibles.",
+      "source": "Guide des aventuriers de la Côte des Épées (2015)"
+    },
+    {
+      "type": "alias",
+      "backgroundSlug": "outlander-noa-63",
+      "sourceBackgroundSlug": "outlander-phb",
+      "source": "Attribution personnalisée confirmée par le MJ"
+    },
+    {
+      "type": "preserve",
+      "backgroundSlug": "archeologue",
+      "reason": "Aptitude déjà en production : Connaissances historiques. Ne pas modifier.",
+      "source": "Migration historique 20261223130000"
+    },
+    {
+      "type": "preserve",
+      "backgroundSlug": "captif-gobelin-argent-2015",
+      "reason": "Aptitude déjà en production : Connaisseur. Ne pas modifier.",
+      "source": "Migration historique 20261223130000"
+    },
+    {
+      "type": "preserve",
+      "backgroundSlug": "gardien-des-portails",
+      "reason": "Aptitude déjà en production : Imprégnation planaire. Ne pas modifier.",
+      "source": "Migration historique 20261223130000"
+    }
+  ]
+}
