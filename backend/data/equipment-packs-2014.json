@@ -1,0 +1,315 @@
+[
+  {
+    "importKey": "phb2014-pack-burglar",
+    "name": "Sac de cambrioleur",
+    "description": null,
+    "items": [
+      {
+        "importKey": "phb2014-gear-backpack",
+        "quantity": 1
+      },
+      {
+        "importKey": "phb2014-gear-ball-bearings",
+        "quantity": 1
+      },
+      {
+        "importKey": "phb2014-gear-string",
+        "quantity": 3
+      },
+      {
+        "importKey": "phb2014-gear-bell",
+        "quantity": 1
+      },
+      {
+        "importKey": "phb2014-gear-candle",
+        "quantity": 5
+      },
+      {
+        "importKey": "phb2014-gear-crowbar",
+        "quantity": 1
+      },
+      {
+        "importKey": "phb2014-gear-hammer",
+        "quantity": 1
+      },
+      {
+        "importKey": "phb2014-gear-piton",
+        "quantity": 10
+      },
+      {
+        "importKey": "phb2014-gear-lantern-hooded",
+        "quantity": 1
+      },
+      {
+        "importKey": "phb2014-gear-oil",
+        "quantity": 2
+      },
+      {
+        "importKey": "phb2014-gear-rations",
+        "quantity": 5
+      },
+      {
+        "importKey": "phb2014-gear-tinderbox",
+        "quantity": 1
+      },
+      {
+        "importKey": "phb2014-gear-waterskin",
+        "quantity": 1
+      },
+      {
+        "importKey": "phb2014-gear-rope-hempen",
+        "quantity": 15
+      }
+    ]
+  },
+  {
+    "importKey": "phb2014-pack-diplomat",
+    "name": "Sac de diplomate",
+    "description": null,
+    "items": [
+      {
+        "importKey": "phb2014-gear-chest",
+        "quantity": 1
+      },
+      {
+        "importKey": "phb2014-gear-case-map-or-scroll",
+        "quantity": 2
+      },
+      {
+        "importKey": "phb2014-gear-clothes-fine",
+        "quantity": 1
+      },
+      {
+        "importKey": "phb2014-gear-ink",
+        "quantity": 1
+      },
+      {
+        "importKey": "phb2014-gear-ink-pen",
+        "quantity": 1
+      },
+      {
+        "importKey": "phb2014-gear-lamp",
+        "quantity": 1
+      },
+      {
+        "importKey": "phb2014-gear-oil",
+        "quantity": 2
+      },
+      {
+        "importKey": "phb2014-gear-paper",
+        "quantity": 5
+      },
+      {
+        "importKey": "phb2014-gear-perfume",
+        "quantity": 1
+      },
+      {
+        "importKey": "phb2014-gear-sealing-wax",
+        "quantity": 1
+      },
+      {
+        "importKey": "phb2014-gear-soap",
+        "quantity": 1
+      }
+    ]
+  },
+  {
+    "importKey": "phb2014-pack-dungeoneer",
+    "name": "Sac d'exploration souterraine",
+    "description": null,
+    "items": [
+      {
+        "importKey": "phb2014-gear-backpack",
+        "quantity": 1
+      },
+      {
+        "importKey": "phb2014-gear-crowbar",
+        "quantity": 1
+      },
+      {
+        "importKey": "phb2014-gear-hammer",
+        "quantity": 1
+      },
+      {
+        "importKey": "phb2014-gear-piton",
+        "quantity": 10
+      },
+      {
+        "importKey": "phb2014-gear-torch",
+        "quantity": 10
+      },
+      {
+        "importKey": "phb2014-gear-tinderbox",
+        "quantity": 1
+      },
+      {
+        "importKey": "phb2014-gear-rations",
+        "quantity": 10
+      },
+      {
+        "importKey": "phb2014-gear-waterskin",
+        "quantity": 1
+      },
+      {
+        "importKey": "phb2014-gear-rope-hempen",
+        "quantity": 15
+      }
+    ]
+  },
+  {
+    "importKey": "phb2014-pack-entertainer",
+    "name": "Sac d'artiste",
+    "description": null,
+    "items": [
+      {
+        "importKey": "phb2014-gear-backpack",
+        "quantity": 1
+      },
+      {
+        "importKey": "phb2014-gear-bedroll",
+        "quantity": 1
+      },
+      {
+        "importKey": "phb2014-gear-clothes-costume",
+        "quantity": 2
+      },
+      {
+        "importKey": "phb2014-gear-candle",
+        "quantity": 5
+      },
+      {
+        "importKey": "phb2014-gear-rations",
+        "quantity": 5
+      },
+      {
+        "importKey": "phb2014-gear-waterskin",
+        "quantity": 1
+      },
+      {
+        "importKey": "phb2014-tool-disguise",
+        "quantity": 1
+      }
+    ]
+  },
+  {
+    "importKey": "phb2014-pack-explorer",
+    "name": "Sac d'explorateur",
+    "description": null,
+    "items": [
+      {
+        "importKey": "phb2014-gear-backpack",
+        "quantity": 1
+      },
+      {
+        "importKey": "phb2014-gear-bedroll",
+        "quantity": 1
+      },
+      {
+        "importKey": "phb2014-gear-mess-kit",
+        "quantity": 1
+      },
+      {
+        "importKey": "phb2014-gear-tinderbox",
+        "quantity": 1
+      },
+      {
+        "importKey": "phb2014-gear-torch",
+        "quantity": 10
+      },
+      {
+        "importKey": "phb2014-gear-rations",
+        "quantity": 10
+      },
+      {
+        "importKey": "phb2014-gear-waterskin",
+        "quantity": 1
+      },
+      {
+        "importKey": "phb2014-gear-rope-hempen",
+        "quantity": 15
+      }
+    ]
+  },
+  {
+    "importKey": "phb2014-pack-priest",
+    "name": "Sac d'ecclésiastique",
+    "description": null,
+    "items": [
+      {
+        "importKey": "phb2014-gear-backpack",
+        "quantity": 1
+      },
+      {
+        "importKey": "phb2014-gear-blanket",
+        "quantity": 1
+      },
+      {
+        "importKey": "phb2014-gear-candle",
+        "quantity": 10
+      },
+      {
+        "importKey": "phb2014-gear-tinderbox",
+        "quantity": 1
+      },
+      {
+        "importKey": "phb2014-gear-alms-box",
+        "quantity": 1
+      },
+      {
+        "importKey": "phb2014-gear-block-of-incense",
+        "quantity": 2
+      },
+      {
+        "importKey": "phb2014-gear-censer",
+        "quantity": 1
+      },
+      {
+        "importKey": "phb2014-gear-vestments",
+        "quantity": 1
+      },
+      {
+        "importKey": "phb2014-gear-rations",
+        "quantity": 2
+      },
+      {
+        "importKey": "phb2014-gear-waterskin",
+        "quantity": 1
+      }
+    ]
+  },
+  {
+    "importKey": "phb2014-pack-scholar",
+    "name": "Sac d'érudit",
+    "description": null,
+    "items": [
+      {
+        "importKey": "phb2014-gear-backpack",
+        "quantity": 1
+      },
+      {
+        "importKey": "phb2014-gear-book",
+        "quantity": 1
+      },
+      {
+        "importKey": "phb2014-gear-ink",
+        "quantity": 1
+      },
+      {
+        "importKey": "phb2014-gear-ink-pen",
+        "quantity": 1
+      },
+      {
+        "importKey": "phb2014-gear-parchment",
+        "quantity": 10
+      },
+      {
+        "importKey": "phb2014-gear-small-bag-of-sand",
+        "quantity": 1
+      },
+      {
+        "importKey": "phb2014-gear-small-knife",
+        "quantity": 1
+      }
+    ]
+  }
+]

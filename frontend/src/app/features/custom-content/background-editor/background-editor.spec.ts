@@ -10,7 +10,7 @@ describe('Background editor integrated in custom content', () => {
   let http: HttpTestingController;
   const base = '/api/reference/custom/backgrounds';
   const item: CustomBackground = { id: 8, origin: 'CUSTOM', mechanicsLocked: false, name: 'Vagabond des Brumes', slug: 'vagabond-des-brumes', description: 'Talisman', equipment: null,
-    featureName: null, featureDescription: null, personalityTraits: ['Calme', 'Curieux'], ideals: [], bonds: [], flaws: [],
+    personalityTraits: ['Calme', 'Curieux'], ideals: [], bonds: [], flaws: [],
     proficiencyRules: [{ id: 12, label: 'Compétences', choiceCount: 0, optionIds: [1, 2, 3] }], languageRules: [] };
   const root = (): HTMLElement => fixture.nativeElement;
   async function settle() { fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges(); }

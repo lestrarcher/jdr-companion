@@ -11,7 +11,7 @@ use Symfony\Component\HttpKernel\Exception\{BadRequestHttpException, ConflictHtt
 
 final class CustomReferenceBackgroundService
 {
-    private const TEXT = ['name' => 'name', 'slug' => 'slug', 'description' => 'description', 'equipment' => 'equipment', 'featureName' => 'feature_name', 'featureDescription' => 'feature_description'];
+    private const TEXT = ['name' => 'name', 'slug' => 'slug', 'description' => 'description', 'equipment' => 'equipment'];
     private const LISTS = ['personalityTraits' => 'personality_traits', 'ideals' => 'ideals', 'bonds' => 'bonds', 'flaws' => 'flaws'];
     private const RULES = [
         'proficiencyRules' => ['proficiency_grant_rule', 'proficiency_grant_rule_option', 'proficiency_definition'],
@@ -77,6 +77,16 @@ final class CustomReferenceBackgroundService
             return $this->db->transactional(function () use ($id, $payload, $owner,$official): array {
                 if ($id !== null) $this->row($id, $owner, true,$official);
                 $this->lock();
+                // Older clients may send the former snapshot; do not silently overwrite
+                // canonical feature definitions or silently discard edited text.
+                foreach (['featureName' => 'feature_name', 'featureDescription' => 'feature_description'] as $field => $column) {
+                    if (!array_key_exists($field, $payload)) continue;
+                    $legacy = $id === null ? null : $this->db->fetchOne('SELECT '.$column.' FROM character_background WHERE id = ?', [$id]);
+                    if ($payload[$field] !== $legacy && !($payload[$field] === '' && $legacy === null)) {
+                        throw new BadRequestHttpException('Les aptitudes sont désormais gérées dans les capacités et leurs attributions. Actualisez votre interface.');
+                    }
+                    unset($payload[$field]);
+                }
                 $current = $id === null ? array_fill_keys(array_keys(self::TEXT), null) + array_fill_keys([...array_keys(self::LISTS), ...array_keys(self::RULES)], [])
                     : $this->get($id, $owner,$official);
                 if (array_diff(array_keys($payload), [...array_keys(self::TEXT), ...array_keys(self::LISTS), ...array_keys(self::RULES)])) throw new BadRequestHttpException('Champ inconnu ou interdit.');
@@ -90,7 +100,6 @@ final class CustomReferenceBackgroundService
                 }
                 if (!$data['name'] || mb_strlen($data['name']) > 120) throw new BadRequestHttpException('Nom requis, 120 caractères maximum.');
                 if (!$data['slug'] || strlen($data['slug']) > 80 || !preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/D', $data['slug'])) throw new BadRequestHttpException('Slug invalide.');
-                if ($data['featureName'] !== null && mb_strlen($data['featureName']) > 120) throw new BadRequestHttpException('Nom d’aptitude trop long.');
                 foreach (self::LISTS as $field => $column) {
                     if (!is_array($data[$field]) || !array_is_list($data[$field]) || count($data[$field]) > 100) throw new BadRequestHttpException('Liste narrative invalide : '.$field);
                     foreach ($data[$field] as &$text) {
@@ -210,7 +219,7 @@ final class CustomReferenceBackgroundService
             $this->row($id, $owner, true,$official);
             $this->lock();
             $record = $this->get($id, $owner,$official);
-            if ($record['mechanicsLocked']) throw new ConflictHttpException('Cet historique est utilisé ou possède des dépendances protégées.');
+            if ($record['mechanicsLocked'] || $this->db->fetchOne('SELECT 1 FROM character_feature_rule WHERE character_background_id = ? LIMIT 1', [$id])) throw new ConflictHttpException('Cet historique est utilisé ou possède des dépendances protégées.');
             $this->db->delete('character_background', ['id' => $id]);
         });
     }

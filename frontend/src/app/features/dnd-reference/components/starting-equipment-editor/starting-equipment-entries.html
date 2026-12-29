@@ -1,0 +1,164 @@
+@if (readOnly()) {
+  <div class="summary-list">
+    @for (entry of entries(); track entry.key) {
+      @switch (entry.type) {
+        @case ('item') {
+          <div class="summary-row"><span>{{ itemLabel(entry.itemId) }}</span><span class="quantity">× {{ entry.quantity }}</span></div>
+        }
+        @case ('currency') {
+          <div class="summary-row"><span>Monnaie</span><strong class="quantity">{{ money(entry.amountCopper) }}</strong></div>
+        }
+        @case ('pack') {
+          <div class="summary-row">
+            <details><summary>{{ packName(entry.packId) }}</summary>
+              <ul class="pack-content">
+                @for (line of packItems(entry.packId); track line.itemId) {
+                  <li>{{ itemLabel(line.itemId) }} <span class="quantity">× {{ line.quantity * entry.quantity }}</span></li>
+                } @empty { <li>Contenu indisponible.</li> }
+              </ul>
+            </details>
+            <span class="quantity">× {{ entry.quantity }}</span>
+          </div>
+        }
+        @case ('item-choice') {
+          <div class="summary-row">
+            <details><summary>{{ entry.selectionCount }} objet(s) au choix</summary>
+              <ul>@for (id of entry.candidateIds; track id) { <li>{{ itemLabel(id) }}</li> }</ul>
+              <small>{{ entry.allowDuplicates ? 'Répétitions autorisées' : 'Sans répétition' }}</small>
+            </details>
+            <span class="quantity">× {{ entry.quantity }} / choix</span>
+          </div>
+        }
+        @case ('catalogue-choice') {
+          <div class="summary-row">
+            <div><strong>{{ entry.selectionCount }} sélection(s) dans le catalogue</strong>
+              <p class="muted">{{ criteriaLabel(entry) }} · {{ entry.allowDuplicates ? 'Répétitions autorisées' : 'Sans répétition' }}</p>
+            </div>
+            <span class="quantity">× {{ entry.quantity }} / choix</span>
+          </div>
+        }
+      }
+    } @empty { <p class="muted">Aucun équipement fixe.</p> }
+  </div>
+} @else {
+<div class="entry-list">
+  @for (entry of entries(); track entry.key; let i = $index) {
+    <article class="entry-card">
+      <div class="entry-header">
+        <label class="field grow">
+          <span>Type d’équipement</span>
+          <select [ngModel]="entry.type" (ngModelChange)="changeType(i, $event)" [disabled]="readOnly()">
+            @for (type of entryTypes; track type.value) { <option [value]="type.value">{{ type.label }}</option> }
+          </select>
+        </label>
+        @if (!readOnly()) {
+          <div class="row-actions">
+            <button type="button" class="secondary" aria-label="Monter l’entrée" (click)="move(i, -1)" [disabled]="i === 0">↑</button>
+            <button type="button" class="secondary" aria-label="Descendre l’entrée" (click)="move(i, 1)" [disabled]="i === entries().length - 1">↓</button>
+            <button type="button" class="secondary danger" (click)="remove(i)">Retirer</button>
+          </div>
+        }
+      </div>
+      @switch (entry.type) {
+        @case ('item') {
+          @if (readOnly()) { <p>{{ itemName(entry.itemId) }}</p> }
+          @else {
+            <label class="field">Objet
+              <app-reference-picker [options]="itemOptions()" label="Objet accordé" [(ngModel)]="entry.itemId" />
+            </label>
+            @if (entry.itemId !== null && itemName(entry.itemId).startsWith('Objet indisponible')) { <p class="error">{{ itemName(entry.itemId) }}</p> }
+          }
+        }
+        @case ('pack') {
+          @if (readOnly()) { <p>{{ packName(entry.packId) }}</p> }
+          @else {
+            <label class="field">Pack
+              <app-reference-picker [options]="packOptions()" label="Sac d’équipement" [(ngModel)]="entry.packId" />
+            </label>
+          }
+          @if (packItems(entry.packId).length) {
+            <details><summary>Contenu du pack</summary>
+              <ul>
+                @for (line of packItems(entry.packId); track line.itemId) {
+                  <li>{{ itemName(line.itemId) }} × {{ line.quantity }}</li>
+                }
+              </ul>
+            </details>
+          } @else if (entry.packId !== null) { <p class="error">{{ packName(entry.packId) }}</p> }
+        }
+        @case ('currency') {
+          <label class="field">Montant en pièces de cuivre (1 po = 100 pc)
+            <input type="number" min="1" max="2147483647" step="1" [(ngModel)]="entry.amountCopper" [disabled]="readOnly()" />
+          </label>
+          <small>{{ entry.amountCopper / 100 }} po</small>
+        }
+        @case ('item-choice') {
+          <span class="field-label">Objets autorisés</span>
+          <ul class="candidate-list">
+            @for (id of entry.candidateIds; track $index; let j = $index) {
+              <li><span>{{ itemName(id) }}</span>
+                @if (!readOnly()) { <button type="button" class="secondary" (click)="removeCandidate(entry, j)">Retirer</button> }
+              </li>
+            } @empty { <li>Aucun candidat</li> }
+          </ul>
+          @if (!readOnly()) {
+            <app-reference-picker [options]="itemOptions()" label="Ajouter un objet autorisé"
+              [ngModel]="null" #candidateModel="ngModel" (ngModelChange)="addCandidate(entry, $event, candidateModel)" />
+          }
+        }
+        @case ('catalogue-choice') {
+          <div class="fields">
+            <label class="field">Catégorie
+              <select [ngModel]="entry.category" (ngModelChange)="categoryChanged(entry, $event)" [disabled]="readOnly()">
+                @for (category of categories; track category[0]) { <option [value]="category[0]">{{ category[1] }}</option> }
+              </select>
+            </label>
+            <label class="field">Magique
+              <select [(ngModel)]="entry.magical" [disabled]="readOnly()">
+                <option [ngValue]="null">Tous</option><option [ngValue]="false">Non magique</option><option [ngValue]="true">Magique</option>
+              </select>
+            </label>
+            @if (entry.category === 'weapon') {
+              <label class="field">Groupe d’armes
+                <select [(ngModel)]="entry.weaponGroup" [disabled]="readOnly()">
+                  <option [ngValue]="null">Tous</option><option value="simple-weapons">Armes courantes</option><option value="martial-weapons">Armes de guerre</option>
+                </select>
+              </label>
+              <label class="field">Mode
+                <select [(ngModel)]="entry.weaponMode" [disabled]="readOnly()">
+                  <option [ngValue]="null">Tous</option><option value="melee">Mêlée</option><option value="ranged">Distance</option>
+                </select>
+              </label>
+            }
+            @if (entry.category === 'armor') {
+              <label class="field">Type d’armure
+                <select [(ngModel)]="entry.armorType" [disabled]="readOnly()">
+                  <option [ngValue]="null">Toutes</option><option value="light">Légère</option><option value="medium">Intermédiaire</option><option value="heavy">Lourde</option>
+                </select>
+              </label>
+            }
+          </div>
+          <small>Le catalogue sera filtré à la création du personnage. Pour les outils et instruments, utilise une liste d’objets au choix.</small>
+        }
+      }
+      @if (entry.type !== 'currency') {
+        <div class="fields">
+          <label class="field">{{ entry.type === 'item-choice' || entry.type === 'catalogue-choice' ? 'Quantité par sélection' : 'Quantité' }}
+            <input type="number" min="1" max="9999" step="1" [(ngModel)]="entry.quantity" [disabled]="readOnly()" />
+          </label>
+          @if (entry.type === 'item-choice' || entry.type === 'catalogue-choice') {
+            <label class="field">Nombre de sélections
+              <input type="number" min="1" max="100" step="1" [(ngModel)]="entry.selectionCount" [disabled]="readOnly()" />
+            </label>
+            <label class="check"><input type="checkbox" [(ngModel)]="entry.allowDuplicates" [disabled]="readOnly()" /> Même objet plusieurs fois</label>
+          }
+        </div>
+      }
+    </article>
+  } @empty { <p class="muted">Aucune entrée.</p> }
+  @if (!readOnly()) {
+    <button type="button" class="secondary add-button" (click)="add()">+ Ajouter un équipement</button>
+  }
+</div>
+
+}

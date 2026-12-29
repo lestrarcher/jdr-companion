@@ -171,7 +171,13 @@ final class CharacterBuildTest extends TestCase
         self::assertSame($before, $this->legacyRows(true), 'Both migrations preserve every legacy value and identifier.');
         $validator = new SchemaValidator($this->em);
         self::assertSame([], $validator->validateMapping());
-        self::assertSame([], (new SchemaTool($this->em))->getUpdateSchemaSql($this->em->getMetadataFactory()->getAllMetadata()), 'Migrated schema must match Doctrine metadata.');
+        // This historical test stops before the feature-choice scope migration
+        // (Version20261223040000), which introduces the composite unique index.
+        self::assertSame(
+            ['CREATE UNIQUE INDEX uniq_build_character ON character_build (id, character_id)'],
+            (new SchemaTool($this->em))->getUpdateSchemaSql($this->em->getMetadataFactory()->getAllMetadata()),
+            'Only the later feature-choice scope index may be missing.',
+        );
         $reloaded = $this->em->find(Character::class, $character->getId());
         self::assertSame($reloaded->getDefaultBuild(), $reloaded->getActiveBuild());
         self::assertSame($reloaded->getDefaultBuild(), $reloaded->getPhysicalReferenceBuild());

@@ -63,6 +63,7 @@ export class FeatureRuleManager {
 
   protected readonly classes = signal<ClassReference[]>([]);
   protected readonly races = signal<RaceReference[]>([]);
+  protected readonly backgrounds = signal<SourceOption[]>([]);
   protected readonly feats = signal<FeatReference[]>([]);
   protected readonly subclasses = signal<SubclassReference[]>([]);
   protected readonly features = signal<CharacterFeatureDefinition[]>([]);
@@ -322,6 +323,7 @@ export class FeatureRuleManager {
 
   protected sourceTypeChanged(): void {
     this.form.sourceId = null;
+    if (this.form.sourceType === 'background') this.form.unlockLevel = 1;
     this.sourceChanged();
   }
 
@@ -343,6 +345,7 @@ protected resetFilters(): void {
       class: 'Classe',
       subclass: 'Sous-classe',
       race: 'Race',
+      background: 'Historique',
       feat: 'Don',
       progression: 'Progression',
       beast: 'Créature',
@@ -369,11 +372,13 @@ protected resetFilters(): void {
       features: this.featureApi.getFeatures(),
       rules: this.featureApi.getRules(),
       progressions: this.referenceApi.getProgressions(),
+      backgrounds: this.referenceApi.getBackgrounds(),
       beasts: this.http.get<BeastApiResponse>(`/api/dnd/beast-features/scope/${this.beastScope}`),
     }).subscribe({
       next: result => {
         this.classes.set(this.sortByName(result.reference.classes));
         this.races.set(this.sortByName(result.reference.races));
+        this.backgrounds.set(this.sortByName(result.backgrounds.backgrounds.map(item => ({id:item.id, name:item.name, custom:item.origin === 'CUSTOM'}))));
         this.feats.set(this.sortByName(result.reference.feats));
         this.progressions.set(this.sortByName(result.progressions.progressions));
         this.subclasses.set(
@@ -417,6 +422,9 @@ protected resetFilters(): void {
           id: item.id, custom: item.custom,
           name: item.name,
         }));
+
+      case 'background':
+        return this.backgrounds();
 
       case 'feat':
         return this.feats().map(item => ({

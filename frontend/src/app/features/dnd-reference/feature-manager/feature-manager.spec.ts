@@ -23,7 +23,7 @@ describe('Unified reference navigation', () => {
         { provide: ActivatedRoute, useValue: { snapshot: { data: { referenceScope: context } } } }] });
       const http = TestBed.inject(HttpTestingController);
       const fixture = TestBed.createComponent(FeatureManager);
-      const responses = { classes: [], subclasses: [], feats: [], races: [], abilities: [], hitDice: [], spellcastingProgressions: [],
+      const responses = { sources: [], configurations: [], packs: [], tables: [], classes: [], subclasses: [], feats: [], races: [], abilities: [], hitDice: [], spellcastingProgressions: [],
         progressions: [], features: [], resources: [], rules: [], activationTypes: [], rechargeTypes: [], maximumTypes: [],
         campaigns: [], beasts: [], links: [], items: [], canEdit: false, canManage: admin, canUpload: true, hasMore: false, backgrounds: [], proficiencies: [], languages: [], spells: [], schools: [], total: 0, page: 1, pageSize: 25 };
       const seen = new Set<string>();
@@ -31,7 +31,7 @@ describe('Unified reference navigation', () => {
         fixture.detectChanges();
         for (const request of http.match(() => true)) {
           expect(request.request.method).toBe('GET');
-          if (request.request.url !== '/api/reference/icons' && request.request.url !== '/api/public/reference/common-action-icons' && !request.request.url.includes('/temporary-effects/editor') && request.request.url !== '/api/campaigns' && !request.request.url.startsWith('/api/dnd/beast-features')) expect(request.request.url).toMatch(new RegExp(`^/api/reference/${scope}/`));
+          if (request.request.url !== '/api/reference/icons' && request.request.url !== '/api/public/reference/common-action-icons' && !request.request.url.includes('/starting-trinkets/editor') && !request.request.url.includes('/starting-equipment/editor') && !request.request.url.includes('/temporary-effects/editor') && request.request.url !== '/api/campaigns' && !request.request.url.startsWith('/api/dnd/beast-features')) expect(request.request.url).toMatch(new RegExp(`^/api/reference/${scope}/`));
           seen.add(request.request.url);
           request.flush(request.request.url.endsWith('/classes/editor') ? { ...responses, classes: [
             { id: 10, name: 'Classe officielle test', slug: 'official-test', custom: false, origin: 'OFFICIAL', hitDie: 8, subclassSelectionLevel: 3, spellcastingProgression: 'none', editable: admin },
@@ -42,9 +42,9 @@ describe('Unified reference navigation', () => {
       }
       await flush();
       const tabs = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('.manager-tabs button'));
-      expect(tabs).toHaveLength(context === 'official' ? 15 : 14);
+      expect(tabs).toHaveLength(context === 'official' ? 17 : 16);
       expect(fixture.nativeElement.querySelectorAll('.manager-tabs__assignments button')).toHaveLength(1);
-      expect(fixture.nativeElement.querySelectorAll('.manager-tabs__catalogue button')).toHaveLength(context === 'official' ? 14 : 13);
+      expect(fixture.nativeElement.querySelectorAll('.manager-tabs__catalogue button')).toHaveLength(context === 'official' ? 16 : 15);
       for (const tab of tabs) {
         if (['Équipement','Bestiaire'].includes(tab.querySelector('strong')?.textContent ?? '')) continue;
         tab.click(); await flush();
@@ -60,6 +60,8 @@ describe('Unified reference navigation', () => {
       }
       expect(seen.has(`/api/reference/${scope}/backgrounds`)).toBe(true);
       expect(seen.has(`/api/reference/${scope}/spells`)).toBe(true);
+      expect(seen.has(`/api/reference/${context}/starting-equipment/editor`)).toBe(true);
+      expect(seen.has(`/api/reference/${context}/starting-trinkets/editor`)).toBe(true);
       http.verify(); fixture.destroy();
     });
   }

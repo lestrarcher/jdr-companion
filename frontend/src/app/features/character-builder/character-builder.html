@@ -44,6 +44,14 @@
         }
       </div>
 
+      @if (createdEquipment(); as equipment) {
+        <p>Équipement attribué : {{ equipment.items.length }} référence(s) · {{ startingMoney(equipment.amountCopper) }}
+          @if (equipment.trinkets?.length) { · {{ equipment.trinkets?.length }} babiole(s) ou objet(s) personnel(s) }</p>
+        @if (equipment.manualBackground || equipment.deferredRequirements.length) {
+          <p>Des éléments restent à gérer manuellement par le MJ.</p>
+        }
+      }
+
       @if (character.resources.length > 0) {
         <div class="result-resources">
           @for (resource of character.resources; track resource.slug) {
@@ -64,24 +72,40 @@
       <nav class="builder-steps" aria-label="Étapes de création">
         <span [class.active]="currentStep() === 1">1. Identité et caractéristiques</span>
         <span [class.active]="currentStep() === 2">2. Maîtrises et langues</span>
+        <span [class.active]="currentStep() === 3">3. Équipement de départ</span>
       </nav>
 
       @if (currentStep() === 1) {
         <app-character-builder-identity [vm]="this" />
       } @else {
-        <app-character-builder-training [vm]="this" />
-        @if (options() && !optionsLoading()) {
-          <app-character-feature-choices [load]="loadFeatures()" [disabled]="submitting()" (changed)="featureChanged($event)" />
+        <div class="training-content" [hidden]="currentStep() !== 2">
+          <app-character-builder-training [vm]="this" />
+          @if (options()) {
+            <app-character-feature-choices [load]="loadFeatures()" [disabled]="submitting() || optionsLoading()" (changed)="featureChanged($event)" />
+          }
+        </div>
+        @if (currentStep() === 3) {
+          <app-character-builder-equipment
+            [preview]="equipmentPreview()"
+            [hasBackground]="form.controls.backgroundId.value > 0"
+            [loading]="equipmentLoading()"
+            [error]="equipmentError()"
+            [disabled]="submitting()"
+            (changed)="equipmentChanged($event)"
+            (retry)="refreshEquipmentOptions()" />
         }
       }
 
-      <footer class="form-actions">
+      <footer class="builder-actions">
         @if (currentStep() === 1) {
           <a class="secondary-button" [routerLink]="['/campaigns', campaignId]">Annuler</a>
           <button type="button" (click)="nextStep()">Suivant : maîtrises et langues</button>
+        } @else if (currentStep() === 2) {
+          <button type="button" class="secondary-button" [disabled]="submitting()" (click)="previousStep()">Retour</button>
+          <button type="button" [disabled]="submitting() || !trainingComplete() || !featuresComplete()" (click)="nextStep()">Suivant : équipement de départ</button>
         } @else {
-          <button type="button" class="secondary-button" (click)="previousStep()">Retour</button>
-          <button type="button" [disabled]="submitting() || !trainingComplete() || !featuresComplete()" (click)="submit()">
+          <button type="button" class="secondary-button" [disabled]="submitting()" (click)="previousStep()">Retour</button>
+          <button type="button" [disabled]="submitting() || equipmentLoading() || !equipmentComplete() || !trainingComplete() || !featuresComplete()" (click)="submit()">
             {{ submitting() ? 'Création en cours…' : 'Créer le personnage niveau 1' }}
           </button>
         }

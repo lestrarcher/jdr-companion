@@ -1,0 +1,69 @@
+[
+  {
+    "sourceSlug": "witchlight-hand-wbtw",
+    "key": "feywild-trinkets",
+    "kind": "trinket",
+    "tableKey": "feywild",
+    "selectionCount": 1,
+    "mode": "roll",
+    "allowDuplicates": true
+  },
+  {
+    "sourceSlug": "feylost-wbtw",
+    "key": "feywild-trinkets",
+    "kind": "trinket",
+    "tableKey": "feywild",
+    "selectionCount": 3,
+    "mode": "roll",
+    "allowDuplicates": true
+  },
+  {
+    "sourceSlug": "haunted-one-cos",
+    "key": "gothic-trinket",
+    "kind": "trinket",
+    "tableKey": "horror",
+    "selectionCount": 1,
+    "mode": "choose-or-roll",
+    "allowDuplicates": false
+  },
+  {
+    "sourceSlug": "investigator-vrgr",
+    "key": "evidence",
+    "kind": "trinket-or-personal-item",
+    "tableKey": "horror",
+    "selectionCount": 1,
+    "mode": "choose-personal-or-roll",
+    "allowDuplicates": false
+  },
+  {
+    "sourceSlug": "sailor-phb",
+    "key": "lucky-charm",
+    "kind": "trinket-or-personal-item",
+    "tableKey": "general",
+    "selectionCount": 1,
+    "mode": "choose-personal-or-roll",
+    "allowDuplicates": false
+  },
+  {
+    "sourceSlug": "urchin-phb",
+    "key": "pet-mouse",
+    "kind": "companion",
+    "selectionCount": 1,
+    "companion": "mouse",
+    "magical": false
+  },
+  {
+    "sourceSlug": "inheritor-scag",
+    "key": "inheritance",
+    "kind": "gm-defined-item",
+    "selectionCount": 1
+  },
+  {
+    "sourceSlug": "uthgardt-tribe-member-scag",
+    "key": "tribal-mark",
+    "kind": "item-or-narrative-mark",
+    "selectionCount": 1,
+    "item": "phb2014-gear-tribal-token",
+    "narrativeAlternative": "tattoo"
+  }
+]

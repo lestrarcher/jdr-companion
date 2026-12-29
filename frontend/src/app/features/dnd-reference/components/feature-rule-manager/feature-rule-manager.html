@@ -42,6 +42,7 @@
           <option value="class">Classe</option>
           <option value="subclass">Sous-classe</option>
           <option value="race">Race</option>
+          <option value="background">Historique</option>
           <option value="feat">Don</option>
           <option value="progression">Progression</option>
           <option value="beast">Créature</option>
@@ -56,6 +57,8 @@
       <div class="compact-grid">
         @if (form.sourceType === 'beast') {
           <p class="inline-empty">Les capacités animales sont disponibles pendant la transformation, sans niveau de déblocage.</p>
+        } @else if (form.sourceType === 'background') {
+          <p class="inline-empty">Disponible dès la création du personnage.</p>
         } @else if (form.sourceType === 'progression') {
           <label class="field">
             <span>Seuil de déblocage</span>
@@ -104,6 +107,8 @@
             {{ rule.sourceName }} ·
             @if (rule.sourceType === 'beast') {
               forme animale
+            } @else if (rule.sourceType === 'background') {
+              Dès la création
             } @else if (rule.sourceType === 'progression') {
               seuil {{ rule.progressionThreshold }}
             } @else {
@@ -191,6 +196,7 @@
           <option value="class">Classes</option>
           <option value="subclass">Sous-classes</option>
           <option value="race">Races</option>
+          <option value="background">Historiques</option>
           <option value="feat">Dons</option>
           <option value="progression">Progression</option>
           <option value="beast">Créatures</option>
@@ -255,6 +261,8 @@
               <span class="rule-card__details">
                 @if (rule.sourceType === 'beast') {
                   Forme animale
+                } @else if (rule.sourceType === 'background') {
+                  Dès la création
                 } @else if (rule.sourceType === 'progression') {
                   Seuil {{ rule.progressionThreshold }}
                 } @else {

@@ -177,7 +177,7 @@ export interface CharacterFeatureSummary {
   activationType: string;
   visible: boolean;
   custom: boolean;
-  sourceType: 'class' | 'subclass' | 'race' | 'feat' | 'progression' | 'character';
+  sourceType: 'class' | 'subclass' | 'race' | 'background' | 'feat' | 'progression' | 'character';
   sourceId: number;
   ruleId?: number;
   progressionThreshold?: number | null;
