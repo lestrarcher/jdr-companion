@@ -20,9 +20,9 @@ final readonly class FeatureChoiceReader
 
     public static function isBuildScoped(CharacterFeatureRule $rule): bool
     {
-        $sources = [$rule->getCharacterClass(), $rule->getCharacterSubclass(), $rule->getFeat(), $rule->getCharacterRace(), $rule->getProgressionDefinition()];
+        $sources = [$rule->getCharacterClass(), $rule->getCharacterSubclass(), $rule->getFeat(), $rule->getCharacterBackground(), $rule->getCharacterRace(), $rule->getProgressionDefinition()];
         if (count(array_filter($sources)) !== 1) throw new \DomainException('Provenance du choix ambiguë : portée explicite requise.');
-        return $sources[0] !== null || $sources[1] !== null || $sources[2] !== null;
+        return $sources[0] !== null || $sources[1] !== null || $sources[2] !== null || $sources[3] !== null;
     }
 
     /** Automatic option rules become choice-only; preserve explicitly snapshotted legacy rights until GM repair. */

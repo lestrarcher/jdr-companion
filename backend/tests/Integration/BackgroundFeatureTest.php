@@ -109,4 +109,86 @@ final class BackgroundFeatureTest extends TestCase
         $this->expectException(BadRequestHttpException::class);
         $editor->create(array_replace($payload, ['unlockLevel'=>2]), $owner);
     }
+
+    public function testExplicitBackgroundResolutionAndAbilityEffectsPreserveActiveBuild(): void
+    {
+        $owner = (new User())->setEmail('explicit-background@example.invalid')->setPassword('unused');
+        $campaign = new Campaign($owner, 'explicit-background', 'Explicit background');
+        $hero = new Character($campaign, 'hero', 'Hero', Character::TYPE_PLAYER);
+        $first = $hero->getDefaultBuild();
+        $second = new \App\Entity\CharacterBuild($hero, 'Second');
+        $empty = new \App\Entity\CharacterBuild($hero, 'No background');
+        $official = new CharacterBackground('explicit-official', 'Official');
+        $personal = CharacterBackground::forOwner($owner, 'explicit-personal', 'Personal');
+        $first->setBackground($official);
+        $second->setBackground($personal);
+        $race = new \App\Entity\CharacterRace('explicit-race', 'Race');
+        $hero->setRace($race);
+        $progression = new \App\Entity\ProgressionDefinition('explicit-progression', 'Progression');
+        $assignment = new \App\Entity\CharacterProgression($hero, $progression);
+        $hero->addProgression($assignment);
+        foreach ([$owner, $campaign, $hero, $official, $personal, $race, $progression, $assignment] as $entity) $this->em->persist($entity);
+        $rules = [];
+        foreach (['official'=>2, 'personal'=>-3, 'race'=>1, 'progression'=>1] as $key => $value) {
+            $feature = new CharacterFeatureDefinition('explicit-'.$key, $key);
+            $feature->configureAbilityScoreEffects([['key'=>'wisdom', 'label'=>$key, 'ability'=>'wisdom', 'value'=>$value]]);
+            $rule = match ($key) {
+                'official' => CharacterFeatureRule::forBackground($feature, $official),
+                'personal' => CharacterFeatureRule::forBackground($feature, $personal),
+                'race' => CharacterFeatureRule::forRace($feature, $race),
+                'progression' => CharacterFeatureRule::forProgression($feature, $progression, 1),
+            };
+            if ($key === 'personal') foreach ([$feature, $rule] as $reference) {
+                (new \ReflectionProperty($reference, 'origin'))->setValue($reference, \App\Enum\ReferenceOrigin::Custom);
+                (new \ReflectionProperty($reference, 'owner'))->setValue($reference, $owner);
+            }
+            $this->em->persist($feature); $this->em->persist($rule);
+            $rules[$key] = $rule;
+        }
+        $hero->addClassLevel(new \App\Entity\CharacterClassLevel($hero, new \App\Entity\CharacterClass('explicit-class', 'Class', 8, 3), 1));
+        $this->em->persist($hero->getClassLevels()->first()->getCharacterClass());
+        foreach ([$first, $second, $empty] as $build) $build->getAbilityScore(\App\Enum\Ability::Wisdom)->setBaseValue(10);
+        $this->em->flush();
+        $resolver = new CharacterFeatureResolver($this->em->getRepository(CharacterFeatureRule::class), $this->em);
+        $calculator = new \App\Service\CharacterAbilityCalculator($resolver);
+        $values = ['explicit-progression'=>1];
+        $before = $this->db->fetchAllAssociative('SELECT * FROM character_build ORDER BY id');
+        foreach ([[$first, 'official', 14], [$second, 'personal', 9], [$empty, null, 12]] as [$build, $key, $score]) {
+            $resolved = $resolver->resolve($hero, $values, $build);
+            foreach (['official', 'personal'] as $candidate) self::assertSame($key === $candidate, isset($resolved['explicit-'.$candidate]));
+            foreach ([$resolver->applicableRules($hero, $values, build: $build), $resolver->acquisitionRules($hero, build: $build)] as $applicable) {
+                foreach (['official', 'personal'] as $candidate) self::assertSame($key === $candidate, in_array($rules[$candidate], $applicable, true));
+            }
+            self::assertSame($score, $calculator->calculate($hero, \App\Enum\Ability::Wisdom, progressionValues: $values, build: $build)->effectiveValue);
+            self::assertSame($first, $hero->getActiveBuild());
+        }
+        self::assertSame(14, $calculator->calculate($hero, \App\Enum\Ability::Wisdom, progressionValues: $values)->effectiveValue);
+        // A projection cache for the active build must not contaminate the inactive calculation.
+        \App\Dto\CharacterFeatureReadContext::read($hero, $values, $resolver, function ($context) use ($calculator, $hero, $second, $values): array {
+            self::assertSame(9, $calculator->calculate($hero, \App\Enum\Ability::Wisdom, progressionValues: $values, featureContext: $context, build: $second)->effectiveValue);
+            return [];
+        });
+        $this->em->flush();
+        self::assertSame($before, $this->db->fetchAllAssociative('SELECT * FROM character_build ORDER BY id'));
+
+        $strangerOwner = (new User())->setEmail('explicit-stranger@example.invalid')->setPassword('unused');
+        $strangerCampaign = new Campaign($strangerOwner, 'stranger', 'Stranger');
+        $stranger = new Character($strangerCampaign, 'stranger', 'Stranger', Character::TYPE_PLAYER);
+        foreach ([$strangerOwner, $strangerCampaign, $stranger] as $entity) $this->em->persist($entity);
+        $this->em->flush();
+        $stranger->getDefaultBuild()->setBackground($personal);
+        self::assertSame([], $resolver->resolve($stranger, build: $stranger->getDefaultBuild()));
+        $stranger->getDefaultBuild()->setBackground($official);
+        self::assertArrayHasKey('explicit-official', $resolver->resolve($stranger, build: $stranger->getDefaultBuild()));
+        foreach (['resolve', 'applicableRules', 'acquisitionRules'] as $method) {
+            try {
+                $resolver->$method($hero, build: $stranger->getDefaultBuild());
+                self::fail('A foreign build must be rejected by '.$method);
+            } catch (\InvalidArgumentException) {
+                self::assertSame($first, $hero->getActiveBuild());
+            }
+        }
+        $this->expectException(\InvalidArgumentException::class);
+        $calculator->calculate($hero, \App\Enum\Ability::Wisdom, build: $stranger->getDefaultBuild());
+    }
 }

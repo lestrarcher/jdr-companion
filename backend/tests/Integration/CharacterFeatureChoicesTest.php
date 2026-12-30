@@ -1289,6 +1289,93 @@ final class CharacterFeatureChoicesTest extends TestCase
         $this->service->applyLevel($this->character, $level, $this->service->preview($this->character), [$this->selection('c') + ['replacesKey'=>$foreignKey]]);
     }
 
+    public function testBackgroundChoicesLegacyRightsAndReplacementsAreBuildScoped(): void
+    {
+        $background = new \App\Entity\CharacterBackground('choices-background', 'Background');
+        $first = $this->character->getDefaultBuild();
+        $second = new \App\Entity\CharacterBuild($this->character, 'Second');
+        foreach ([$first, $second] as $build) $build->setBackground($background);
+        $rule = CharacterFeatureRule::forBackground($this->features['source'], $background);
+        $legacyRule = CharacterFeatureRule::forBackground($this->features['a'], $background);
+        $this->em->persist($background); $this->em->persist($rule); $this->em->persist($legacyRule); $this->em->flush();
+        $this->db->update('feature_choice_grant', ['rule_id'=>$rule->getId()], ['key'=>'first']);
+        $this->db->insert('feature_choice_rule_gate', ['rule_id'=>$legacyRule->getId(), 'group_key'=>'family']);
+        foreach ([$first, $second] as $build) $this->db->insert('feature_choice_legacy_rule', [
+            'character_id'=>$this->character->getId(), 'rule_id'=>$legacyRule->getId(), 'build_id'=>$build->getId(),
+        ]);
+        $reader = new FeatureChoiceReader($this->em);
+        self::assertTrue(FeatureChoiceReader::isBuildScoped($rule));
+        self::assertCount(1, $reader->legacyAttributions($this->character, $second));
+        $firstView = $this->save([$this->selection('a')]);
+        $firstFingerprint = $firstView['fingerprint'];
+        $firstHistory = $firstView['history'];
+        self::assertSame([], $reader->legacyAttributions($this->character, $first));
+        self::assertCount(1, $reader->legacyAttributions($this->character, $second));
+        $secondBefore = $this->service->preview($this->character, $second);
+        self::assertNotSame($firstFingerprint, $secondBefore['fingerprint']);
+        $secondView = $this->service->regularize($this->character, $this->owner, $secondBefore['fingerprint'], [$this->selection('b')], 'Background choice', build: $second);
+        self::assertSame([], $reader->legacyAttributions($this->character, $second));
+        self::assertSame($firstFingerprint, $this->service->preview($this->character, $first)['fingerprint']);
+        self::assertSame($firstHistory, $this->service->preview($this->character, $first)['history']);
+        self::assertArrayHasKey('a', $this->resolver->resolve($this->character));
+        self::assertArrayNotHasKey('b', $this->resolver->resolve($this->character));
+        self::assertArrayHasKey('b', $this->resolver->resolve($this->character, build: $second));
+        self::assertArrayNotHasKey('a', $this->resolver->resolve($this->character, build: $second));
+        $old = $secondView['history'][0];
+        $secondView = $this->service->regularize($this->character, $this->owner, $secondView['fingerprint'], [
+            $this->selection('c') + ['replacesKey'=>$old['key']],
+        ], 'Background replacement', build: $second);
+        self::assertCount(2, $secondView['history']);
+        $replacement = array_values(array_filter($secondView['history'], static fn ($row) => $row['option_key'] === 'c'))[0];
+        self::assertSame($old['key'], $replacement['replaces_key']);
+        self::assertSame($old['provenance'], $replacement['provenance']);
+        self::assertSame($second->getId(), $replacement['build_id']);
+        self::assertSame($firstHistory, $reader->history($this->character, $first));
+        self::assertSame($first, $this->character->getActiveBuild());
+        $second->setBackground(null);
+        self::assertArrayNotHasKey('c', $this->resolver->resolve($this->character, build: $second));
+        self::assertCount(2, $reader->history($this->character, $second), 'Losing a background must not delete history.');
+        $second->setBackground($background);
+        $this->em->flush();
+        $this->expectException(\DomainException::class);
+        $this->service->regularize($this->character, $this->owner, $this->service->preview($this->character, $second)['fingerprint'], [
+            $this->selection('b') + ['replacesKey'=>$firstHistory[0]['key']],
+        ], 'Invalid cross-build replacement', build: $second);
+    }
+
+    public function testBackgroundScopeRejectsAmbiguousSources(): void
+    {
+        $background = new \App\Entity\CharacterBackground('ambiguous-background', 'Background');
+        $rule = CharacterFeatureRule::forBackground($this->features['source'], $background);
+        (new \ReflectionProperty($rule, 'characterClass'))->setValue($rule, $this->class);
+        $this->expectException(\DomainException::class);
+        FeatureChoiceReader::isBuildScoped($rule);
+    }
+
+    public function testCommonProgressionChoicesRemainSharedBetweenBuilds(): void
+    {
+        $progression = new \App\Entity\ProgressionDefinition('shared-choices', 'Shared choices');
+        $assignment = new \App\Entity\CharacterProgression($this->character, $progression);
+        $this->character->addProgression($assignment);
+        $rule = CharacterFeatureRule::forProgression($this->features['source'], $progression, 1);
+        $second = new \App\Entity\CharacterBuild($this->character, 'Second');
+        foreach ([$progression, $assignment, $rule] as $entity) $this->em->persist($entity);
+        $this->em->flush();
+        self::assertFalse(FeatureChoiceReader::isBuildScoped($rule));
+        $this->db->insert('feature_choice_grant', ['key'=>'progression', 'group_key'=>'family', 'rule_id'=>$rule->getId(), 'choice_count'=>1]);
+        // Acquisitions use irreversible progression history, without an implicit session.
+        $progression->setIrreversible(true);
+        $assignment->recordReachedValue(1);
+        $this->em->flush();
+        $this->save([$this->selection('c', 'progression')]);
+        foreach ([$this->character->getDefaultBuild(), $second] as $build) {
+            $history = $this->service->preview($this->character, $build)['history'];
+            self::assertCount(1, $history);
+            self::assertNull($history[0]['build_id']);
+            self::assertArrayHasKey('c', $this->resolver->resolve($this->character, build: $build));
+        }
+    }
+
     public function testCommonRaceChoiceAndExplicitForeignBuildGuard(): void
     {
         $race = new \App\Entity\CharacterRace('shared', 'Shared');

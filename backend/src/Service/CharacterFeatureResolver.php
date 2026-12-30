@@ -197,7 +197,7 @@ final readonly class CharacterFeatureResolver
         $background = $rule->getCharacterBackground();
 
         if ($background !== null) {
-            return $character->getBackground() === $background;
+            return $build->getBackground() === $background;
         }
 
         $feat = $rule->getFeat();
