@@ -1405,8 +1405,202 @@ final class CharacterFeatureChoicesTest extends TestCase
         $this->service->applyLevel($this->character,$level,$before,[$this->selection('c')+['replacesKey'=>$active['key']]]);
     }
 
+    public function testCharacterDeletionRollsBackAfterFirstDeletion(): void
+    {
+        [$ids, $state] = $this->deletionCommandFixture();
+        $this->installDeletionFailure($ids, $state);
+        $before = $this->invocationSnapshot();
+        $stateBefore = $state->getState();
+        $depth = $this->db->getTransactionNestingLevel();
+        try {
+            $this->kernel->getContainer()->get('test.service_container')
+                ->get(\App\Service\CharacterDeletion::class)->delete($ids, true);
+            self::fail('The second deletion must fail after the first deletion and HP termination.');
+        } catch (\Doctrine\DBAL\Exception\DriverException $exception) {
+            self::assertSame('23514', $exception->getSQLState());
+            self::assertStringContainsString('forced_after_first_delete_and_effect_termination', $exception->getMessage());
+        }
+        self::assertSame($depth, $this->db->getTransactionNestingLevel());
+        self::assertSame($before, $this->invocationSnapshot());
+        self::assertSame($stateBefore, $state->getState());
+        $this->em->flush();
+        self::assertSame($before, $this->invocationSnapshot(), 'A later flush must not replay rolled-back changes.');
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('deletionCommandCases')]
+    public function testCharacterDeletionCommand(string $scenario, int $status, string $message): void
+    {
+        [$ids, $state] = $this->deletionCommandFixture();
+        if ($scenario === 'sql-failure') $this->installDeletionFailure($ids, $state);
+        if ($scenario === 'sql-apply-failure') $this->installDeletionFailure($ids, $state, true);
+        $before = $this->invocationSnapshot();
+        $stateBefore = $state->getState();
+        $application = new \Symfony\Bundle\FrameworkBundle\Console\Application($this->kernel);
+        $tester = new \Symfony\Component\Console\Tester\CommandTester($application->find('app:character:delete'));
+        $arguments = ['ids' => array_map('strval', $ids)];
+        if ($scenario !== 'simulation') $arguments['--apply'] = true;
+        if ($scenario === 'missing') $arguments['ids'][] = '2147483647';
+        $tester->setInputs([$scenario === 'incorrect' ? 'supprimer' : 'SUPPRIMER']);
+        self::assertSame($status, $tester->execute($arguments, ['interactive' => $scenario !== 'non-interactive']), $tester->getDisplay());
+        self::assertStringContainsString($message, $tester->getDisplay());
+        if ($scenario === 'sql-apply-failure') {
+            self::assertSame(2, (int) $this->db->fetchOne('SELECT last_value FROM pg_temp.deletion_failure_pass'));
+        }
+        if ($scenario === 'confirmed') {
+            foreach ($ids as $id) self::assertFalse($this->db->fetchOne('SELECT id FROM "character" WHERE id=?', [$id]));
+            self::assertSame(['current' => 8, 'maximumAdjustment' => 0], $state->getState()['hitPoints']);
+            self::assertSame(0, (int) $this->db->fetchOne('SELECT COUNT(*) FROM character_active_effect'));
+            self::assertSame($state->getCharacter()->getId(), (int) $this->db->fetchOne('SELECT id FROM "character" WHERE id=?', [$state->getCharacter()->getId()]));
+            return;
+        }
+        self::assertSame($before, $this->invocationSnapshot());
+        self::assertSame($stateBefore, $state->getState());
+        $this->em->flush();
+        self::assertSame($before, $this->invocationSnapshot());
+    }
+
+    public static function deletionCommandCases(): iterable
+    {
+        yield 'Simulation' => ['simulation', 0, 'Aucune suppression enregistrée'];
+        yield 'Non interactive apply' => ['non-interactive', 1, 'confirmation interactive est obligatoire'];
+        yield 'Incorrect confirmation' => ['incorrect', 0, 'Suppression annulée'];
+        yield 'Confirmed apply' => ['confirmed', 0, '2 personnage(s) supprimé(s)'];
+        yield 'Missing identifier' => ['missing', 1, 'personnages sont introuvables'];
+        yield 'SQL failure' => ['sql-failure', 1, 'forced_after_first_delete_and_effect_termination'];
+        yield 'SQL failure after confirmation' => ['sql-apply-failure', 1, 'forced_after_first_delete_and_effect_termination'];
+    }
+
+    private function deletionCommandFixture(): array
+    {
+        $this->save([$this->selection()]);
+        $campaign = $this->character->getCampaign();
+        $second = new Character($campaign, 'second-deletion', 'Second deletion', Character::TYPE_PLAYER);
+        $target = new Character($campaign, 'rollback-beneficiary', 'Rollback beneficiary', Character::TYPE_PLAYER);
+        $level = new CharacterClassLevel($target, $this->class, 1, hitPointGain: 8,
+            hitPointGainMethod: \App\Enum\HitPointGainMethod::FirstLevel);
+        $target->addClassLevel($level);
+        $session = new \App\Entity\GameSession($campaign, 'deletion-command', 'Deletion command');
+        $state = new \App\Entity\CharacterSessionState($session, $target, ['hitPoints' => ['current' => 8, 'maximumAdjustment' => 0]]);
+        $sourceState = new \App\Entity\CharacterSessionState($session, $this->character,
+            ['resources' => [['id' => 'fixture', 'currentValue' => 2]]]);
+        foreach ([$second, $target, $level, $session, $state, $sourceState] as $entity) $this->em->persist($entity);
+        $this->em->flush();
+        $boost = $this->kernel->getContainer()->get('test.service_container')->get(\App\Service\CharacterHitPointBoostService::class);
+        $boost->applyHitPointBoost($this->character, $state, 'aid', 5);
+        $boost->applyHitPointBoost($this->character, $state, 'heroes-feast', 7);
+        $this->em->flush();
+        self::assertSame(2, (int) $this->db->fetchOne('SELECT COUNT(*) FROM character_active_effect'));
+        self::assertSame(['current' => 20, 'maximumAdjustment' => 12], $state->getState()['hitPoints']);
+        return [[$this->character->getId(), $second->getId()], $state];
+    }
+
+    private function installDeletionFailure(array $ids, \App\Entity\CharacterSessionState $state, bool $afterSimulation = false): void
+    {
+        foreach (['character', 'character_active_effect', 'character_session_state', 'character_feature_choice'] as $table) {
+            self::assertSame('t', $this->db->fetchOne('SELECT relpersistence FROM pg_class WHERE oid=to_regclass(?)', [$table]));
+        }
+        // A temporary test-only sequence survives the dry-run rollback to distinguish the apply pass.
+        if ($afterSimulation) $this->db->executeStatement('CREATE TEMP SEQUENCE deletion_failure_pass');
+        $this->db->executeStatement(<<<'SQL'
+CREATE FUNCTION pg_temp.fail_second_character_deletion() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    IF OLD.id = TG_ARGV[1]::int THEN
+        IF EXISTS (SELECT 1 FROM pg_temp.character WHERE id = TG_ARGV[0]::int)
+            OR EXISTS (SELECT 1 FROM pg_temp.character_feature_choice WHERE character_id = TG_ARGV[0]::int)
+            OR EXISTS (SELECT 1 FROM pg_temp.character_session_state WHERE character_id = TG_ARGV[0]::int)
+            OR EXISTS (SELECT 1 FROM pg_temp.character_active_effect WHERE source_character_id = TG_ARGV[0]::int)
+            OR NOT EXISTS (SELECT 1 FROM pg_temp.character_session_state WHERE id = TG_ARGV[2]::int
+                AND state->'hitPoints'->>'maximumAdjustment' = '0' AND state->'hitPoints'->>'current' = '8') THEN
+            RAISE EXCEPTION 'failure_fixture_preconditions_not_met';
+        END IF;
+        IF TG_ARGV[3] = '1' THEN
+            IF nextval('pg_temp.deletion_failure_pass') = 1 THEN RETURN OLD; END IF;
+        END IF;
+        RAISE EXCEPTION USING ERRCODE = '23514', MESSAGE = 'forced_after_first_delete_and_effect_termination';
+    END IF;
+    RETURN OLD;
+END $$
+SQL);
+        $this->db->executeStatement(sprintf(
+            "CREATE TRIGGER fail_second_character_deletion BEFORE DELETE ON pg_temp.character
+             FOR EACH ROW EXECUTE FUNCTION pg_temp.fail_second_character_deletion('%d', '%d', '%d', '%d')",
+            $ids[0], $ids[1], $state->getId(), (int) $afterSimulation,
+        ));
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('deletionHitPointEffects')]
+    public function testCharacterDeletionTerminatesHitPointEffects(string $type, string $otherType, int $amount, ?string $missingContext = null): void
+    {
+        $container = $this->kernel->getContainer()->get('test.service_container');
+        $campaign = $this->character->getCampaign();
+        $target = new Character($campaign, 'beneficiary', 'Beneficiary', Character::TYPE_PLAYER);
+        $other = new Character($campaign, 'other-caster', 'Other caster', Character::TYPE_PLAYER);
+        $level = new CharacterClassLevel($target, $this->class, 1, hitPointGain: 8,
+            hitPointGainMethod: \App\Enum\HitPointGainMethod::FirstLevel);
+        $target->addClassLevel($level);
+        $origin = new \App\Entity\GameSession($campaign, 'origin', 'Origin');
+        $unrelated = new \App\Entity\GameSession($campaign, 'unrelated', 'Unrelated');
+        $state = new \App\Entity\CharacterSessionState($origin, $target,
+            ['hitPoints' => ['current' => 8, 'maximumAdjustment' => 2], 'progressions' => []]);
+        $otherState = new \App\Entity\CharacterSessionState($unrelated, $target,
+            ['hitPoints' => ['current' => 3, 'maximumAdjustment' => 1]]);
+        foreach ([$target, $other, $level, $origin, $unrelated, $state, $otherState] as $entity) {
+            $this->em->persist($entity);
+        }
+        $this->em->flush();
+        $boost = $container->get(\App\Service\CharacterHitPointBoostService::class);
+        $boost->applyHitPointBoost($this->character, $state, $type, $amount);
+        $boost->applyHitPointBoost($other, $state, $otherType, 7);
+        $this->em->flush();
+        $id = $this->character->getId();
+        if ($missingContext === 'origin') {
+            $this->db->executeStatement('UPDATE character_active_effect SET origin_session_id = NULL WHERE source_character_id = ?', [$id]);
+        } elseif ($missingContext === 'state') {
+            $this->db->delete('character_session_state', ['id' => $state->getId()]);
+            $this->em->detach($state);
+        }
+        $otherEffect = $this->db->fetchAssociative('SELECT * FROM character_active_effect WHERE source_character_id = ?', [$other->getId()]);
+        $before = $this->invocationSnapshot();
+        $deletion = $container->get(\App\Service\CharacterDeletion::class);
+        if ($missingContext !== null) {
+            try {
+                $deletion->delete([$id], true);
+                self::fail('Missing session context must prevent deletion.');
+            } catch (\DomainException $exception) {
+                self::assertStringContainsString('session d’origine introuvable', $exception->getMessage());
+            }
+            $this->em->flush();
+            self::assertSame($before, $this->invocationSnapshot());
+            return;
+        }
+        $deletion->delete([$id]);
+        self::assertSame($before, $this->invocationSnapshot());
+        $this->em->flush();
+        self::assertSame($before, $this->invocationSnapshot(), 'A later flush must not persist simulated changes.');
+        $deletion->delete([$id], true);
+        self::assertFalse($this->db->fetchOne('SELECT id FROM "character" WHERE id = ?', [$id]));
+        self::assertSame($target->getId(), (int) $this->db->fetchOne('SELECT id FROM "character" WHERE id = ?', [$target->getId()]));
+        self::assertSame(['current' => 17, 'maximumAdjustment' => 9], $state->getState()['hitPoints']);
+        self::assertSame(['current' => 3, 'maximumAdjustment' => 1], $otherState->getState()['hitPoints']);
+        self::assertSame(0, (int) $this->db->fetchOne('SELECT COUNT(*) FROM character_active_effect WHERE source_character_id = ?', [$id]));
+        self::assertSame($otherEffect, $this->db->fetchAssociative('SELECT * FROM character_active_effect WHERE id = ?', [$otherEffect['id']]));
+        $persisted = json_decode($this->db->fetchOne('SELECT state FROM character_session_state WHERE id = ?', [$state->getId()]), true, flags: JSON_THROW_ON_ERROR);
+        self::assertSame($state->getState()['hitPoints'], $persisted['hitPoints']);
+        $persistedOther = json_decode($this->db->fetchOne('SELECT state FROM character_session_state WHERE id = ?', [$otherState->getId()]), true, flags: JSON_THROW_ON_ERROR);
+        self::assertSame($otherState->getState()['hitPoints'], $persistedOther['hitPoints']);
+    }
+
+    public static function deletionHitPointEffects(): iterable
+    {
+        yield 'Aide' => ['aid', 'heroes-feast', 5];
+        yield 'Festin des héros' => ['heroes-feast', 'aid', 12];
+        yield 'Missing origin' => ['aid', 'heroes-feast', 5, 'origin'];
+        yield 'Missing state' => ['heroes-feast', 'aid', 12, 'state'];
+    }
+
     public function testCharacterDeletionRemovesTransferredPactBook(): void
 {
+    $this->installDeletionSqlConstraints();
     $this->catalogue();
     $this->levels('warlock', 3);
     $this->save([$this->pick('pact-boon', 3, 'pact-of-the-tome')]);
@@ -1428,8 +1622,11 @@ final class CharacterFeatureChoicesTest extends TestCase
     $book->transferTo($other);
     $this->em->flush();
 
-    (new \App\Service\CharacterDeletion($this->db))
-        ->delete([$this->character->getId()], true);
+    $deletion = $this->kernel->getContainer()->get('test.service_container')->get(\App\Service\CharacterDeletion::class);
+    $before = $this->invocationSnapshot();
+    $deletion->delete([$this->character->getId()]);
+    self::assertSame($before, $this->invocationSnapshot());
+    $deletion->delete([$this->character->getId()], true);
 
     self::assertFalse($this->db->fetchOne(
         'SELECT id FROM character_magic_item WHERE id = ?',
@@ -1444,6 +1641,7 @@ final class CharacterFeatureChoicesTest extends TestCase
 
 public function testCharacterDeletionPreservesForeignPactBook(): void
 {
+    $this->installDeletionSqlConstraints();
     $this->catalogue();
     $this->levels('warlock', 3);
     $this->save([$this->pick('pact-boon', 3, 'pact-of-the-tome')]);
@@ -1465,8 +1663,11 @@ public function testCharacterDeletionPreservesForeignPactBook(): void
     $book->transferTo($other);
     $this->em->flush();
 
-    $report = (new \App\Service\CharacterDeletion($this->db))
-        ->delete([$other->getId()], true);
+    $deletion = $this->kernel->getContainer()->get('test.service_container')->get(\App\Service\CharacterDeletion::class);
+    $before = $this->invocationSnapshot();
+    $deletion->delete([$other->getId()]);
+    self::assertSame($before, $this->invocationSnapshot());
+    $report = $deletion->delete([$other->getId()], true);
 
     $row = $this->db->fetchAssociative(
         'SELECT * FROM character_magic_item WHERE id = ?',
@@ -1507,7 +1708,7 @@ public function testCharacterDeletionRemovesFeatureChoiceHistory(): void
 
     $id = $this->character->getId();
 
-    $report = (new \App\Service\CharacterDeletion($this->db))
+    $report = ($this->kernel->getContainer()->get('test.service_container')->get(\App\Service\CharacterDeletion::class))
         ->delete([$id], true);
 
     self::assertSame(2, $report[$id]['feature_choices']);
@@ -1520,6 +1721,7 @@ public function testCharacterDeletionRemovesFeatureChoiceHistory(): void
 
 public function testCharacterDeletionRemovesSpellHistory(): void
 {
+    $this->installDeletionSqlConstraints(true);
     $f = $this->invocationSpellFixture(
         'hex',
         ['maddening-hex'],
@@ -1550,6 +1752,45 @@ public function testCharacterDeletionRemovesSpellHistory(): void
 
     $id = $this->character->getId();
 
+    $rows = $this->db->fetchAllAssociative('SELECT * FROM character_spell_acquisition WHERE character_id = ? ORDER BY id', [$id]);
+    $other = new Character($this->character->getCampaign(), 'history-survivor', 'History survivor', Character::TYPE_PLAYER);
+    $this->em->persist($other);
+    $this->em->flush();
+    $otherAcquisitions = [];
+    foreach (array_slice($rows, 0, 2) as $position => $row) {
+        $level = new CharacterClassLevel($other, $f['class'], $position + 1);
+        $other->addClassLevel($level);
+        $this->em->persist($level);
+        $this->em->flush();
+        $originalId = $row['id'];
+        unset($row['id']);
+        $row['character_id'] = $other->getId();
+        $row['class_level_id'] = $level->getId();
+        $row['replaces_id'] = $otherAcquisitions[0] ?? null;
+        $this->db->insert('character_spell_acquisition', $row, array_fill_keys(
+            ['known', 'in_spellbook', 'historical_validation'], \Doctrine\DBAL\Types\Types::BOOLEAN,
+        ));
+        $otherAcquisitions[] = (int) $this->db->lastInsertId();
+        $choice = $this->db->fetchAssociative('SELECT * FROM character_spell_choice WHERE acquisition_id=?', [$originalId]);
+        self::assertNotFalse($choice);
+        $choice['acquisition_id'] = end($otherAcquisitions);
+        $choice['opportunity_level_id'] = $level->getId();
+        $this->db->insert('character_spell_choice', $choice, ['origin_known' => \Doctrine\DBAL\Types\Types::BOOLEAN]);
+    }
+    $subclass = $this->character->getClassLevels()->first()->getSubclass();
+    $spell = $this->em->find(\App\Entity\SpellDefinition::class, $rows[0]['spell_id']);
+    $grant = new \App\Entity\SpellSubclassGrant($subclass, $spell, \App\Enum\SpellGrantMode::Known, 1, $f['class']);
+    $this->em->persist($grant);
+    $this->em->flush();
+    $this->db->insert('spell_grant_substitution_rule', [
+        'grant_id' => $grant->getId(), 'version' => 1, 'budget_key' => 'deletion-fixture',
+        'schools' => '[]', 'opportunities' => json_encode(array_fill(0, 20, 1)), 'provenance' => 'Deletion fixture',
+    ]);
+    $ruleId = (int) $this->db->lastInsertId();
+    $this->seedDeletionSpellHistory($id, [(int) $rows[0]['id'], (int) $rows[1]['id']], $ruleId);
+    $this->seedDeletionSpellHistory($other->getId(), $otherAcquisitions, $ruleId);
+    $survivorBefore = $this->deletionSpellHistorySnapshot($other->getId());
+
     $tables = [
         'character_spell_acquisition',
         'character_spell_revision',
@@ -1567,6 +1808,8 @@ public function testCharacterDeletionRemovesSpellHistory(): void
     }
 
     self::assertGreaterThan(0, $counts['character_spell_acquisition']);
+    self::assertSame(2, $counts['character_spell_revision']);
+    self::assertSame(3, $counts['character_spell_substitution']);
 
     self::assertGreaterThan(0, (int) $this->db->fetchOne(
         'SELECT COUNT(*) FROM character_spell_acquisition
@@ -1576,13 +1819,20 @@ public function testCharacterDeletionRemovesSpellHistory(): void
 
     $before = $this->invocationSnapshot();
 
-    $service = new \App\Service\CharacterDeletion($this->db);
+    $service = $this->kernel->getContainer()->get('test.service_container')->get(\App\Service\CharacterDeletion::class);
 
     $service->delete([$id]);
 
     self::assertSame($before, $this->invocationSnapshot());
 
     $report = $service->delete([$id], true);
+    self::assertSame(2, $report[$id]['spell_revisions']);
+    self::assertSame(3, $report[$id]['spell_substitutions']);
+    self::assertSame($survivorBefore, $this->deletionSpellHistorySnapshot($other->getId()));
+    self::assertSame($other->getId(), (int) $this->db->fetchOne('SELECT id FROM "character" WHERE id = ?', [$other->getId()]));
+    foreach (['character_spell_choice', 'character_spell_qualification'] as $table) {
+        self::assertSame(count($survivorBefore[$table]), (int) $this->db->fetchOne("SELECT COUNT(*) FROM $table"));
+    }
 
     self::assertSame(
         $counts['character_spell_acquisition'],
@@ -1595,6 +1845,98 @@ public function testCharacterDeletionRemovesSpellHistory(): void
             [$id]
         ));
     }
+}
+
+private function installDeletionSqlConstraints(bool $spellHistory = false): void
+{
+    self::assertSame('t', $this->db->fetchOne("SELECT relpersistence FROM pg_class WHERE oid=to_regclass('character_magic_item')"));
+    $this->db->executeStatement('ALTER TABLE pg_temp.character_magic_item DROP COLUMN pact_owner_id, DROP COLUMN pact_choice_key');
+    $versions = ['Version20261109010000'];
+    $tables = [];
+    if ($spellHistory) {
+        // Only empty, temporary ORM tables are replaced; never drop persistent tables.
+        $tables = ['character_spell_choice', 'character_spell_qualification', 'character_spell_acquisition',
+            'character_spell_revision', 'character_spell_substitution', 'spell_grant_substitution_list', 'spell_grant_substitution_rule'];
+        foreach ($tables as $table) {
+            self::assertSame('t', $this->db->fetchOne('SELECT relpersistence FROM pg_class WHERE oid=to_regclass(?)', [$table]));
+            self::assertSame(0, (int) $this->db->fetchOne("SELECT COUNT(*) FROM pg_temp.$table"));
+            $this->db->executeStatement("DROP TABLE pg_temp.$table");
+        }
+        $versions = [...$versions, 'Version20261017120000', 'Version20261017130000', 'Version20261017140000',
+            'Version20261020120000', 'Version20261020130000', 'Version20261022120000'];
+    }
+    foreach ($versions as $version) {
+        require_once dirname(__DIR__, 2).'/migrations/'.$version.'.php';
+        $class = 'DoctrineMigrations\\'.$version;
+        $migration = new $class($this->db, new \Psr\Log\NullLogger());
+        $migration->up(new \Doctrine\DBAL\Schema\Schema());
+        foreach ($migration->getSql() as $query) {
+            $sql = $query->getStatement();
+            if ($version !== 'Version20261109010000'
+                && !preg_match('/^(?:CREATE TABLE |ALTER TABLE |CREATE (?:UNIQUE )?INDEX \S+ ON )('.implode('|', $tables).')\b/', $sql)) continue;
+            $this->db->executeStatement(preg_replace('/^CREATE TABLE /', 'CREATE TEMP TABLE ', $sql));
+        }
+    }
+    $constraints = ['character_magic_item' => ['pact_choice_key']];
+    if ($spellHistory) $constraints += ['character_spell_acquisition' => ['revision_id', 'retirement_id'], 'character_spell_substitution' => ['previous_id']];
+    foreach ($constraints as $table => $columns) {
+        foreach ($columns as $column) {
+            self::assertSame('r', $this->db->fetchOne(
+                'SELECT c.confdeltype FROM pg_constraint c JOIN pg_attribute a ON a.attrelid=c.conrelid AND a.attnum=ANY(c.conkey)
+                 WHERE c.conrelid=to_regclass(?) AND c.contype=\'f\' AND a.attname=?', [$table, $column],
+            ), "$table.$column must use the real RESTRICT foreign key");
+        }
+    }
+}
+
+private function seedDeletionSpellHistory(int $characterId, array $acquisitionIds, int $ruleId): void
+{
+    $acquisition = $this->db->fetchAssociative('SELECT * FROM character_spell_acquisition WHERE id = ?', [$acquisitionIds[0]]);
+    $revisions = [];
+    for ($i = 0; $i < 2; ++$i) {
+        $this->db->insert('character_spell_revision', [
+            'character_id' => $characterId, 'source_policy_id' => $acquisition['policy_definition_id'],
+            'target_policy_id' => $acquisition['policy_definition_id'], 'decided_by_id' => $this->owner->getId(),
+            'reason' => 'Deletion history fixture', 'override_rules' => false, 'decided_at' => '2026-12-01 12:00:00',
+        ], ['override_rules' => \Doctrine\DBAL\Types\Types::BOOLEAN]);
+        $revisions[] = (int) $this->db->lastInsertId();
+    }
+    foreach ($acquisitionIds as $acquisitionId) {
+        $this->db->update('character_spell_acquisition', ['revision_id' => $revisions[0], 'retirement_id' => $revisions[1]], ['id' => $acquisitionId]);
+        $choiceRule = $this->db->fetchOne('SELECT rule_id FROM character_spell_choice WHERE acquisition_id=?', [$acquisitionId]);
+        $this->db->insert('character_spell_qualification', [
+            'acquisition_id' => $acquisitionId, 'rule_id' => $choiceRule, 'decided_by_id' => $this->owner->getId(),
+            'reason' => 'Deletion qualification fixture', 'decided_at' => '2026-12-01 12:00:00',
+        ]);
+    }
+    $previous = null;
+    for ($i = 0; $i < 3; ++$i) {
+        $this->db->insert('character_spell_substitution', [
+            'character_id' => $characterId, 'rule_id' => $ruleId, 'spell_id' => $acquisition['spell_id'],
+            'class_level_id' => $acquisition['class_level_id'], 'previous_id' => $previous,
+            'decided_by_id' => $this->owner->getId(), 'reason' => 'Deletion chain fixture',
+            'decision_kind' => $i === 0 ? 'substitution' : 'correction', 'effective_position' => $i + 1,
+            'decided_at' => '2026-12-01 12:00:00',
+        ]);
+        $previous = (int) $this->db->lastInsertId();
+    }
+    self::assertSame(2, (int) $this->db->fetchOne('SELECT COUNT(*) FROM character_spell_acquisition WHERE character_id=? AND revision_id IS NOT NULL AND retirement_id IS NOT NULL', [$characterId]));
+    self::assertSame(2, (int) $this->db->fetchOne('SELECT COUNT(*) FROM character_spell_substitution WHERE character_id=? AND previous_id IS NOT NULL', [$characterId]));
+}
+
+private function deletionSpellHistorySnapshot(int $characterId): array
+{
+    $snapshot = [];
+    foreach (['character_spell_acquisition', 'character_spell_revision', 'character_spell_substitution'] as $table) {
+        $snapshot[$table] = $this->db->fetchAllAssociative("SELECT * FROM $table WHERE character_id=? ORDER BY id", [$characterId]);
+    }
+    foreach (['character_spell_choice', 'character_spell_qualification'] as $table) {
+        $snapshot[$table] = $this->db->fetchAllAssociative("SELECT dependency.* FROM $table dependency
+            JOIN character_spell_acquisition acquisition ON acquisition.id=dependency.acquisition_id
+            WHERE acquisition.character_id=? ORDER BY acquisition.id", [$characterId]);
+        self::assertNotEmpty($snapshot[$table]);
+    }
+    return $snapshot;
 }
 
 public function testCharacterDeletionRemovesMultipleCharacters(): void
@@ -1622,7 +1964,7 @@ public function testCharacterDeletionRemovesMultipleCharacters(): void
         $other->getId(),
     ];
 
-    $report = (new \App\Service\CharacterDeletion($this->db))
+    $report = ($this->kernel->getContainer()->get('test.service_container')->get(\App\Service\CharacterDeletion::class))
         ->delete($ids, true);
 
     self::assertCount(2, $report);
@@ -1649,7 +1991,7 @@ public function testCharacterDeletionRejectsMissingCharacterAtomically(): void
     $before = $this->invocationSnapshot();
 
     try {
-        (new \App\Service\CharacterDeletion($this->db))
+        ($this->kernel->getContainer()->get('test.service_container')->get(\App\Service\CharacterDeletion::class))
             ->delete([$this->character->getId(), 2147483647], true);
 
         self::fail('La suppression aurait dû être refusée.');

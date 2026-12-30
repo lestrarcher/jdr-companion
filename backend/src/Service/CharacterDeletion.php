@@ -4,12 +4,18 @@ declare(strict_types=1);
 
 namespace App\Service;
 
+use App\Entity\CharacterActiveEffect;
+use App\Entity\CharacterSessionState;
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\LockMode;
+use Doctrine\ORM\EntityManagerInterface;
 
 final readonly class CharacterDeletion
 {
     public function __construct(
         private Connection $db,
+        private EntityManagerInterface $em,
+        private CharacterActiveEffectService $activeEffects,
     ) {}
 
     public function listCharacters(): array
@@ -37,6 +43,9 @@ final readonly class CharacterDeletion
 
         $ids = array_values(array_unique($ids));
         $report = [];
+        $states = [];
+        $effects = [];
+        $committed = false;
 
         $this->db->beginTransaction();
 
@@ -55,12 +64,15 @@ final readonly class CharacterDeletion
                 }
             }
 
+            $this->terminateHitPointEffects($ids, $states, $effects);
+
             foreach ($ids as $id) {
                 $report[$id] = $this->deleteCharacter($id);
             }
 
             if ($apply) {
                 $this->db->commit();
+                $committed = true;
             } else {
                 $this->db->rollBack();
             }
@@ -70,7 +82,54 @@ final readonly class CharacterDeletion
             $this->db->rollBack();
 
             throw $exception;
+        } finally {
+            // ORM removals/updates must not leak into a later flush after a dry run.
+            if ($this->em->isOpen()) {
+                foreach ($effects as $effect) {
+                    $this->em->detach($effect);
+                }
+                if (!$committed) {
+                    foreach ($states as $state) {
+                        $this->em->refresh($state);
+                    }
+                }
+            }
         }
+    }
+
+    private function terminateHitPointEffects(array $ids, array &$states, array &$effects): void
+    {
+        foreach ($ids as $id) {
+            foreach ($this->em->getRepository(CharacterActiveEffect::class)->findBy(
+                ['sourceCharacter' => $id, 'definitionVersion' => null,
+                    'type' => [CharacterActiveEffect::TYPE_AID, CharacterActiveEffect::TYPE_HEROES_FEAST]],
+                ['id' => 'ASC'],
+            ) as $effect) {
+                if (in_array($effect->getTargetCharacter()->getId(), $ids, true)) continue;
+                $target = $effect->getTargetCharacter();
+                $this->em->lock($target, LockMode::PESSIMISTIC_WRITE);
+                $this->em->refresh($target);
+                $this->em->lock($effect, LockMode::PESSIMISTIC_WRITE);
+                $this->em->refresh($effect);
+                // Never infer a live/latest session for historical HP adjustments.
+                $origin = $effect->getOriginSession();
+                $state = $origin === null ? null : $this->em->getRepository(CharacterSessionState::class)
+                    ->findOneBy(['character' => $target, 'gameSession' => $origin]);
+                if ($state === null) {
+                    throw new \DomainException(sprintf(
+                        'Effet de PV #%d : état de session d’origine introuvable.', $effect->getId(),
+                    ));
+                }
+                if (!isset($states[$state->getId()])) {
+                    $this->em->lock($state, LockMode::PESSIMISTIC_WRITE);
+                    $this->em->refresh($state);
+                    $states[$state->getId()] = $state;
+                }
+                $effects[] = $effect;
+                $this->activeEffects->terminate($state, $effect);
+            }
+        }
+        if ($effects !== []) $this->em->flush();
     }
 
     private function deleteCharacter(int $id): array

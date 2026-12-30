@@ -858,7 +858,7 @@ final class ItemInfusionsTest extends TestCase
         );
     }
 
-    $report = (new \App\Service\CharacterDeletion($this->db))
+    $report = ($this->kernel->getContainer()->get('test.service_container')->get(\App\Service\CharacterDeletion::class))
         ->delete([$id]);
 
     self::assertSame(1, $report[$id]['character']);
@@ -885,7 +885,7 @@ public function testCharacterDeletionPreservesRecipientInventory(): void
     $creatorId = $this->creator->getId();
     $recipientId = $this->recipient->getId();
 
-    $report = (new \App\Service\CharacterDeletion($this->db))
+    $report = ($this->kernel->getContainer()->get('test.service_container')->get(\App\Service\CharacterDeletion::class))
         ->delete([$creatorId], true);
 
     self::assertSame(1, $report[$creatorId]['character']);
