@@ -1404,4 +1404,262 @@ final class CharacterFeatureChoicesTest extends TestCase
         $this->expectException(\DomainException::class);
         $this->service->applyLevel($this->character,$level,$before,[$this->selection('c')+['replacesKey'=>$active['key']]]);
     }
+
+    public function testCharacterDeletionRemovesTransferredPactBook(): void
+{
+    $this->catalogue();
+    $this->levels('warlock', 3);
+    $this->save([$this->pick('pact-boon', 3, 'pact-of-the-tome')]);
+
+    $book = $this->em
+        ->getRepository(\App\Entity\CharacterMagicItem::class)
+        ->findOneBy(['pactOwner' => $this->character]);
+
+    self::assertNotNull($book);
+
+    $other = new Character(
+        $this->character->getCampaign(),
+        'holder',
+        'Holder',
+        Character::TYPE_PLAYER
+    );
+
+    $this->em->persist($other);
+    $book->transferTo($other);
+    $this->em->flush();
+
+    (new \App\Service\CharacterDeletion($this->db))
+        ->delete([$this->character->getId()], true);
+
+    self::assertFalse($this->db->fetchOne(
+        'SELECT id FROM character_magic_item WHERE id = ?',
+        [$book->getId()]
+    ));
+
+    self::assertSame($other->getId(), (int) $this->db->fetchOne(
+        'SELECT id FROM "character" WHERE id = ?',
+        [$other->getId()]
+    ));
+}
+
+public function testCharacterDeletionPreservesForeignPactBook(): void
+{
+    $this->catalogue();
+    $this->levels('warlock', 3);
+    $this->save([$this->pick('pact-boon', 3, 'pact-of-the-tome')]);
+
+    $book = $this->em
+        ->getRepository(\App\Entity\CharacterMagicItem::class)
+        ->findOneBy(['pactOwner' => $this->character]);
+
+    self::assertNotNull($book);
+
+    $other = new Character(
+        $this->character->getCampaign(),
+        'holder',
+        'Holder',
+        Character::TYPE_PLAYER
+    );
+
+    $this->em->persist($other);
+    $book->transferTo($other);
+    $this->em->flush();
+
+    $report = (new \App\Service\CharacterDeletion($this->db))
+        ->delete([$other->getId()], true);
+
+    $row = $this->db->fetchAssociative(
+        'SELECT * FROM character_magic_item WHERE id = ?',
+        [$book->getId()]
+    );
+
+    self::assertSame(1, $report[$other->getId()]['preserved_pact_books']);
+    self::assertNotFalse($row);
+    self::assertNull($row['character_id']);
+    self::assertSame($this->character->getId(), (int) $row['pact_owner_id']);
+    self::assertSame($book->getPactChoiceKey(), $row['pact_choice_key']);
+}
+
+public function testCharacterDeletionRemovesFeatureChoiceHistory(): void
+{
+    $old = $this->save([$this->selection()])['history'][0]['key'];
+
+    $this->db->update(
+        'feature_choice_group',
+        ['replacement' => 'class-level'],
+        ['key' => 'family']
+    );
+
+    $before = $this->service->preview($this->character);
+    $level = $this->addLevel();
+
+    $this->service->applyLevel(
+        $this->character,
+        $level,
+        $before,
+        [$this->selection('b') + ['replacesKey' => $old]]
+    );
+
+    self::assertCount(
+        2,
+        $this->service->preview($this->character)['history']
+    );
+
+    $id = $this->character->getId();
+
+    $report = (new \App\Service\CharacterDeletion($this->db))
+        ->delete([$id], true);
+
+    self::assertSame(2, $report[$id]['feature_choices']);
+
+    self::assertSame(0, (int) $this->db->fetchOne(
+        'SELECT COUNT(*) FROM character_feature_choice WHERE character_id = ?',
+        [$id]
+    ));
+}
+
+public function testCharacterDeletionRemovesSpellHistory(): void
+{
+    $f = $this->invocationSpellFixture(
+        'hex',
+        ['maddening-hex'],
+        false
+    );
+
+    $choices = [];
+
+    foreach ($f['selected'] as $row) {
+        $choices[] = $this->pick(
+            'eldritch-invocations',
+            2,
+            'eldritch-invocation-devils-sight',
+            $row['slot']
+        ) + ['replacesKey' => $row['key']];
+    }
+
+    $this->kernel->getContainer()
+        ->get('test.service_container')
+        ->get(\App\Service\CharacterLevelUpService::class)
+        ->levelUp(
+            $this->character,
+            $f['class'],
+            authorization: $f['state'],
+            spellChoices: $f['spells'],
+            featureChoices: $choices
+        );
+
+    $id = $this->character->getId();
+
+    $tables = [
+        'character_spell_acquisition',
+        'character_spell_revision',
+        'character_spell_substitution',
+        'character_feature_choice',
+    ];
+
+    $counts = [];
+
+    foreach ($tables as $table) {
+        $counts[$table] = (int) $this->db->fetchOne(
+            "SELECT COUNT(*) FROM $table WHERE character_id = ?",
+            [$id]
+        );
+    }
+
+    self::assertGreaterThan(0, $counts['character_spell_acquisition']);
+
+    self::assertGreaterThan(0, (int) $this->db->fetchOne(
+        'SELECT COUNT(*) FROM character_spell_acquisition
+         WHERE character_id = ? AND replaces_id IS NOT NULL',
+        [$id]
+    ));
+
+    $before = $this->invocationSnapshot();
+
+    $service = new \App\Service\CharacterDeletion($this->db);
+
+    $service->delete([$id]);
+
+    self::assertSame($before, $this->invocationSnapshot());
+
+    $report = $service->delete([$id], true);
+
+    self::assertSame(
+        $counts['character_spell_acquisition'],
+        $report[$id]['spell_acquisitions']
+    );
+
+    foreach ($tables as $table) {
+        self::assertSame(0, (int) $this->db->fetchOne(
+            "SELECT COUNT(*) FROM $table WHERE character_id = ?",
+            [$id]
+        ));
+    }
+}
+
+public function testCharacterDeletionRemovesMultipleCharacters(): void
+{
+    $other = new Character(
+        $this->character->getCampaign(),
+        'other',
+        'Other',
+        Character::TYPE_PLAYER
+    );
+
+    $survivor = new Character(
+        $this->character->getCampaign(),
+        'survivor',
+        'Survivor',
+        Character::TYPE_PLAYER
+    );
+
+    $this->em->persist($other);
+    $this->em->persist($survivor);
+    $this->em->flush();
+
+    $ids = [
+        $this->character->getId(),
+        $other->getId(),
+    ];
+
+    $report = (new \App\Service\CharacterDeletion($this->db))
+        ->delete($ids, true);
+
+    self::assertCount(2, $report);
+
+    foreach ($ids as $id) {
+        self::assertSame(1, $report[$id]['character']);
+
+        self::assertFalse($this->db->fetchOne(
+            'SELECT id FROM "character" WHERE id = ?',
+            [$id]
+        ));
+    }
+
+    self::assertSame(
+        [$survivor->getId()],
+        array_map('intval', $this->db->fetchFirstColumn(
+            'SELECT id FROM "character"'
+        ))
+    );
+}
+
+public function testCharacterDeletionRejectsMissingCharacterAtomically(): void
+{
+    $before = $this->invocationSnapshot();
+
+    try {
+        (new \App\Service\CharacterDeletion($this->db))
+            ->delete([$this->character->getId(), 2147483647], true);
+
+        self::fail('La suppression aurait dû être refusée.');
+    } catch (\DomainException $exception) {
+        self::assertStringContainsString(
+            'introuvable',
+            $exception->getMessage()
+        );
+    }
+
+    self::assertSame($before, $this->invocationSnapshot());
+}
 }
