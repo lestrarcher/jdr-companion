@@ -834,4 +834,96 @@ final class ItemInfusionsTest extends TestCase
         $this->actor->getGameSession()->setStatus(GameSession::STATUS_CLOSED); $this->em->flush();
         $this->rejects(fn () => $this->service->remove($this->actor, $id));
     }
+
+    public function testCharacterDeletionSimulationRestoresAllData(): void
+{
+    $item = $this->item('armor', $this->recipient);
+    $this->apply('enhanced-defense', $item);
+
+    $id = $this->creator->getId();
+
+    $tables = [
+        'character',
+        'character_magic_item',
+        'character_item_infusion',
+        'character_feature_choice',
+        'character_class_level',
+        'character_session_state',
+    ];
+
+    $before = [];
+
+    foreach ($tables as $table) {
+        $before[$table] = $this->db->fetchFirstColumn(
+            "SELECT row_to_json(t)::text FROM $table t ORDER BY 1"
+        );
+    }
+
+    $report = ($this->kernel->getContainer()->get('test.service_container')->get(\App\Service\CharacterDeletion::class))
+        ->delete([$id]);
+
+    self::assertSame(1, $report[$id]['character']);
+    self::assertSame(1, $report[$id]['infusions']);
+
+    foreach ($tables as $table) {
+        self::assertSame(
+            $before[$table],
+            $this->db->fetchFirstColumn(
+                "SELECT row_to_json(t)::text FROM $table t ORDER BY 1"
+            ),
+            "Rollback incomplet pour $table"
+        );
+    }
+}
+
+public function testCharacterDeletionPreservesRecipientInventory(): void
+{
+    $ownItem = $this->item();
+    $recipientItem = $this->item('armor', $this->recipient);
+
+    $this->apply('enhanced-defense', $recipientItem);
+
+    $creatorId = $this->creator->getId();
+    $recipientId = $this->recipient->getId();
+
+    $report = ($this->kernel->getContainer()->get('test.service_container')->get(\App\Service\CharacterDeletion::class))
+        ->delete([$creatorId], true);
+
+    self::assertSame(1, $report[$creatorId]['character']);
+    self::assertSame(1, $report[$creatorId]['ended_infusions']);
+    self::assertSame(1, $report[$creatorId]['infusions']);
+    self::assertSame(1, $report[$creatorId]['items']);
+
+    self::assertFalse($this->db->fetchOne(
+        'SELECT id FROM "character" WHERE id = ?',
+        [$creatorId]
+    ));
+
+    self::assertFalse($this->db->fetchOne(
+        'SELECT id FROM character_magic_item WHERE id = ?',
+        [$ownItem->getId()]
+    ));
+
+    self::assertSame($recipientId, (int) $this->db->fetchOne(
+        'SELECT id FROM "character" WHERE id = ?',
+        [$recipientId]
+    ));
+
+    self::assertSame($recipientId, (int) $this->db->fetchOne(
+        'SELECT character_id FROM character_magic_item WHERE id = ?',
+        [$recipientItem->getId()]
+    ));
+
+    self::assertSame(0, (int) $this->db->fetchOne(
+        'SELECT COUNT(*) FROM character_item_infusion'
+    ));
+
+    self::assertSame(2, (int) $this->db->fetchOne(
+        'SELECT COUNT(*) FROM magic_item'
+    ));
+
+    self::assertSame(1, (int) $this->db->fetchOne(
+        'SELECT COUNT(*) FROM campaign'
+    ));
+}
 }
