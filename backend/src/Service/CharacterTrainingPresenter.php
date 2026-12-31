@@ -4,15 +4,15 @@ namespace App\Service;
 
 use App\Dto\CharacterFeatureReadContext;
 
-use App\Entity\{Character, ProficiencyGrantRule};
+use App\Entity\{CharacterBuild, Character, ProficiencyGrantRule};
 
 final readonly class CharacterTrainingPresenter
 {
     public function __construct(private CharacterTrainingReferences $references, private CharacterTrainingResolver $resolver, private CharacterProficiencyResolver $proficiencies) {}
     /** Public profiles omit the GM audit log, while retaining effective manual grants. */
-    public function resolved(Character $character, bool $includeManualGrantDetails = true, array $progressionValues = [], ?CharacterFeatureReadContext $featureContext = null): array
+    public function resolved(Character $character, bool $includeManualGrantDetails = true, array $progressionValues = [], ?CharacterFeatureReadContext $featureContext = null, ?CharacterBuild $build = null): array
     {
-        $resolved = $this->resolver->resolve($character, progressionValues: $progressionValues, featureContext: $featureContext);
+        $resolved = $this->resolver->resolve($character, progressionValues: $progressionValues, featureContext: $featureContext, build: $build);
         $output = [];
         foreach ($resolved as $kind => $entries) {
             $output[$kind] = [];
@@ -24,7 +24,7 @@ final readonly class CharacterTrainingPresenter
                 }
                 if ($kind === 'expertises') $item['proficiencyId'] = $definition->getId();
                 if ($kind === 'proficiencies') {
-                    $item['grants'] = array_map(fn ($r) => $this->proficiencyRule($r, $character), $entry['grants']);
+                    $item['grants'] = array_map(fn ($r) => $this->proficiencyRule($r, $character, $build), $entry['grants']);
                     $item['manualGrantIds'] = array_map(static fn ($g) => $g->getId(), $entry['manualGrants'] ?? []);
                     $item['substitutions'] = array_map(static fn ($s) => ['ruleId' => $s->getGrantRule()->getId(), 'originalProficiencyId' => $s->getOriginal()->getId()], $entry['substitutions'] ?? []);
                 } else $item['sources'] = $entry['sources'];
@@ -38,12 +38,13 @@ final readonly class CharacterTrainingPresenter
         ], $character->getManualGrants()->toArray());
         return $output;
     }
-    public function options(Character $character, bool $includeManualGrantDetails = true, array $previewFeatureIds = []): array
+    public function options(Character $character, bool $includeManualGrantDetails = true, array $previewFeatureIds = [], ?CharacterBuild $build = null): array
     {
+        $build = TrainingAcquisitionScope::build($character, $build);
         $refs = $this->references->load($character);
-        $effective = $this->resolver->resolve($character, $refs, forAcquisition: true);
+        $effective = $this->resolver->resolve($character, $refs, forAcquisition: true, build: $build);
         $rules = [];
-        foreach ($refs['proficiencyRules'] as $rule) if ($this->proficiencies->isApplicable($character, $rule, $previewFeatureIds)) $rules[] = $this->proficiencyRule($rule, $character);
+        foreach ($refs['proficiencyRules'] as $rule) if ($this->proficiencies->isApplicable($character, $rule, $previewFeatureIds, build: $build)) $rules[] = $this->proficiencyRule($rule, $character, $build);
         $languages = [];
         foreach ($this->resolver->languageRequirements($character, $refs, previewFeatureIds: $previewFeatureIds, forAcquisition: true) as $requirement) {
             $languages[] = [
@@ -57,10 +58,10 @@ final readonly class CharacterTrainingPresenter
             ];
         }
         $substitutions = [];
-        foreach ($this->proficiencies->resolveBase($character, includeRenewable: false) as $entry) {
+        foreach ($this->proficiencies->resolveBase($character, includeRenewable: false, build: $build) as $entry) {
             $definition = $entry['definition'];
             if (count($entry['grants']) < 2 || !in_array($definition->getType()->value, ['SKILL','TOOL'], true)) continue;
-            foreach ($entry['grants'] as $rule) if ($rule->getCharacterBackground()) {
+            foreach ($entry['grants'] as $rule) if (($rule->getCharacterBackground() || $rule->getCharacterRace())) {
                 $substitutions[] = ['ruleId' => $rule->getId(), 'originalProficiencyId' => $definition->getId(),
                     'optionIds' => array_values(array_map(static fn ($d) => $d->getId(), array_filter($refs['proficiencies'],
                         static fn ($d) => $d->getType() === $definition->getType() && !isset($effective['proficiencies'][$d->getSlug()]))))];
@@ -68,7 +69,7 @@ final readonly class CharacterTrainingPresenter
         }
         $expertises = [];
         foreach ($refs['expertiseRules'] as $rule) {
-            if (!$this->resolver->applicable($character, $rule)) continue;
+            if (!$this->resolver->applicable($character, $rule, build: $build)) continue;
             $sourceType = $rule->getCharacterClass() ? 'class' : ($rule->getCharacterSubclass() ? 'subclass' : null);
             $sourceId = $rule->getCharacterClass()?->getId() ?? $rule->getCharacterSubclass()?->getId();
             $expertises[] = ['ruleId' => $rule->getId(), 'key' => $rule->getImportKey(), 'label' => $rule->getLabel(),
@@ -92,22 +93,23 @@ final readonly class CharacterTrainingPresenter
         ];
         return ['proficiencyRules' => $rules, 'languageRules' => $languages, 'substitutions' => $substitutions,
             'definitions' => $definitions,
-            'choices' => $this->choices($character),
-            'expertiseRules' => $expertises, 'resolved' => $this->resolved($character, $includeManualGrantDetails),
+            'choices' => $this->choices($character, $build),
+            'expertiseRules' => $expertises, 'resolved' => $this->resolved($character, $includeManualGrantDetails, build: $build),
             'notImplemented' => $isRanger ? ['favored-enemy-language: manual GM grant required'] : []];
     }
     /** Active requirements only. Historical choices remain stored but cannot satisfy another source. */
-    public function choices(Character $character): array
+    public function choices(Character $character, ?CharacterBuild $build = null): array
     {
+        $build = TrainingAcquisitionScope::build($character, $build);
         $refs = $this->references->load($character);
-        $effective = $this->resolver->resolve($character, $refs, forAcquisition: true);
+        $effective = $this->resolver->resolve($character, $refs, forAcquisition: true, build: $build);
         $result = [];
         foreach (['proficiency' => $refs['proficiencyRules'], 'expertise' => $refs['expertiseRules']] as $kind => $rules) {
             foreach ($rules as $rule) {
-                if ($rule->getChoiceCount() === 0 || !($kind === 'proficiency' ? $this->proficiencies->isApplicable($character, $rule) : $this->resolver->applicable($character, $rule))) continue;
+                if ($rule->getChoiceCount() === 0 || !($kind === 'proficiency' ? $this->proficiencies->isApplicable($character, $rule, build: $build) : $this->resolver->applicable($character, $rule, build: $build))) continue;
                 $selected = [];
                 foreach ($kind === 'proficiency' ? $character->getProficiencyChoices() : $character->getExpertiseChoices() as $choice) {
-                    if ($choice->getGrantRule() === $rule) $selected[] = $choice->getProficiencyDefinition()->getId();
+                    if ($choice->getGrantRule() === $rule && ($choice->getBuild() === null || $choice->getBuild() === $build)) $selected[] = $choice->getProficiencyDefinition()->getId();
                 }
                 $count = count(array_filter($effective[$kind === 'proficiency' ? 'proficiencies' : 'expertises'],
                     static fn ($entry) => $kind === 'proficiency' ? in_array($rule, $entry['grants'], true) : in_array($rule->getImportKey(), $entry['sources'], true)));
@@ -130,7 +132,7 @@ final readonly class CharacterTrainingPresenter
         return ['key' => $key, 'kind' => $kind, 'choiceCount' => $required, 'selected' => $selected,
             'status' => $effective === $required ? 'complete' : ($selected === [] ? 'missing' : 'invalid')];
     }
-    private function proficiencyRule(ProficiencyGrantRule $rule, Character $character): array
+    private function proficiencyRule(ProficiencyGrantRule $rule, Character $character, ?CharacterBuild $build = null): array
     {
         $type = 'feat'; $source = $rule->getFeat();
         foreach (['feature' => $rule->getCharacterFeatureDefinition(), 'race' => $rule->getCharacterRace(), 'class' => $rule->getCharacterClass(), 'subclass' => $rule->getCharacterSubclass(), 'background' => $rule->getCharacterBackground()] as $key => $value) {
@@ -139,7 +141,7 @@ final readonly class CharacterTrainingPresenter
         $options = $rule->getOptions()->toArray();
         if ($rule->matchesFeatChosenAbility()) {
             $abilities = [];
-            foreach ($character->getFeats() as $characterFeat) {
+            foreach (TrainingAcquisitionScope::build($character, $build)->getFeats() as $characterFeat) {
                 if ($characterFeat->getFeat() === $rule->getFeat() && $characterFeat->getChosenAbility() !== null) {
                     $abilities[] = $characterFeat->getChosenAbility();
                 }

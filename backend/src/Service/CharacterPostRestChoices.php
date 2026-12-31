@@ -99,7 +99,7 @@ final readonly class CharacterPostRestChoices
             $options = $this->availableProficiencies($rule, $permanent);
             $selected = [];
             foreach ($character->getProficiencyChoices() as $choice) {
-                if ($choice->getGrantRule() === $rule) $selected[] = $choice->getProficiencyDefinition()->getId();
+                if ($choice->getGrantRule() === $rule && ($choice->getBuild() === null || $choice->getBuild() === $character->getActiveBuild())) $selected[] = $choice->getProficiencyDefinition()->getId();
             }
             $masteries[] = [
                 'ruleId' => $id,

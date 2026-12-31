@@ -7,6 +7,7 @@ namespace App\Service;
 use App\Dto\CharacterFeatureReadContext;
 
 use App\Entity\Character;
+use App\Entity\CharacterBuild;
 use App\Entity\ProficiencyDefinition;
 use App\Entity\ProficiencyGrantRule;
 use App\Enum\ProficiencyAcquisitionMode;
@@ -27,9 +28,10 @@ final readonly class CharacterProficiencyResolver
      * No stacking, substitution or persistence is performed here.
      * @return array<string, array{definition: ProficiencyDefinition, grants: list<ProficiencyGrantRule>}>
      */
-    public function resolve(Character $character, array $progressionValues = [], ?CharacterFeatureReadContext $featureContext = null, bool $includeRenewable = true, ?array $previewFeatureIds = null): array
+    public function resolve(Character $character, array $progressionValues = [], ?CharacterFeatureReadContext $featureContext = null, bool $includeRenewable = true, ?array $previewFeatureIds = null, ?CharacterBuild $build = null): array
     {
-        $result = $this->resolveBase($character, $progressionValues, $featureContext, $includeRenewable, $previewFeatureIds);
+        $build = TrainingAcquisitionScope::build($character, $build);
+        $result = $this->resolveBase($character, $progressionValues, $featureContext, $includeRenewable, $previewFeatureIds, $build);
         // Temporary grants must not manufacture or invalidate a permanent background substitution.
         $renewed = [];
         foreach ($result as $slug => &$entry) {
@@ -42,11 +44,12 @@ final readonly class CharacterProficiencyResolver
         unset($entry);
         $seen = [];
         foreach ($character->getProficiencySubstitutions() as $substitution) {
+            if ($substitution->getBuild() !== null && $substitution->getBuild() !== $build) continue;
             $rule = $substitution->getGrantRule();
             $from = $substitution->getOriginal();
             $to = $substitution->getReplacement();
             $key = spl_object_id($rule).':'.$from->getSlug();
-            if (isset($seen[$key]) || $rule->getCharacterBackground() === null
+            if (isset($seen[$key]) || ($rule->getCharacterBackground() === null && $rule->getCharacterRace() === null)
                 || !in_array($from->getType()->value, ['SKILL', 'TOOL'], true) || $from->getType() !== $to->getType()
                 || count($result[$from->getSlug()]['grants'] ?? []) < 2
                 || !in_array($rule, $result[$from->getSlug()]['grants'] ?? [], true)
@@ -70,14 +73,15 @@ final readonly class CharacterProficiencyResolver
     }
 
     /** Grants before explicit background substitutions or manual grants. */
-    public function resolveBase(Character $character, array $progressionValues = [], ?CharacterFeatureReadContext $featureContext = null, bool $includeRenewable = true, ?array $previewFeatureIds = null): array
+    public function resolveBase(Character $character, array $progressionValues = [], ?CharacterFeatureReadContext $featureContext = null, bool $includeRenewable = true, ?array $previewFeatureIds = null, ?CharacterBuild $build = null): array
     {
+        $build = TrainingAcquisitionScope::build($character, $build);
         $result = [];
         // Only a trusted read-only creation preview supplies proposed feature IDs.
         // Include directly granted features as well; persisted characters always
         // use their actual effective feature rules in isApplicable().
         if ($character->getId() === null && $previewFeatureIds !== null) {
-            foreach ($this->features->applicableRules($character, $progressionValues, false) as $featureRule) {
+            foreach ($this->features->applicableRules($character, $progressionValues, false, $build) as $featureRule) {
                 $previewFeatureIds[] = $featureRule->getFeatureDefinition()->getId();
             }
             $previewFeatureIds = array_values(array_unique($previewFeatureIds));
@@ -88,14 +92,14 @@ final readonly class CharacterProficiencyResolver
                 continue;
             }
             $rule->validateRule();
-            if (!$this->isApplicable($character, $rule, previewFeatureIds: $previewFeatureIds ?? [], progressionValues: $progressionValues, featureContext: $featureContext)) {
+            if (!$this->isApplicable($character, $rule, previewFeatureIds: $previewFeatureIds ?? [], progressionValues: $progressionValues, featureContext: $featureContext, build: $build)) {
                 continue;
             }
 
             $definitions = $rule->getOptions()->toArray();
             if ($rule->matchesFeatChosenAbility()) {
                 $abilities = [];
-                foreach ($character->getFeats() as $characterFeat) {
+                foreach ($build->getFeats() as $characterFeat) {
                     if ($characterFeat->getFeat() === $rule->getFeat() && $characterFeat->getChosenAbility() !== null) {
                         $abilities[] = $characterFeat->getChosenAbility();
                     }
@@ -104,7 +108,7 @@ final readonly class CharacterProficiencyResolver
             } elseif ($rule->getChoiceCount() > 0) {
                 $definitions = [];
                 foreach ($character->getProficiencyChoices() as $choice) {
-                    if ($choice->getGrantRule() === $rule) {
+                    if ($choice->getGrantRule() === $rule && ($choice->getBuild() === null || $choice->getBuild() === $build)) {
                         $definition = $choice->getProficiencyDefinition();
                         if (!$rule->getOptions()->contains($definition) || in_array($definition, $definitions, true)) {
                             continue 2;
@@ -128,15 +132,16 @@ final readonly class CharacterProficiencyResolver
         return $result;
     }
 
-    public function isApplicable(Character $character, ProficiencyGrantRule $rule, array $previewFeatureIds = [], array $progressionValues = [], ?CharacterFeatureReadContext $featureContext = null): bool
+    public function isApplicable(Character $character, ProficiencyGrantRule $rule, array $previewFeatureIds = [], array $progressionValues = [], ?CharacterFeatureReadContext $featureContext = null, ?CharacterBuild $build = null): bool
     {
+        $build = TrainingAcquisitionScope::build($character, $build);
         if (($feature = $rule->getCharacterFeatureDefinition()) !== null) {
             // The common resolver covers direct, progression and selected-option grants.
             // It also enforces option gates: owning a parent never implies a selection.
             if ($character->getId() === null) {
                 return in_array($feature->getId(), $previewFeatureIds, true);
             }
-            foreach ($featureContext?->rulesFor($character, $progressionValues) ?? $this->features->resolve($character, $progressionValues) as $featureRule) {
+            foreach ($featureContext?->rulesFor($character, $progressionValues, $build) ?? $this->features->resolve($character, $progressionValues, $build) as $featureRule) {
                 if ($featureRule->getFeatureDefinition()->getId() === $feature->getId()) return true;
             }
             return false;
@@ -176,9 +181,9 @@ final readonly class CharacterProficiencyResolver
         }
 
         if (($background = $rule->getCharacterBackground()) !== null) {
-            return $character->getBackground() === $background;
+            return $build->getBackground() === $background;
         }
 
-        return $rule->getFeat() !== null && $character->hasFeat($rule->getFeat());
+        return $rule->getFeat() !== null && $build->hasFeat($rule->getFeat());
     }
 }

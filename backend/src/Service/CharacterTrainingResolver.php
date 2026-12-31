@@ -4,7 +4,7 @@ namespace App\Service;
 
 use App\Dto\CharacterFeatureReadContext;
 
-use App\Entity\{Character, LanguageGrantRule, ExpertiseGrantRule};
+use App\Entity\{CharacterBuild, Character, LanguageGrantRule, ExpertiseGrantRule};
 
 final readonly class CharacterTrainingResolver
 {
@@ -14,8 +14,9 @@ final readonly class CharacterTrainingResolver
         private CharacterTrainingReferences $references,
         private CharacterFeatureResolver $features,
     ) {}
-    public function applicable(Character $character, LanguageGrantRule|ExpertiseGrantRule $rule, array $progressionValues = [], ?CharacterFeatureReadContext $featureContext = null, array $previewFeatureIds = [], bool $forAcquisition = false): bool
+    public function applicable(Character $character, LanguageGrantRule|ExpertiseGrantRule $rule, array $progressionValues = [], ?CharacterFeatureReadContext $featureContext = null, array $previewFeatureIds = [], bool $forAcquisition = false, ?CharacterBuild $build = null): bool
     {
+        $build = TrainingAcquisitionScope::build($character, $build);
         $rule->validate();
         if (!ReferenceVisibility::allows($rule, $character->getCampaign()->getOwner())) return false;
         if ($rule instanceof LanguageGrantRule && ($feature = $rule->getCharacterFeatureDefinition())) {
@@ -34,10 +35,10 @@ final readonly class CharacterTrainingResolver
                 && $character->getLevelInClass($subclass->getCharacterClass()) >= $rule->getUnlockLevel();
         }
         if ($character->getTotalLevel() < $rule->getUnlockLevel()) return false;
-        if ($background = $rule->getCharacterBackground()) return $character->getBackground() === $background;
+        if ($background = $rule->getCharacterBackground()) return ($rule instanceof ExpertiseGrantRule ? $build->getBackground() : $character->getBackground()) === $background;
         if ($rule instanceof ExpertiseGrantRule) {
             if ($race = $rule->getCharacterRace()) return $character->getRace()?->inheritsFrom($race) ?? false;
-            if ($feat = $rule->getFeat()) return $character->hasFeat($feat);
+            if ($feat = $rule->getFeat()) return $build->hasFeat($feat);
         }
         return false;
     }
@@ -72,11 +73,12 @@ final readonly class CharacterTrainingResolver
         }
         return $requirements;
     }
-    public function resolve(Character $character, ?array $refs = null, array $progressionValues = [], ?CharacterFeatureReadContext $featureContext = null, bool $forAcquisition = false): array
+    public function resolve(Character $character, ?array $refs = null, array $progressionValues = [], ?CharacterFeatureReadContext $featureContext = null, bool $forAcquisition = false, ?CharacterBuild $build = null): array
     {
+        $build = TrainingAcquisitionScope::build($character, $build);
         // ProficiencyResolver loads its own rules; these two catalogues are editor-only here.
         $refs ??= $this->references->load($character, includeProficiencies: false);
-        $proficiencies = $this->proficiencies->resolve($character, $progressionValues, $featureContext, includeRenewable: !$forAcquisition);
+        $proficiencies = $this->proficiencies->resolve($character, $progressionValues, $featureContext, includeRenewable: !$forAcquisition, build: $build);
         $languages = $expertises = [];
         foreach ($this->languageRequirements($character, $refs, $progressionValues, $featureContext, forAcquisition: $forAcquisition) as $key => $requirement) {
             $selected = $requirement['automatic'];
@@ -98,12 +100,12 @@ final readonly class CharacterTrainingResolver
         $rules = $refs['expertiseRules'];
         usort($rules, static fn ($a, $b) => [$a->getUnlockLevel(), $a->getImportKey()] <=> [$b->getUnlockLevel(), $b->getImportKey()]);
         foreach ($rules as $rule) {
-            if (!$this->applicable($character, $rule)) continue;
+            if (!$this->applicable($character, $rule, build: $build)) continue;
             $selected = $rule->getOptions()->toArray();
             if ($rule->getChoiceCount() > 0) {
                 $selected = [];
                 foreach ($character->getExpertiseChoices() as $choice) {
-                    if ($choice->getGrantRule() !== $rule) continue;
+                    if ($choice->getGrantRule() !== $rule || ($choice->getBuild() !== null && $choice->getBuild() !== $build)) continue;
                     $definition = $choice->getProficiencyDefinition();
                     if (!$rule->getOptions()->contains($definition) || in_array($definition, $selected, true)) continue 2;
                     $selected[] = $definition;

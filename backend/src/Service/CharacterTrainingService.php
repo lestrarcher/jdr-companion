@@ -2,7 +2,7 @@
 declare(strict_types=1);
 namespace App\Service;
 
-use App\Entity\{Character, CharacterLanguageChoice, CharacterExpertiseChoice, CharacterManualGrant, CharacterProficiencySubstitution, User};
+use App\Entity\{CharacterBuild, Character, CharacterLanguageChoice, CharacterExpertiseChoice, CharacterManualGrant, CharacterProficiencySubstitution, User};
 
 final readonly class CharacterTrainingService
 {
@@ -12,20 +12,22 @@ final readonly class CharacterTrainingService
         private CharacterProficiencyResolver $proficiencies,
         private CharacterProficiencyChoiceService $choices,
         private CharacterRaceMetadataResolver $raceMetadata,
+        private TrainingAcquisitionScope $scope,
     ) {}
     /** Restricted player/GM selection payload; authorization and transaction belong to the caller. */
-    public function applyChoices(Character $character, array $payload): array
+    public function applyChoices(Character $character, array $payload, ?CharacterBuild $build = null): array
     {
         foreach (array_keys($payload) as $key) {
             if (!in_array($key, ['proficiencyChoices', 'languageChoices', 'expertiseChoices'], true)) {
                 throw new \DomainException('Seuls les choix de formation sont autorisés.');
             }
         }
-        return $this->apply($character, $payload, $character->getCampaign()->getOwner(), false);
+        return $this->apply($character, $payload, $character->getCampaign()->getOwner(), false, build: $build);
     }
     /** Called on an ephemeral preview or inside the final builder transaction. */
-    public function apply(Character $character, array $payload, User $actor, bool $complete = true, array $previewFeatureIds = []): array
+    public function apply(Character $character, array $payload, User $actor, bool $complete = true, array $previewFeatureIds = [], ?CharacterBuild $build = null): array
     {
+        $build = TrainingAcquisitionScope::build($character, $build);
         if ($character->getCampaign()->getOwner() !== $actor
             && ($actor->getId() === null || $character->getCampaign()->getOwner()->getId() !== $actor->getId())) throw new \DomainException('Seul le MJ peut attribuer ces choix.');
         foreach (array_keys($payload) as $key) if (!in_array($key, ['proficiencyChoices', 'languageChoices', 'substitutions', 'expertiseChoices', 'manualGrants'], true)) throw new \DomainException('Champ de formation inconnu : '.$key);
@@ -34,13 +36,16 @@ final readonly class CharacterTrainingService
             throw new \DomainException('Métadonnées de langues raciales manquantes pour '.$race->getSlug().' : exécuter app:dnd:import-training --update-existing après vérification avec --dry-run.');
         }
         $refs = $this->references->load($character);
-        $previousExpertises = $this->resolver->resolve($character, $refs, forAcquisition: true)['expertises'];
+        $previousExpertises = [];
+        foreach ($character->getBuilds() as $candidate) {
+            $previousExpertises[] = [$candidate, $this->resolver->resolve($character, $refs, forAcquisition: true, build: $candidate)['expertises']];
+        }
         $definitions = $languages = $rules = [];
         foreach ($refs['proficiencies'] as $definition) $definitions[$definition->getId()] = $definition;
         foreach ($refs['languages'] as $language) $languages[$language->getSlug()] = $language;
         foreach ($refs['proficiencyRules'] as $rule) {
             $rule->validateRule();
-            if ($this->proficiencies->isApplicable($character, $rule, $previewFeatureIds)) $rules[$rule->getId()] = $rule;
+            if ($this->proficiencies->isApplicable($character, $rule, $previewFeatureIds, build: $build)) $rules[$rule->getId()] = $rule;
         }
         $seen = [];
         foreach ($this->list($payload, 'proficiencyChoices') as $selection) {
@@ -52,10 +57,10 @@ final readonly class CharacterTrainingService
                 if (!is_int($id) || !isset($definitions[$id])) throw new \DomainException('Maîtrise inconnue ou invisible.');
                 $selected[] = $definitions[$id];
             }
-            $this->choices->replaceChoices($character, $rules[$ruleId], $selected);
+            $this->choices->replaceChoices($character, $rules[$ruleId], $selected, build: $build);
         }
         if ($complete) foreach ($rules as $id => $rule) if ($rule->getChoiceCount() > 0 && !isset($seen[$id])) throw new \DomainException('Choix de maîtrises incomplets : '.$rule->getLabel());
-        $base = $this->proficiencies->resolveBase($character, includeRenewable: false);
+        $base = $this->proficiencies->resolveBase($character, includeRenewable: false, build: $build);
         $replaced = $targets = [];
         foreach ($this->list($payload, 'substitutions') as $selection) {
             $ruleId = $this->id($selection, 'ruleId');
@@ -63,13 +68,22 @@ final readonly class CharacterTrainingService
             $toId = $this->id($selection, 'replacementProficiencyId');
             $rule = $rules[$ruleId] ?? null; $from = $definitions[$fromId] ?? null; $to = $definitions[$toId] ?? null;
             $key = $ruleId.':'.$fromId;
-            if (!$rule || !$from || !$to || isset($replaced[$key]) || isset($targets[$toId]) || $rule->getCharacterBackground() === null
+            if (!$rule || !$from || !$to || isset($replaced[$key]) || isset($targets[$toId]) || ($rule->getCharacterBackground() === null && $rule->getCharacterRace() === null)
                 || !in_array($from->getType()->value, ['SKILL', 'TOOL'], true) || $from->getType() !== $to->getType()
                 || count($base[$from->getSlug()]['grants'] ?? []) < 2 || !in_array($rule, $base[$from->getSlug()]['grants'] ?? [], true)
                 || isset($base[$to->getSlug()])) throw new \DomainException('Substitution d’historique injustifiée ou incompatible.');
             $replaced[$key] = $targets[$toId] = true;
             $base[$from->getSlug()]['grants'] = array_values(array_filter($base[$from->getSlug()]['grants'], static fn ($r) => $r !== $rule));
-            $character->addProficiencySubstitution(new CharacterProficiencySubstitution($character, $rule, $from, $to));
+            $scope = $this->scope->forRule($character, $rule, $build);
+            $existing = null;
+            foreach ($character->getProficiencySubstitutions() as $substitution) {
+                if ($substitution->getGrantRule() === $rule && $substitution->getOriginal() === $from && $substitution->getBuild() === $scope) {
+                    $existing = $substitution;
+                    break;
+                }
+            }
+            if ($existing !== null) $existing->setReplacement($to);
+            else $character->addProficiencySubstitution(new CharacterProficiencySubstitution($character, $rule, $from, $to, $scope ?? false));
         }
         // Explicit GM grants are separate records, never fictitious rule choices.
         $manual = $this->list($payload, 'manualGrants');
@@ -96,12 +110,15 @@ final readonly class CharacterTrainingService
             }
             $character->addManualGrant($candidate);
         }
-        $effective = $this->proficiencies->resolve($character, includeRenewable: false);
-        foreach ($previousExpertises as $slug => $entry) {
-            if (!isset($effective[$slug])) throw new \DomainException('Conflit de formation : la maîtrise '.$entry['definition']->getName().' est nécessaire à une expertise acquise.');
+        $effective = $this->proficiencies->resolve($character, includeRenewable: false, build: $build);
+        foreach ($previousExpertises as [$candidate, $entries]) {
+            $candidateProficiencies = $candidate === $build ? $effective : $this->proficiencies->resolve($character, includeRenewable: false, build: $candidate);
+            foreach ($entries as $slug => $entry) {
+                if (!isset($candidateProficiencies[$slug])) throw new \DomainException('Conflit de formation : la maîtrise '.$entry['definition']->getName().' est nécessaire à une expertise acquise.');
+            }
         }
-        foreach ($character->getManualGrants() as $grant) {
-            if ($grant->getKind() === 'EXPERTISE' && !isset($effective[$grant->getProficiencyDefinition()->getSlug()])) throw new \DomainException('Une expertise exige une maîtrise préalable.');
+        foreach ($manual as $selection) {
+            if ($selection['kind'] === 'EXPERTISE' && !isset($effective[$definitions[$selection['proficiencyId']]->getSlug()])) throw new \DomainException('Une expertise exige une maîtrise préalable.');
         }
         $requirements = $this->resolver->languageRequirements($character, $refs, previewFeatureIds: $previewFeatureIds, forAcquisition: true);
         $known = $seen = [];
@@ -109,7 +126,7 @@ final readonly class CharacterTrainingService
         foreach ($character->getManualGrants() as $grant) if ($grant->getKind() === 'LANGUAGE') $known[$grant->getLanguage()->getSlug()] = true;
         $languageSelections = $this->list($payload, 'languageChoices');
         $editedSources = array_column($languageSelections, 'sourceKey');
-        foreach ($this->resolver->resolve($character, $refs, forAcquisition: true)['languages'] as $slug => $entry) {
+        foreach ($this->resolver->resolve($character, $refs, forAcquisition: true, build: $build)['languages'] as $slug => $entry) {
             if (array_diff($entry['sources'], $editedSources) !== []) $known[$slug] = true;
         }
         foreach ($languageSelections as $selection) {
@@ -136,7 +153,7 @@ final readonly class CharacterTrainingService
             foreach ($requirements as $key => $requirement) if ($requirement['choiceCount'] > 0 && !isset($seen[$key])) throw new \DomainException('Choix de langues incomplets : '.$key);
         }
         $expertiseRules = [];
-        foreach ($refs['expertiseRules'] as $rule) if ($this->resolver->applicable($character, $rule)) $expertiseRules[$rule->getId()] = $rule;
+        foreach ($refs['expertiseRules'] as $rule) if ($this->resolver->applicable($character, $rule, build: $build)) $expertiseRules[$rule->getId()] = $rule;
         $expertiseSeen = $expertiseTargets = [];
         $expertiseSelections = $this->list($payload, 'expertiseChoices');
         $editedKeys = [];
@@ -144,7 +161,7 @@ final readonly class CharacterTrainingService
             $id = $this->id($selection, 'ruleId');
             if (isset($expertiseRules[$id])) $editedKeys[] = $expertiseRules[$id]->getImportKey();
         }
-        foreach ($this->resolver->resolve($character, $refs, forAcquisition: true)['expertises'] as $slug => $entry) {
+        foreach ($this->resolver->resolve($character, $refs, forAcquisition: true, build: $build)['expertises'] as $slug => $entry) {
             if (array_diff($entry['sources'], $editedKeys) !== []) $expertiseTargets[$slug] = true;
         }
         foreach ($expertiseSelections as $selection) {
@@ -155,7 +172,7 @@ final readonly class CharacterTrainingService
             if (count($selected) !== $rule->getChoiceCount()) throw new \DomainException('Nombre d’expertises incorrect.');
             $historicalTargets = [];
             foreach ($character->getExpertiseChoices() as $choice) {
-                if ($choice->getGrantRule() === $rule) $historicalTargets[] = $choice->getProficiencyDefinition()->getId();
+                if ($choice->getGrantRule() === $rule && $choice->getBuild() === $this->scope->forRule($character, $rule, $build)) $historicalTargets[] = $choice->getProficiencyDefinition()->getId();
             }
             $selectionSeen = [];
             foreach ($selected as $target) {
@@ -168,15 +185,15 @@ final readonly class CharacterTrainingService
             }
             $retained = [];
             foreach ($character->getExpertiseChoices()->toArray() as $choice) {
-                if ($choice->getGrantRule() !== $rule) continue;
+                if ($choice->getGrantRule() !== $rule || $choice->getBuild() !== $this->scope->forRule($character, $rule, $build)) continue;
                 $target = $choice->getProficiencyDefinition()->getId();
                 if (in_array($target, $selected, true) && !isset($retained[$target])) $retained[$target] = true;
                 else $character->getExpertiseChoices()->removeElement($choice);
             }
-            foreach ($selected as $target) if (!isset($retained[$target])) $character->addExpertiseChoice(new CharacterExpertiseChoice($character, $rule, $definitions[$target]));
+            foreach ($selected as $target) if (!isset($retained[$target])) $character->addExpertiseChoice(new CharacterExpertiseChoice($character, $rule, $definitions[$target], $this->scope->forRule($character, $rule, $build) ?? false));
         }
         if ($complete) foreach ($expertiseRules as $id => $rule) if ($rule->getChoiceCount() > 0 && !isset($expertiseSeen[$id])) throw new \DomainException('Choix d’expertises incomplets : '.$rule->getLabel());
-        return $this->resolver->resolve($character, $refs);
+        return $this->resolver->resolve($character, $refs, build: $build);
     }
     private function list(array $payload, string $key): array
     {

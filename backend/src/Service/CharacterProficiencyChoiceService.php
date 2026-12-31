@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Service;
 
 use App\Entity\Character;
+use App\Entity\CharacterBuild;
 use App\Entity\CharacterProficiencyChoice;
 use App\Entity\ProficiencyDefinition;
 use App\Entity\ProficiencyGrantRule;
@@ -17,6 +18,7 @@ use App\Entity\ProficiencyGrantRule;
  */
 final class CharacterProficiencyChoiceService
 {
+    public function __construct(private readonly ?TrainingAcquisitionScope $scope = null) {}
     /** @param list<ProficiencyDefinition> $selections */
     public function validate(ProficiencyGrantRule $rule, array $selections): void
     {
@@ -47,16 +49,20 @@ final class CharacterProficiencyChoiceService
      * Validate before changing anything, preserving other rules and unchanged rows.
      * @param list<ProficiencyDefinition> $selections
      */
-    public function replaceChoices(Character $character, ProficiencyGrantRule $rule, array $selections, bool $afterLongRest = false): void
+    public function replaceChoices(Character $character, ProficiencyGrantRule $rule, array $selections, bool $afterLongRest = false, ?CharacterBuild $build = null): void
     {
         if ($rule->isRenewableAfterLongRest() !== $afterLongRest) {
             throw new \DomainException('Cette règle ne relève pas de ce parcours de choix.');
         }
         $this->validate($rule, $selections);
+        $build = TrainingAcquisitionScope::build($character, $build);
+        if ($this->scope === null && TrainingAcquisitionScope::direct($rule) === null) throw new \DomainException('Résolution de provenance requise.');
+        $owner = $this->scope !== null ? $this->scope->forRule($character, $rule, $build)
+            : TrainingAcquisitionScope::owner($character, $rule, TrainingAcquisitionScope::direct($rule) === false ? false : $build);
 
         $retained = [];
         foreach ($character->getProficiencyChoices()->toArray() as $choice) {
-            if ($choice->getGrantRule() !== $rule) {
+            if ($choice->getGrantRule() !== $rule || $choice->getBuild() !== $owner) {
                 continue;
             }
 
@@ -70,7 +76,7 @@ final class CharacterProficiencyChoiceService
 
         foreach ($selections as $selection) {
             if (!in_array($selection, $retained, true)) {
-                $character->addProficiencyChoice(new CharacterProficiencyChoice($character, $rule, $selection));
+                $character->addProficiencyChoice(new CharacterProficiencyChoice($character, $rule, $selection, $owner ?? false));
             }
         }
     }
