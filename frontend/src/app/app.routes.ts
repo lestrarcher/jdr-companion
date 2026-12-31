@@ -36,6 +36,11 @@ export const routes: Routes = [
     canDeactivate: [preparationGuard],
   },
   {
+    path: 'campaigns/:campaignId/sessions/:sessionId/player/:accessToken/documents/:documentId/edit',
+    loadComponent: () => import('./features/player-document-editor/player-document-editor').then(m => m.PlayerDocumentEditor),
+    canDeactivate: [preparationGuard],
+  },
+  {
     path: 'campaigns/:campaignId/sessions/:sessionId/player/:accessToken',
     loadComponent: () =>
       import('./features/player-portal/player-portal').then(

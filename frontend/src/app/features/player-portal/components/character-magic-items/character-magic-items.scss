@@ -124,3 +124,23 @@
 .inventory-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; max-width: 100%; }
 .inventory-controls .inventory-sort { min-width: 0; max-width: 100%; }
 .inventory-controls select { min-width: 0; max-width: 100%; }
+
+.inventory-confirm textarea { width: 100%; padding: .5rem; border: 1px solid #8c8196; background: #0b0a12; color: white; resize: vertical; font: inherit; }
+.document-markdown { min-width: 0; overflow-x: auto; overflow-wrap: anywhere; line-height: 1.6; }
+
+.notebook-dialog { width: min(100%, 50rem); box-sizing: border-box; gap: .75rem; }
+.notebook-dialog textarea { min-height: min(19rem, 40dvh); box-sizing: border-box; font-family: monospace; line-height: 1.5; }
+.notebook-dialog input { box-sizing: border-box; font: inherit; }
+.notebook-dialog h3 { color: #ead39a; font-size: 1.35rem; }
+.notebook-dialog .notebook-submit { background: #d8b45f; color: #16111c; font-weight: 700; }
+.notebook-dialog button:disabled { opacity: .45; cursor: default; }
+.document-reader { display: grid; gap: 1rem; padding: 1rem; border: 1px solid rgb(216 180 95 / 35%); background: #15121e; }
+.document-reader__header { display: flex; align-items: center; gap: .75rem; padding-bottom: .85rem; border-bottom: 1px solid rgb(216 180 95 / 30%); }
+.document-reader__header h3 { margin: 0; color: #ead39a; overflow-wrap: anywhere; }
+.document-reader__header p { margin: .3rem 0 0; color: #b9b1c2; font-size: .8rem; }
+.document-reader__symbol { font-size: 1.8rem; }
+.document-reader .document-markdown { padding: clamp(.8rem, 2vw, 1.4rem); background: #1c1925; color: #e8e1d5; }
+@media (max-width: 600px) { .notebook-dialog { padding: 1rem; } }
+
+.document-reader__header > div { flex: 1; min-width: 0; }
+.document-reader__header > a.item-action { margin-left: auto; text-decoration: none; color: #ead39a; border-color: #887044; background: #29251f; flex-shrink: 0; }

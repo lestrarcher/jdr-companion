@@ -20,10 +20,10 @@
     </div>
   </header>
 
-  <div class="inventory-layout" [class.inventory-layout--selected]="selectedItem() !== null">
+  <div class="inventory-layout" [class.inventory-layout--selected]="selectedItem() !== null || selectedDocument() !== null">
   <div class="inventory-main">
   @if (!readonly()) {
-    <app-inventory-item-creator [accessToken]="accessToken()" [readonly]="readonly()" (inventoryChanged)="onInventoryCreated($event)" />
+    <app-inventory-item-creator [accessToken]="accessToken()" [readonly]="readonly()" (inventoryChanged)="onInventoryCreated($event)" (notebookRequested)="openNotebook()" />
     <app-spellbook-copy [accessToken]="accessToken()" [inventory]="inventory()" (copied)="onSpellCopied($event)" />
   }
   @if (successMessage()) { <p class="inventory-feedback" role="status">{{ successMessage() }}</p> }
@@ -34,20 +34,22 @@
     </p>
   }
 
+  @if (documentsError()) { <p role="alert">Impossible de charger les documents. <button type="button" class="item-action" (click)="retryDocuments()">Réessayer</button></p> }
+  @if (documentsLoading()) { <p role="status">Chargement des documents…</p> }
   @if (loading()) {
     <p class="magic-items__empty">
       Chargement des objets…
     </p>
-  } @else if (!hasItems()) {
+  } @else if (!hasItems() && !documents().length) {
     <div class="magic-items__empty">
       <span class="magic-items__empty-symbol">◇</span>
 
-      <p>Aucun équipement dans l’inventaire.</p>
+      <p>Aucun objet ni document dans l’inventaire.</p>
     </div>
   } @else {
     <div class="inventory-toolbar">
     <div class="inventory-summary">
-      <span>{{ sortedItems().length }} @if (activeCategory()) { / {{ ownedItems().length }} } ligne(s) </span>
+      <span>{{ gridEntries().length }} @if (activeCategory()) { / {{ ownedItems().length + documents().length }} } ligne(s) </span>
       <span>Poids : {{ formatWeight(totalWeightGrams()) }}{{ unknownWeight() ? ' + poids inconnus' : '' }}</span>
     </div>
     <div class="inventory-controls">
@@ -61,12 +63,22 @@
     </div>
     </div>
     <div class="inventory-grid">
-      @for (item of sortedItems(); track item.id) {
+      @for (entry of gridEntries(); track entry.key) {
+        @if (entry.kind === 'item') {
+        @let item = entry.item;
         <button type="button" class="inventory-tile" [class]="'inventory-tile rarity--' + (item.magicItem.rarity ?? 'mundane')" [attr.aria-pressed]="expandedItemId() === item.id" (click)="toggleDetails(item.id, $event)">
           <span class="inventory-tile__icon" aria-hidden="true">{{ itemSymbol(item) }}</span>
           <strong>{{ item.inscribedSpellName ? 'Parchemin de ' + item.inscribedSpellName : item.magicItem.name }}</strong>
           <small>×{{ item.quantity }} @if (item.equipped) { · Équipé } @if (item.attuned) { · Harmonisé }</small>
         </button>
+        } @else {
+          @let doc = entry.document;
+          <button type="button" class="inventory-tile inventory-tile--document" [attr.aria-pressed]="selectedDocumentId() === doc.id" (click)="toggleDocument(doc.id, $event)">
+            <span class="inventory-tile__icon" aria-hidden="true">{{ documentSymbol(doc.type) }}</span>
+            <strong>{{ doc.title }}</strong>
+            <small>{{ categoryLabel('document:' + doc.type) }} · {{ doc.canEdit ? 'Modifiable' : 'Lecture seule' }}</small>
+          </button>
+        }
       }
     </div>
   }
@@ -88,11 +100,44 @@
           (askConsume)="askConsume(ownedItem)" (askDiscard)="askDiscard(ownedItem)"
           (saved)="onInitialSpellsSaved()" />
       </div>
+    } @else if (selectedDocument(); as doc) {
+      <button type="button" class="inventory-back item-action" (click)="toggleDocument(doc.id)">← Inventaire</button>
+      <section class="magic-items__list document-reader">
+        <header class="document-reader__header">
+          <span class="document-reader__symbol" aria-hidden="true">{{ documentSymbol(doc.type) }}</span>
+          <div><h3>{{ doc.title }}</h3>
+          <p>{{ categoryLabel('document:' + doc.type) }} · {{ doc.canEdit ? 'Modifiable' : 'Lecture seule' }}</p></div>
+          @if (!readonly() && documentDetail()?.canEdit) { <a class="item-action" [routerLink]="editorLink()">Modifier</a> }
+        </header>
+        @if (detailError()) {
+          <p role="alert">Impossible de lire ce document. <button type="button" class="item-action" (click)="loadDocumentDetail(doc.id)">Réessayer</button></p>
+        } @else if (documentDetail()?.id === doc.id) {
+          @if (documentDetail()?.content) { <article class="document-markdown" [innerHTML]="documentHtml()"></article> }
+          @else { <p>Ce document est vide.</p> }
+        } @else { <p role="status">Chargement du document…</p> }
+      </section>
     } @else {
-      <p class="magic-items__empty inventory-placeholder">Sélectionnez un objet pour consulter ses détails.</p>
+      <p class="magic-items__empty inventory-placeholder">Sélectionnez un objet ou un document pour consulter ses détails.</p>
     }
   </aside>
   </div>
+  @if (notebookOpen() && !readonly()) {
+    <div class="inventory-confirm-backdrop">
+      <section class="inventory-confirm notebook-dialog" role="dialog" aria-modal="true" aria-labelledby="notebook-title" (keydown.escape)="!notebookSaving() && notebookOpen.set(false)">
+        <h3 id="notebook-title">Créer un carnet</h3>
+        <label for="notebook-name">Titre</label>
+        <input id="notebook-name" maxlength="200" [disabled]="notebookSaving()" [value]="notebookTitle()" (input)="notebookTitle.set($any($event.target).value)" />
+        <label for="notebook-content">Contenu initial (Markdown)</label>
+        <textarea id="notebook-content" rows="12" [disabled]="notebookSaving()" [value]="notebookContent()" (input)="notebookContent.set($any($event.target).value)"></textarea>
+        <app-markdown-help />
+        @if (notebookError()) { <p role="alert">Impossible de créer le carnet. Réessayez.</p> }
+        <div class="inventory-confirm__actions">
+          <button type="button" class="item-action" [disabled]="notebookSaving()" (click)="notebookOpen.set(false)">Annuler</button>
+          <button type="button" class="item-action notebook-submit" [disabled]="notebookSaving() || !notebookTitle().trim()" (click)="createNotebook()">{{ notebookSaving() ? 'Création…' : 'Créer le carnet' }}</button>
+        </div>
+      </section>
+    </div>
+  }
   @if (pendingAction(); as action) {
     <div class="inventory-confirm-backdrop" role="presentation">
       <section class="inventory-confirm" role="dialog" aria-modal="true" aria-labelledby="inventory-confirm-title">
