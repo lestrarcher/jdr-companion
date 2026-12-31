@@ -20,6 +20,8 @@
     </div>
   </header>
 
+  <div class="inventory-layout" [class.inventory-layout--selected]="selectedItem() !== null">
+  <div class="inventory-main">
   @if (!readonly()) {
     <app-inventory-item-creator [accessToken]="accessToken()" [readonly]="readonly()" (inventoryChanged)="onInventoryCreated($event)" />
     <app-spellbook-copy [accessToken]="accessToken()" [inventory]="inventory()" (copied)="onSpellCopied($event)" />
@@ -43,15 +45,41 @@
       <p>Aucun équipement dans l’inventaire.</p>
     </div>
   } @else {
+    <div class="inventory-toolbar">
     <div class="inventory-summary">
-      <span>{{ ownedItems().length }} ligne(s) · Tri A → Z</span>
+      <span>{{ sortedItems().length }} @if (activeCategory()) { / {{ ownedItems().length }} } ligne(s) </span>
       <span>Poids : {{ formatWeight(totalWeightGrams()) }}{{ unknownWeight() ? ' + poids inconnus' : '' }}</span>
     </div>
-    <div class="magic-items__list">
-      @for (ownedItem of sortedItems(); track ownedItem.id) {
+    <div class="inventory-controls">
+    <label class="inventory-sort">Type <select [value]="activeCategory()" (change)="changeCategory($any($event.target).value)">
+      <option value="">Tous les types</option>
+      @for (category of availableCategories(); track category) {
+        <option [value]="category">{{ categoryLabel(category) }}</option>
+      }
+    </select></label>
+    <label class="inventory-sort">Tri <select [value]="sortOrder()" (change)="sortOrder.set($any($event.target).value)"><option value="asc">A → Z</option><option value="desc">Z → A</option></select></label>
+    </div>
+    </div>
+    <div class="inventory-grid">
+      @for (item of sortedItems(); track item.id) {
+        <button type="button" class="inventory-tile" [class]="'inventory-tile rarity--' + (item.magicItem.rarity ?? 'mundane')" [attr.aria-pressed]="expandedItemId() === item.id" (click)="toggleDetails(item.id, $event)">
+          <span class="inventory-tile__icon" aria-hidden="true">{{ itemSymbol(item) }}</span>
+          <strong>{{ item.inscribedSpellName ? 'Parchemin de ' + item.inscribedSpellName : item.magicItem.name }}</strong>
+          <small>×{{ item.quantity }} @if (item.equipped) { · Équipé } @if (item.attuned) { · Harmonisé }</small>
+        </button>
+      }
+    </div>
+  }
+  </div>
+  <aside class="inventory-side">
+    <ng-content />
+    @if (selectedItem(); as ownedItem) {
+      <button type="button" class="inventory-back item-action" (click)="toggleDetails(ownedItem.id)">← Inventaire</button>
+      <div class="magic-items__list">
+
         <app-inventory-item-card
           [item]="ownedItem" [accessToken]="accessToken()" [characterId]="inventory()?.characterId ?? null"
-          [readonly]="readonly()" [expanded]="expandedItemId() === ownedItem.id"
+          [readonly]="readonly()" [detailMode]="true" [expanded]="expandedItemId() === ownedItem.id"
           [updating]="isUpdating(ownedItem)" [anyUpdating]="updatingItemId() !== null"
           [attunedCount]="attunedCount()" [attunementLimit]="attunementLimit()"
           (toggle)="toggleDetails(ownedItem.id)" (quantityChange)="changeItemQuantity(ownedItem, $event)"
@@ -59,9 +87,12 @@
           (toggleEquipped)="toggleEquipped(ownedItem)" (toggleAttuned)="toggleAttuned(ownedItem)"
           (askConsume)="askConsume(ownedItem)" (askDiscard)="askDiscard(ownedItem)"
           (saved)="onInitialSpellsSaved()" />
-      }
-    </div>
-  }
+      </div>
+    } @else {
+      <p class="magic-items__empty inventory-placeholder">Sélectionnez un objet pour consulter ses détails.</p>
+    }
+  </aside>
+  </div>
   @if (pendingAction(); as action) {
     <div class="inventory-confirm-backdrop" role="presentation">
       <section class="inventory-confirm" role="dialog" aria-modal="true" aria-labelledby="inventory-confirm-title">

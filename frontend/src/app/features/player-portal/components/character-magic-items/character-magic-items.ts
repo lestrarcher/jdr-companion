@@ -66,8 +66,36 @@ export class CharacterMagicItems implements OnInit, OnChanges {
   protected readonly pendingAction = signal<{ item: CharacterMagicItemResponse; kind: 'consume' | 'discard' } | null>(null);
   protected readonly discardQuantity = signal(1);
 
-  protected readonly sortedItems = computed(() => [...this.ownedItems()].sort((a, b) =>
-    (a.inscribedSpellName ?? a.magicItem.name).localeCompare(b.inscribedSpellName ?? b.magicItem.name, 'fr', { sensitivity: 'base' }) || a.id - b.id));
+  protected readonly categoryFilter = signal('');
+  protected categoryLabel(category: string): string {
+    const labels: Record<string, string> = {
+      gear: 'Équipement', weapon: 'Arme', armor: 'Armure', shield: 'Bouclier',
+      potion: 'Potion', scroll: 'Parchemin', spellbook: 'Grimoire', other: 'Autre',
+      ring: 'Anneau', staff: 'Bâton', wand: 'Baguette', rod: 'Sceptre',
+      wondrous: 'Objet merveilleux', 'wondrous-item': 'Objet merveilleux',
+      wondrous_item: 'Objet merveilleux',
+    };
+    return labels[category] ?? category;
+  }
+  protected readonly availableCategories = computed(() =>
+    [...new Set(this.ownedItems().map(item => item.magicItem.category))]
+      .sort((a, b) => this.categoryLabel(a).localeCompare(this.categoryLabel(b), 'fr')));
+  protected readonly activeCategory = computed(() =>
+    this.availableCategories().includes(this.categoryFilter()) ? this.categoryFilter() : '');
+  protected changeCategory(category: string): void {
+    this.categoryFilter.set(category);
+    this.expandedItemId.set(null);
+    this.mobileScroll = null;
+  }
+  protected readonly sortOrder = signal<'asc' | 'desc'>('asc');
+  protected readonly selectedItem = computed(() => this.ownedItems().find(item => item.id === this.expandedItemId()) ?? null);
+  protected itemSymbol(item: CharacterMagicItemResponse): string {
+    if (item.magicItem.isSpellScroll) return '📜';
+    const symbols: Record<string, string> = { potion: '⚗', ring: '◉', weapon: '⚔', armor: '⛨', spellbook: '📖', scroll: '📜', wand: '✦', staff: '⚚', rod: '⚚', 'wondrous-item': '◇' };
+    return symbols[item.magicItem.category] ?? '◇';
+  }
+  protected readonly sortedItems = computed(() => this.ownedItems().filter(item => !this.activeCategory() || item.magicItem.category === this.activeCategory()).sort((a, b) =>
+    (this.sortOrder() === 'asc' ? 1 : -1) * (a.inscribedSpellName ?? a.magicItem.name).localeCompare(b.inscribedSpellName ?? b.magicItem.name, 'fr', { sensitivity: 'base' }) || a.id - b.id));
   protected readonly totalWeightGrams = computed(() => this.ownedItems().reduce((sum, item) =>
     sum + (item.magicItem.weightGrams ?? 0) * item.quantity, 0));
   protected readonly unknownWeight = computed(() => this.ownedItems().some(item => item.magicItem.weightGrams == null));
@@ -79,8 +107,31 @@ export class CharacterMagicItems implements OnInit, OnChanges {
     if (copper === 0) return '0 pc';
     return copper >= 100 ? `${(copper / 100).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} po` : `${copper} pc`;
   }
-  protected toggleDetails(id: number): void {
-    this.expandedItemId.set(this.expandedItemId() === id ? null : id);
+  private mobileScroll: { element: HTMLElement; top: number; tile: HTMLElement } | null = null;
+
+  protected toggleDetails(id: number, event?: MouseEvent): void {
+    const closing = this.expandedItemId() === id;
+    if (window.matchMedia('(max-width: 900px)').matches) {
+      if (!closing && event?.currentTarget instanceof HTMLElement) {
+        const tile = event.currentTarget;
+        let element = tile.parentElement;
+        while (element && !/auto|scroll/.test(getComputedStyle(element).overflowY)) {
+          element = element.parentElement;
+        }
+        element ??= document.scrollingElement as HTMLElement | null;
+        if (element) this.mobileScroll = { element, top: element.scrollTop, tile };
+      }
+      if (closing && this.mobileScroll) {
+        const saved = this.mobileScroll;
+        this.mobileScroll = null;
+        requestAnimationFrame(() => {
+          if (!saved.element.isConnected) return;
+          saved.tile.focus({ preventScroll: true });
+          saved.element.scrollTop = saved.top;
+        });
+      }
+    }
+    this.expandedItemId.set(closing ? null : id);
   }
   protected askConsume(item: CharacterMagicItemResponse): void {
     if (this.readonly() || this.isUpdating(item)) return;

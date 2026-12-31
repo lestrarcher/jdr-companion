@@ -538,7 +538,7 @@
   .player-portal { padding: 2rem clamp(1rem, 3vw, 3rem); }
   .portal-tab-content { width: 100%; }
   .tracker-layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); align-items: start; }
-  .possessions-sections { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .possessions-sections { grid-template-columns: minmax(0, 1fr); }
 }
 @media (min-width: 900px) and (max-width: 1199px) {
 

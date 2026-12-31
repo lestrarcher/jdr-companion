@@ -1,10 +1,17 @@
         <article class="magic-item" [class]="'magic-item rarity--' + rarityClass(item().magicItem.rarity)" [class.magic-item--active]="item().effectActive" [class.magic-item--updating]="updating()">
-          <div class="magic-item__summary">
+          <div class="magic-item__summary" [class.magic-item__summary--detail]="detailMode()">
+          @if (detailMode()) {
+            <div class="magic-item__summary-main">
+              <strong>{{ item().inscribedSpellName ? 'Parchemin de ' + item().inscribedSpellName : item().magicItem.name }}</strong>
+              @if (item().custom) { <span class="item-status">Personnel</span> }
+            </div>
+          } @else {
           <button type="button" class="magic-item__summary-main" [attr.aria-expanded]="expanded()"
             [attr.aria-controls]="'item-details-' + item().id" (click)="toggle.emit()">
               <strong [title]="item().inscribedSpellName ? 'Parchemin de ' + item().inscribedSpellName : item().magicItem.name">{{ item().inscribedSpellName ? 'Parchemin de ' + item().inscribedSpellName : item().magicItem.name }}</strong>
                 @if (item().custom) { <span class="item-status">Personnel</span> }
           </button>
+          }
             <div class="magic-item__quantity" role="group" [attr.aria-label]="'Quantité de ' + item().magicItem.name">
               @if (!readonly() && item().quantityAdjustable) {
               <button type="button" class="item-action" [disabled]="anyUpdating()" [attr.aria-label]="'Diminuer la quantité de ' + item().magicItem.name" (click)="quantityChange.emit(-1)">−</button>
@@ -14,13 +21,17 @@
               <button type="button" class="item-action" [disabled]="anyUpdating() || item().quantity >= 9999" [attr.aria-label]="'Augmenter la quantité de ' + item().magicItem.name" (click)="quantityChange.emit(1)">+</button>
               }
             </div>
+            @if (!detailMode()) {
             <button type="button" class="magic-item__chevron" [attr.aria-label]="'Détails de ' + item().magicItem.name" [attr.aria-expanded]="expanded()" [attr.aria-controls]="'item-details-' + item().id" (click)="toggle.emit()">
               <span aria-hidden="true">{{ expanded() ? '⌃' : '⌄' }}</span>
             </button>
+            }
           </div>
           @if (expanded()) {
             <div class="magic-item__details" [id]="'item-details-' + item().id">
+              @if (!detailMode()) {
               <strong class="magic-item__description">{{ item().inscribedSpellName ? 'Parchemin de ' + item().inscribedSpellName : item().magicItem.name }}</strong>
+              }
               <div class="magic-item__metadata">
                 <span>{{ rarityLabel(item().magicItem.rarity) }}</span>
                 <span>Poids : {{ item().magicItem.weightGrams == null ? 'Non renseigné' : formatWeight(item().magicItem.weightGrams!) }}</span>
