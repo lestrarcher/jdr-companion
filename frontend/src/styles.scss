@@ -96,3 +96,25 @@ body:has(app-player-spell-preparation) {
       #aa8844
     );
 }
+
+/* Markdown inserted through innerHTML has no Angular component scope attributes. */
+.document-reader .document-markdown {
+  font-size: .95rem;
+  line-height: 1.75;
+  h1, h2, h3, h4, h5, h6 { color: #dfc18a; line-height: 1.3; margin: 1.2em 0 .55em; }
+  h1 { font-size: 1.65em; }
+  h2 { font-size: 1.35em; border-bottom: 1px solid rgb(216 180 95 / 25%); padding-bottom: .35em; }
+  h3 { font-size: 1.15em; }
+  p, ul, ol, blockquote, pre { margin: .7em 0; }
+  ul, ol { padding-inline-start: 1.5em; }
+  blockquote { border-inline-start: 3px solid #c6a567; padding: .5em .9em; background: rgb(216 180 95 / 6%); color: #c9baa1; font-style: italic; }
+  blockquote p { margin: 0; }
+  hr { border: 0; border-top: 1px solid rgb(216 180 95 / 35%); margin: 1.4em 0; }
+  a { color: #ead39a; text-decoration: underline; }
+  pre { overflow-x: auto; padding: .75em; background: #100d17; }
+  code { background: #100d17; padding: .1em .25em; }
+  table { border-collapse: collapse; max-width: 100%; }
+  th, td { border: 1px solid rgb(216 180 95 / 25%); padding: .35em .6em; }
+  > :first-child { margin-top: 0; }
+  > :last-child { margin-bottom: 0; }
+}

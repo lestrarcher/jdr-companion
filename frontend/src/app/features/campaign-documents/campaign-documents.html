@@ -1,0 +1,53 @@
+<main class="campaign-page">
+  <a class="back-link" [routerLink]="['/campaigns', campaignId]">← Retour à la campagne</a>
+  <header class="page-header"><span class="eyebrow">Campagne</span><h1>Documents</h1><p>Bibliothèque de livres, carnets, notes et contrats.</p></header>
+  <nav class="campaign-navigation" aria-label="Navigation de la campagne">
+    <a [routerLink]="['/campaigns', campaignId]"><strong>Sessions</strong></a>
+    <a [routerLink]="['/campaigns', campaignId, 'characters']"><strong>Personnages</strong></a>
+    <span class="campaign-navigation__active" aria-current="page"><strong>Documents</strong></span>
+  </nav>
+  <section class="session-section">
+    <div class="library-header"><h2>Bibliothèque</h2><button class="primary" type="button" [disabled]="busy()" (click)="edit(true)">+ Créer un document</button></div>
+    @if (message()) { <p role="alert">{{ message() }}</p> }
+    <div class="library-grid">
+      <aside>
+        <label>Rechercher<input type="search" [value]="query()" (input)="query.set($any($event.target).value)"></label>
+        <label>Type<select [value]="filter()" (change)="filter.set($any($event.target).value)"><option value="">Tous les types</option>@for (t of types; track t) { <option [value]="t">{{ labels[t] }}</option> }</select></label>
+        @if (loading()) { <p role="status">Chargement…</p> }
+        @else if (error()) { <p role="alert">Impossible de charger les documents.</p><button type="button" (click)="load()">Réessayer</button> }
+        @else { <div class="session-list">@for (d of filtered(); track d.id) { <button type="button" class="document-card" [class.active]="selected()?.id === d.id" [disabled]="busy()" (click)="select(d.id)"><strong>{{ d.title }}</strong><small>{{ labels[d.type] }} · {{ author(d) }} · {{ d.recipientCount }} destinataire(s)</small></button> } @empty { <p>Aucun document.</p> }</div> }
+      </aside>
+      <div class="detail">
+        @if (editing()) {
+          <h3>{{ selected() ? 'Modifier le document' : 'Nouveau document' }}</h3>
+          <label>Titre<input maxlength="200" [disabled]="busy()" [value]="title()" (input)="title.set($any($event.target).value)"></label>
+          <label>Type<select [disabled]="busy() || selected()?.createdByCharacterId != null" [value]="type()" (change)="type.set($any($event.target).value)">@for (t of types; track t) { <option [value]="t">{{ labels[t] }}</option> }</select></label>
+          <label for="mj-content">Éditeur Markdown</label>
+          <div class="toolbar">@for (tool of tools; track tool.label) { <button type="button" [disabled]="busy()" (mousedown)="$event.preventDefault()" (click)="format(sourceArea, tool)">{{ tool.label }}</button> }</div>
+          <textarea #sourceArea id="mj-content" [disabled]="busy()" [value]="content()" (input)="content.set($any($event.target).value)"></textarea>
+          <app-markdown-help />
+          <h3>Aperçu en direct</h3><section class="document-reader"><article class="document-markdown" [innerHTML]="html()"></article></section>
+          <div class="actions"><button type="button" [disabled]="busy()" (click)="cancel()">Annuler</button><button type="button" class="primary" [disabled]="busy() || !title().trim()" (click)="save()">Enregistrer</button></div>
+        } @else if (selected(); as d) {
+          <div class="library-header"><div><h3>{{ d.title }}</h3><small>{{ labels[d.type] }} · {{ author(d) }}</small></div><button type="button" [disabled]="busy()" (click)="edit()">Modifier</button></div>
+          <section class="document-reader"><article class="document-markdown" [innerHTML]="html()"></article>@if (!d.content) { <p>Ce document est vide.</p> }</section>
+          <section class="document-assignments">
+            <h3>Attribution du document ({{ d.assignments.length }})</h3>
+            <p>Les changements sont enregistrés immédiatement. Le document est partagé entre ses destinataires.</p>
+            @if (charactersLoading()) { <p role="status">Chargement des personnages…</p> }
+            @if (charactersError()) { <p role="alert">Liste des personnages indisponible. Rechargez la page.</p> }
+            @for (c of recipients(); track c.id) {
+              <div class="assignment-row">
+                <label [attr.for]="'permission-' + c.id">{{ c.name }} @if (c.id === d.createdByCharacterId) { <small> · Créateur</small> }</label>
+                <select #permissionControl [id]="'permission-' + c.id" [value]="permission(c.id)" [disabled]="busy() || c.id === d.createdByCharacterId" (change)="changePermission(c.id, permissionControl.value, permissionControl)">
+                  <option value="none">Aucun accès</option><option value="read">Lecture seule</option><option value="edit">Modification</option>
+                </select>
+              </div>
+            } @empty { @if (!charactersLoading() && !charactersError()) { <p>Aucun personnage.</p> } }
+          </section>
+          <div class="actions"><button type="button" class="danger" [disabled]="busy()" (click)="remove()">Supprimer</button></div>
+        } @else { <p>Sélectionnez un document pour le consulter.</p> }
+      </div>
+    </div>
+  </section>
+</main>

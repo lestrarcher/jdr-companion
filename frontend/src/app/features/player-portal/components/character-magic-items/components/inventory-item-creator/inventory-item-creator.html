@@ -4,6 +4,7 @@
       <span aria-hidden="true">＋</span> Ajouter un objet
     </button>
     <button type="button" class="catalogue-toggle" (click)="openCustom()">＋ Créer un objet personnel</button>
+    <button type="button" class="catalogue-toggle" (click)="notebookRequested.emit()">＋ Créer un carnet</button>
     </div>
     @if (successMessage()) { <p class="inventory-feedback" role="status">{{ successMessage() }}</p> }
   }

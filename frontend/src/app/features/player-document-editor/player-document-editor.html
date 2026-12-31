@@ -1,0 +1,19 @@
+<main class="editor">
+  <header><button type="button" [disabled]="busy()" (click)="back()">← Inventaire</button><span class="status" [class.unsaved]="dirty()">{{ busy() ? 'Opération en cours…' : loading() ? 'Chargement…' : error() ? 'Erreur' : dirty() ? 'Modifications non enregistrées' : original() ? 'Enregistré' : '' }}</span></header>
+  @if (loading()) { <p role="status">Chargement…</p> }
+  @if (error()) { <p role="alert">{{ error() }}</p> }
+  @if (original(); as doc) {
+    @if (!doc.canEdit) { <p>Ce document est en lecture seule.</p> }
+    @else {
+      <div class="editor-heading"><span aria-hidden="true">▤</span><div><h1>{{ doc.title }}</h1><p>Modifier un document</p></div></div>
+      <label for="document-title">Titre</label>
+      <input id="document-title" maxlength="200" [disabled]="busy()" [value]="title()" (input)="title.set($any($event.target).value)" />
+      <div class="mobile-tabs"><button type="button" [attr.aria-pressed]="!preview()" (click)="preview.set(false)">Édition</button><button type="button" [attr.aria-pressed]="preview()" (click)="preview.set(true)">Aperçu</button></div>
+      <div class="columns" [class.show-preview]="preview()">
+        <section class="source"><label class="panel-heading" for="document-content">Éditeur Markdown</label><div class="toolbar" role="group" aria-label="Mise en forme Markdown">@for (tool of tools; track tool.label) { <button type="button" [disabled]="busy()" (mousedown)="$event.preventDefault()" (click)="format(sourceArea, tool)">{{ tool.label }}</button> }</div><textarea #sourceArea id="document-content" [disabled]="busy()" [value]="content()" (input)="content.set($any($event.target).value)"></textarea><app-markdown-help /></section>
+        <section class="document-reader"><h2 class="panel-heading">Aperçu en direct</h2><article class="document-markdown" [innerHTML]="html()"></article></section>
+      </div>
+      <footer>@if (doc.canDelete) { <button type="button" class="danger" [disabled]="busy()" (click)="remove()">Supprimer le carnet</button> }<span></span><button type="button" [disabled]="busy()" (click)="back()">Annuler</button><button type="button" class="primary" [disabled]="busy() || !dirty() || !title().trim()" (click)="save()">Enregistrer</button></footer>
+    }
+  }
+</main>
