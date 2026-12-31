@@ -2,7 +2,7 @@
 declare(strict_types=1);
 namespace App\Service;
 
-use App\Entity\{Character, CharacterBuild, ProficiencyGrantRule, ExpertiseGrantRule};
+use App\Entity\{Character, CharacterBuild, ProficiencyGrantRule, ExpertiseGrantRule, LanguageGrantRule};
 use Doctrine\ORM\EntityManagerInterface;
 
 /** Ownership is independent of the current selection of personality. */
@@ -18,8 +18,12 @@ final readonly class TrainingAcquisitionScope
     }
 
     /** null means the feature's actual provenance must be resolved. */
-    public static function direct(ProficiencyGrantRule|ExpertiseGrantRule $rule): ?bool
+    public static function direct(ProficiencyGrantRule|ExpertiseGrantRule|LanguageGrantRule $rule): ?bool
     {
+        if ($rule instanceof LanguageGrantRule) {
+            if (count(array_filter([$rule->getCharacterClass(), $rule->getCharacterBackground(), $rule->getCharacterFeatureDefinition()])) !== 1) throw new \DomainException('Provenance de langue ambiguë.');
+            return $rule->getCharacterFeatureDefinition() !== null ? null : true;
+        }
         $sources = [$rule->getCharacterClass(), $rule->getCharacterSubclass(), $rule->getCharacterBackground(), $rule->getFeat(), $rule->getCharacterRace(),
             $rule instanceof ProficiencyGrantRule ? $rule->getCharacterFeatureDefinition() : null];
         if (count(array_filter($sources)) !== 1) throw new \DomainException('Provenance de formation ambiguë.');
@@ -43,7 +47,7 @@ final readonly class TrainingAcquisitionScope
         return $build === false ? null : $build;
     }
 
-    public function forRule(Character $character, ProficiencyGrantRule|ExpertiseGrantRule $rule, ?CharacterBuild $build = null): ?CharacterBuild
+    public function forRule(Character $character, ProficiencyGrantRule|ExpertiseGrantRule|LanguageGrantRule $rule, ?CharacterBuild $build = null): ?CharacterBuild
     {
         $build = self::build($character, $build);
         $direct = self::direct($rule);

@@ -120,13 +120,13 @@ final readonly class CharacterTrainingService
         foreach ($manual as $selection) {
             if ($selection['kind'] === 'EXPERTISE' && !isset($effective[$definitions[$selection['proficiencyId']]->getSlug()])) throw new \DomainException('Une expertise exige une maîtrise préalable.');
         }
-        $requirements = $this->resolver->languageRequirements($character, $refs, previewFeatureIds: $previewFeatureIds, forAcquisition: true);
+        $requirements = $this->resolver->languageRequirements($character, $refs, previewFeatureIds: $previewFeatureIds, forAcquisition: true, build: $build);
         $known = $seen = [];
         foreach ($requirements as $r) foreach ($r['automatic'] as $l) $known[$l->getSlug()] = true;
         foreach ($character->getManualGrants() as $grant) if ($grant->getKind() === 'LANGUAGE') $known[$grant->getLanguage()->getSlug()] = true;
         $languageSelections = $this->list($payload, 'languageChoices');
         $editedSources = array_column($languageSelections, 'sourceKey');
-        foreach ($this->resolver->resolve($character, $refs, forAcquisition: true, build: $build)['languages'] as $slug => $entry) {
+        foreach ($this->resolver->resolve($character, $refs, forAcquisition: true, build: $build, previewFeatureIds: $previewFeatureIds)['languages'] as $slug => $entry) {
             if (array_diff($entry['sources'], $editedSources) !== []) $known[$slug] = true;
         }
         foreach ($languageSelections as $selection) {
@@ -142,12 +142,12 @@ final readonly class CharacterTrainingService
             }
             $retained = [];
             foreach ($character->getLanguageChoices()->toArray() as $choice) {
-                if ($choice->getSourceKey() !== $key) continue;
+                if ($choice->getSourceKey() !== $key || $choice->getBuild() !== $requirement['build']) continue;
                 $slug = $choice->getLanguage()->getSlug();
                 if (in_array($slug, $selected, true) && !isset($retained[$slug])) $retained[$slug] = true;
                 else $character->getLanguageChoices()->removeElement($choice);
             }
-            foreach ($selected as $slug) if (!isset($retained[$slug])) $character->addLanguageChoice(new CharacterLanguageChoice($character, $key, $languages[$slug]));
+            foreach ($selected as $slug) if (!isset($retained[$slug])) $character->addLanguageChoice(new CharacterLanguageChoice($character, $key, $languages[$slug], $requirement['build']));
         }
         if ($complete) {
             foreach ($requirements as $key => $requirement) if ($requirement['choiceCount'] > 0 && !isset($seen[$key])) throw new \DomainException('Choix de langues incomplets : '.$key);
@@ -161,7 +161,7 @@ final readonly class CharacterTrainingService
             $id = $this->id($selection, 'ruleId');
             if (isset($expertiseRules[$id])) $editedKeys[] = $expertiseRules[$id]->getImportKey();
         }
-        foreach ($this->resolver->resolve($character, $refs, forAcquisition: true, build: $build)['expertises'] as $slug => $entry) {
+        foreach ($this->resolver->resolve($character, $refs, forAcquisition: true, build: $build, previewFeatureIds: $previewFeatureIds)['expertises'] as $slug => $entry) {
             if (array_diff($entry['sources'], $editedKeys) !== []) $expertiseTargets[$slug] = true;
         }
         foreach ($expertiseSelections as $selection) {
@@ -193,7 +193,7 @@ final readonly class CharacterTrainingService
             foreach ($selected as $target) if (!isset($retained[$target])) $character->addExpertiseChoice(new CharacterExpertiseChoice($character, $rule, $definitions[$target], $this->scope->forRule($character, $rule, $build) ?? false));
         }
         if ($complete) foreach ($expertiseRules as $id => $rule) if ($rule->getChoiceCount() > 0 && !isset($expertiseSeen[$id])) throw new \DomainException('Choix d’expertises incomplets : '.$rule->getLabel());
-        return $this->resolver->resolve($character, $refs, build: $build);
+        return $this->resolver->resolve($character, $refs, build: $build, previewFeatureIds: $previewFeatureIds);
     }
     private function list(array $payload, string $key): array
     {
