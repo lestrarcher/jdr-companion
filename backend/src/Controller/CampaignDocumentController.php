@@ -167,6 +167,7 @@ final class CampaignDocumentController extends AbstractController
             'createdByCharacterId' => $document->getCreatedByCharacter()?->getId(),
             'createdAt' => $document->getCreatedAt()->format(DATE_ATOM),
             'updatedAt' => $document->getUpdatedAt()->format(DATE_ATOM),
+            'recipientCount' => $this->em->getRepository(CharacterDocument::class)->count(['document' => $document]),
         ];
         if ($detail) {
             $result['content'] = $document->getContent();

@@ -139,6 +139,11 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'campaigns/:campaignId/documents',
+        canDeactivate: [preparationGuard],
+        loadComponent: () => import('./features/campaign-documents/campaign-documents').then(component => component.CampaignDocuments),
+      },
+      {
         path: 'campaigns/:campaignId',
         loadComponent: () =>
           import('./features/campaign-detail/campaign-detail').then(

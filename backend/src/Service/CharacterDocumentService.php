@@ -92,6 +92,9 @@ final readonly class CharacterDocumentService
     {
         $this->requireCampaign($campaign, $document);
         $this->requireCampaign($character->getCampaign(), $document);
+        if ($document->getCreatedByCharacter() === $character && !$canEdit) {
+            throw new \InvalidArgumentException('Le créateur conserve ses droits de modification.');
+        }
         $assignment = $this->findAssignment($character, $document);
         if ($assignment) {
             $assignment->setCanEdit($canEdit);
