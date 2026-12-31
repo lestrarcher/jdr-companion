@@ -48,6 +48,11 @@
         <small>Effectif et progression</small>
       </a>
 
+      <a [routerLink]="['/campaigns', currentCampaign.id, 'documents']">
+        <strong>Documents</strong>
+        <small>Livres et carnets</small>
+      </a>
+
       <a
         class="campaign-navigation__create"
         [routerLink]="[

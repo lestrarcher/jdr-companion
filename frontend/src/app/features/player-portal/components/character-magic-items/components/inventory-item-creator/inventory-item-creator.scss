@@ -2,7 +2,7 @@
 .magic-items__eyebrow { margin: 0 0 .25rem; color: var(--portal-accent, #d8b45f); font-size: .7rem; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; }
 .magic-items__error { margin: 0; padding: 1rem; color: #f0b0b0; }
 .inventory-add-actions { display: grid; gap: .65rem; }
-@media (min-width: 600px) { .inventory-add-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 600px) { .inventory-add-actions { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 
 .catalogue-toggle { display: flex; justify-content: center; align-items: center; gap: .55rem; width: 100%; min-height: 2.8rem; padding: .65rem 1rem; border: 1px solid rgb(216 180 95 / 55%); background: rgb(216 180 95 / 12%); color: #ead39a; font: inherit; font-size: .85rem; font-weight: 700; cursor: pointer; }
 .catalogue-toggle:hover { background: rgb(216 180 95 / 20%); }

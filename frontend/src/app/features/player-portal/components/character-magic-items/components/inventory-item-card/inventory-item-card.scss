@@ -178,3 +178,7 @@
 .magic-items__list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; border: 1px solid rgb(216 180 95 / 22%); }
 
 .inventory-summary { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem; color: #a9a0b5; font-size: .75rem; }
+
+.magic-item__summary--detail { grid-template-columns: minmax(0, 1fr) auto; }
+.magic-item__summary--detail .magic-item__summary-main { cursor: default; flex-wrap: wrap; }
+.magic-item__summary--detail .magic-item__summary-main strong { white-space: normal; overflow-wrap: anywhere; }

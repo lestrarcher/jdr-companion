@@ -9,7 +9,13 @@ import {
   OnChanges,
   SimpleChanges,
   signal,
+  DestroyRef,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { PublicCharacterDocumentApiService } from '@core/services/public-character-document-api.service';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { renderDocumentMarkdown, MarkdownHelp } from '@core/components/document-markdown';
+import type { CharacterDocumentDetail, CharacterDocumentSummary } from '@core/models/character-document.model';
 import { HttpErrorResponse } from '@angular/common/http';
 import { SpellbookCopy } from './components/spellbook-copy/spellbook-copy';
 import { InventoryItemCard } from './components/inventory-item-card/inventory-item-card';
@@ -26,7 +32,7 @@ import {
 @Component({
   selector: 'app-character-magic-items',
   standalone: true,
-  imports: [SpellbookCopy, InventoryItemCard, InventoryItemCreator],
+  imports: [SpellbookCopy, InventoryItemCard, InventoryItemCreator, RouterLink, MarkdownHelp],
   templateUrl: './character-magic-items.html',
   styleUrl: './character-magic-items.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -40,6 +46,13 @@ export class CharacterMagicItems implements OnInit, OnChanges {
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['refreshRevision'] && !changes['refreshRevision'].firstChange) {
       this.loadInventory();
+      this.loadDocuments();
+    }
+    if (changes['accessToken'] && !changes['accessToken'].firstChange) {
+      this.documents.set([]);
+      this.selectedDocumentId.set(null);
+      this.notebookOpen.set(false);
+      this.loadDocuments();
     }
   }
 
@@ -66,8 +79,142 @@ export class CharacterMagicItems implements OnInit, OnChanges {
   protected readonly pendingAction = signal<{ item: CharacterMagicItemResponse; kind: 'consume' | 'discard' } | null>(null);
   protected readonly discardQuantity = signal(1);
 
-  protected readonly sortedItems = computed(() => [...this.ownedItems()].sort((a, b) =>
-    (a.inscribedSpellName ?? a.magicItem.name).localeCompare(b.inscribedSpellName ?? b.magicItem.name, 'fr', { sensitivity: 'base' }) || a.id - b.id));
+  private readonly documentApi = inject(PublicCharacterDocumentApiService);
+  private readonly destroyRef = inject(DestroyRef);
+  private documentRequest = 0;
+  private detailRequest = 0;
+  private readonly route = inject(ActivatedRoute);
+  private initialDocument = Number(this.route.snapshot.queryParamMap?.get('document'));
+  protected readonly editorLink = computed(() => ['documents', this.selectedDocumentId(), 'edit']);
+  protected readonly documentDetail = signal<CharacterDocumentDetail | null>(null);
+  protected readonly detailError = signal(false);
+  protected readonly documentHtml = computed(() => {
+    const detail = this.documentDetail();
+    return detail && detail.id === this.selectedDocumentId() ? renderDocumentMarkdown(detail.content) : '';
+  });
+  protected readonly notebookOpen = signal(false);
+  protected readonly notebookTitle = signal('');
+  protected readonly notebookContent = signal('');
+  protected readonly notebookSaving = signal(false);
+  protected readonly notebookError = signal(false);
+  protected openNotebook(): void {
+    if (this.readonly() || this.notebookSaving()) return;
+    this.notebookTitle.set(''); this.notebookContent.set(''); this.notebookError.set(false);
+    this.notebookOpen.set(true);
+  }
+  protected createNotebook(): void {
+    const title = this.notebookTitle().trim();
+    if (!title || title.length > 200 || this.readonly() || this.notebookSaving()) return;
+    const token = this.accessToken();
+    this.notebookSaving.set(true); this.notebookError.set(false);
+    this.documentApi.create(token, { title, content: this.notebookContent() }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: doc => {
+        this.notebookSaving.set(false);
+        if (token !== this.accessToken()) return;
+        this.notebookOpen.set(false);
+        this.changeCategory('');
+        this.documents.update(items => [...items.filter(item => item.id !== doc.id), doc]);
+        this.selectedDocumentId.set(doc.id);
+        this.detailRequest++;
+        this.documentDetail.set(doc);
+        this.detailError.set(false);
+        this.loadDocuments();
+      },
+      error: () => { this.notebookSaving.set(false); if (token === this.accessToken()) this.notebookError.set(true); },
+    });
+  }
+  protected loadDocumentDetail(id: number): void {
+    const request = ++this.detailRequest;
+    const token = this.accessToken();
+    this.documentDetail.set(null); this.detailError.set(false);
+    this.documentApi.read(token, id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: detail => { if (request === this.detailRequest && token === this.accessToken() && id === this.selectedDocumentId()) this.documentDetail.set(detail); },
+      error: () => { if (request === this.detailRequest && token === this.accessToken() && id === this.selectedDocumentId()) this.detailError.set(true); },
+    });
+  }
+  protected readonly documents = signal<CharacterDocumentSummary[]>([]);
+  protected readonly documentsLoading = signal(true);
+  protected readonly documentsError = signal(false);
+  protected readonly selectedDocumentId = signal<number | null>(null);
+  protected readonly selectedDocument = computed(() => this.documents().find(d => d.id === this.selectedDocumentId()) ?? null);
+  private loadDocuments(): void {
+    const request = ++this.documentRequest;
+    this.documentsLoading.set(true);
+    this.documentsError.set(false);
+    this.documentApi.list(this.accessToken()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: documents => {
+        if (request !== this.documentRequest) return;
+        this.documents.set(documents);
+        this.documentsLoading.set(false);
+        if (!this.selectedDocument()) this.selectedDocumentId.set(null);
+        if (this.initialDocument && documents.some(doc => doc.id === this.initialDocument)) {
+          this.selectedDocumentId.set(this.initialDocument);
+          this.loadDocumentDetail(this.initialDocument);
+        }
+        this.initialDocument = 0;
+      },
+      error: () => {
+        if (request !== this.documentRequest) return;
+        this.documents.set([]);
+        this.selectedDocumentId.set(null);
+        this.documentsLoading.set(false);
+        this.documentsError.set(true);
+      },
+    });
+  }
+  protected retryDocuments(): void { this.loadDocuments(); }
+  protected toggleDocument(id: number, event?: MouseEvent): void {
+    const closing = this.selectedDocumentId() === id;
+    this.handleMobileScroll(closing, event);
+    this.expandedItemId.set(null);
+    this.selectedDocumentId.set(closing ? null : id);
+    if (!closing) this.loadDocumentDetail(id);
+    else { this.detailRequest++; this.documentDetail.set(null); }
+  }
+  protected documentSymbol(type: string): string {
+    return ({ book: '📕', notebook: '📓', note: '📝', contract: '📜' } as Record<string, string>)[type] ?? '📄';
+  }
+  protected readonly categoryFilter = signal('');
+  protected categoryLabel(category: string): string {
+    const labels: Record<string, string> = {
+      'document:book': 'Livre', 'document:notebook': 'Carnet',
+      'document:note': 'Note', 'document:contract': 'Contrat',
+      gear: 'Équipement', weapon: 'Arme', armor: 'Armure', shield: 'Bouclier',
+      potion: 'Potion', scroll: 'Parchemin', spellbook: 'Grimoire', other: 'Autre',
+      ring: 'Anneau', staff: 'Bâton', wand: 'Baguette', rod: 'Sceptre',
+      wondrous: 'Objet merveilleux', 'wondrous-item': 'Objet merveilleux',
+      wondrous_item: 'Objet merveilleux',
+    };
+    return labels[category] ?? category;
+  }
+  protected readonly availableCategories = computed(() =>
+    [...new Set([...this.ownedItems().map(item => item.magicItem.category), ...this.documents().map(d => `document:${d.type}`)])]
+      .sort((a, b) => this.categoryLabel(a).localeCompare(this.categoryLabel(b), 'fr')));
+  protected readonly activeCategory = computed(() =>
+    this.availableCategories().includes(this.categoryFilter()) ? this.categoryFilter() : '');
+  protected changeCategory(category: string): void {
+    this.categoryFilter.set(category);
+    this.selectedDocumentId.set(null);
+    this.expandedItemId.set(null);
+    this.mobileScroll = null;
+  }
+  protected readonly sortOrder = signal<'asc' | 'desc'>('asc');
+  protected readonly selectedItem = computed(() => this.ownedItems().find(item => item.id === this.expandedItemId()) ?? null);
+  protected itemSymbol(item: CharacterMagicItemResponse): string {
+    if (item.magicItem.isSpellScroll) return '📜';
+    const symbols: Record<string, string> = { potion: '⚗', ring: '◉', weapon: '⚔', armor: '⛨', spellbook: '📖', scroll: '📜', wand: '✦', staff: '⚚', rod: '⚚', 'wondrous-item': '◇' };
+    return symbols[item.magicItem.category] ?? '◇';
+  }
+  protected readonly sortedItems = computed(() => this.ownedItems().filter(item => !this.activeCategory() || item.magicItem.category === this.activeCategory()).sort((a, b) =>
+    (this.sortOrder() === 'asc' ? 1 : -1) * (a.inscribedSpellName ?? a.magicItem.name).localeCompare(b.inscribedSpellName ?? b.magicItem.name, 'fr', { sensitivity: 'base' }) || a.id - b.id));
+  protected readonly gridEntries = computed(() => {
+    const category = this.activeCategory();
+    const entries = [
+      ...this.sortedItems().map(item => ({ kind: 'item' as const, key: `item:${item.id}`, title: item.inscribedSpellName ?? item.magicItem.name, item })),
+      ...this.documents().filter(d => !category || category === `document:${d.type}`).map(document => ({ kind: 'document' as const, key: `document:${document.id}`, title: document.title, document })),
+    ];
+    return entries.sort((a, b) => (this.sortOrder() === 'asc' ? 1 : -1) * a.title.localeCompare(b.title, 'fr', { sensitivity: 'base' }) || a.key.localeCompare(b.key));
+  });
   protected readonly totalWeightGrams = computed(() => this.ownedItems().reduce((sum, item) =>
     sum + (item.magicItem.weightGrams ?? 0) * item.quantity, 0));
   protected readonly unknownWeight = computed(() => this.ownedItems().some(item => item.magicItem.weightGrams == null));
@@ -79,8 +226,35 @@ export class CharacterMagicItems implements OnInit, OnChanges {
     if (copper === 0) return '0 pc';
     return copper >= 100 ? `${(copper / 100).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} po` : `${copper} pc`;
   }
-  protected toggleDetails(id: number): void {
-    this.expandedItemId.set(this.expandedItemId() === id ? null : id);
+  private mobileScroll: { element: HTMLElement; top: number; tile: HTMLElement } | null = null;
+
+  protected toggleDetails(id: number, event?: MouseEvent): void {
+    const closing = this.expandedItemId() === id;
+    this.handleMobileScroll(closing, event);
+    this.selectedDocumentId.set(null);
+    this.expandedItemId.set(closing ? null : id);
+  }
+  private handleMobileScroll(closing: boolean, event?: MouseEvent): void {
+    if (window.matchMedia('(max-width: 900px)').matches) {
+      if (!closing && event?.currentTarget instanceof HTMLElement) {
+        const tile = event.currentTarget;
+        let element = tile.parentElement;
+        while (element && !/auto|scroll/.test(getComputedStyle(element).overflowY)) {
+          element = element.parentElement;
+        }
+        element ??= document.scrollingElement as HTMLElement | null;
+        if (element) this.mobileScroll = { element, top: element.scrollTop, tile };
+      }
+      if (closing && this.mobileScroll) {
+        const saved = this.mobileScroll;
+        this.mobileScroll = null;
+        requestAnimationFrame(() => {
+          if (!saved.element.isConnected) return;
+          saved.tile.focus({ preventScroll: true });
+          saved.element.scrollTop = saved.top;
+        });
+      }
+    }
   }
   protected askConsume(item: CharacterMagicItemResponse): void {
     if (this.readonly() || this.isUpdating(item)) return;
@@ -154,7 +328,7 @@ export class CharacterMagicItems implements OnInit, OnChanges {
 
   ngOnInit(): void {
     this.loadInventory();
-
+    this.loadDocuments();
   }
 
   protected canEquip(ownedItem: CharacterMagicItemResponse): boolean {

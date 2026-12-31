@@ -263,3 +263,8 @@
     display: none;
   }
 }
+
+.wallet-compact { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; width: 100%; padding: .75rem; color: #d8b45c; background: #11111a; border: 1px solid #65563a; cursor: pointer; }
+.wallet-dialog { box-sizing: border-box; width: min(36rem, calc(100% - 2rem)); max-height: 90dvh; overflow: auto; padding: 0; border: 1px solid #65563a; background: #11111a; color: #f3eee5; }
+.wallet-dialog::backdrop { background: rgb(0 0 0 / 75%); }
+.wallet-close { display: block; margin: .5rem .5rem .5rem auto; min-width: 2.5rem; min-height: 2.5rem; color: #d8b45c; background: transparent; border: 1px solid #65563a; cursor: pointer; }

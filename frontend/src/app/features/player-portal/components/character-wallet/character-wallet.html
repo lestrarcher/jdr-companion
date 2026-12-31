@@ -1,3 +1,13 @@
+<button type="button" class="wallet-compact" (click)="walletDialog.showModal()" aria-label="Ouvrir la bourse">
+  @if (wallet(); as balance) {
+    @for (currency of currencies; track currency.field) {
+      <span>{{ balance[currency.field] }} {{ currency.abbreviation }}</span>
+    }
+  } @else { <span>Bourse</span> }
+  <span aria-hidden="true">⊕</span>
+</button>
+<dialog #walletDialog class="wallet-dialog" aria-labelledby="wallet-title">
+  <button type="button" class="wallet-close" (click)="walletDialog.close()" aria-label="Fermer la bourse">×</button>
 <section
   class="wallet"
   aria-labelledby="wallet-title"
@@ -132,3 +142,5 @@
     }
   }
 </section>
+
+</dialog>

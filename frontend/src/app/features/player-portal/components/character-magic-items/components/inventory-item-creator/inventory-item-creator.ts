@@ -10,6 +10,7 @@ import { CharacterMagicItemInventoryResponse, MagicItemRarity, MagicItemResponse
 export class InventoryItemCreator {
   readonly readonly = input(false);
   readonly accessToken = input.required<string>();
+  readonly notebookRequested = output<void>();
   readonly inventoryChanged = output<CharacterMagicItemInventoryResponse>();
   private readonly magicItemApi = inject(PublicCharacterMagicItemApiService);
   protected readonly errorMessage = signal<string | null>(null);

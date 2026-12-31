@@ -9,6 +9,7 @@ export class InventoryItemCard {
   readonly characterId = input<number | null>(null);
   readonly readonly = input(false);
   readonly expanded = input(false);
+  readonly detailMode = input(false);
   readonly updating = input(false);
   readonly anyUpdating = input(false);
   readonly attunedCount = input(0);

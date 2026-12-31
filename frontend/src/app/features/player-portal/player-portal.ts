@@ -195,7 +195,7 @@ export class PlayerPortal {
   protected readonly hitPointAdjustment = signal(0);
   protected readonly exhaustionSaving = signal(false);
   protected readonly hasControlledCreatures = signal(false);
-  protected readonly activeTab = signal<PlayerPortalTab>(this.route.snapshot.queryParamMap?.get('tab') === 'spells'
+  protected readonly activeTab = signal<PlayerPortalTab>(this.route.snapshot.queryParamMap?.get('tab') === 'possessions' ? 'possessions' : this.route.snapshot.queryParamMap?.get('tab') === 'spells'
     ? 'spells' : typeof window !== 'undefined' && window.matchMedia('(min-width: 900px)').matches ? 'overview' : 'status');
   protected readonly spellsVisited = signal(this.activeTab() === 'spells');
   protected readonly quickSpellSelection = signal<PlayerSpell | null>(null);
