@@ -59,8 +59,10 @@ final class SpellSelectionPresentationTest extends TestCase
 
     public function testDruidCanReadUnpreparedSpellsAndPersistPreparation(): void { $this->checkCaster('druid'); }
     public function testWizardCandidatesRemainRestrictedToTheHeldSpellbook(): void { $this->checkCaster('wizard'); }
+    public function testDruidPreparationsAreIndependentBetweenBuilds(): void { $this->checkCaster('druid', true); }
+    public function testWizardPreparationsUseTheRequestedBuildAcquisitions(): void { $this->checkCaster('wizard', true); }
 
-    private function checkCaster(string $kind): void
+    private function checkCaster(string $kind, bool $multiBuild = false): void
     {
         $owner = (new User())->setEmail($kind.'@example.invalid')->setPassword('unused');
         $campaign = new Campaign($owner, 'selection', 'Selection');
@@ -113,6 +115,48 @@ final class SpellSelectionPresentationTest extends TestCase
         self::assertFalse(filter_var($row['in_spellbook'], FILTER_VALIDATE_BOOL));
         $state = $this->container->get(CharacterSpellPreparation::class)->confirm($character,
             [['policyId'=>$policy->getId(), 'spellIds'=>[$spell->getId()]]], $before);
+        if ($multiBuild) {
+            $a=$character->getActiveBuild();
+            $b=new \App\Entity\CharacterBuild($character,'Other'); $character->addBuild($b);
+            $this->em->persist($b); $this->em->flush();
+            $preparation=$this->container->get(CharacterSpellPreparation::class);
+            $scope=\App\Service\SpellPreparationState::class;
+            $session->setState($state);
+            $viewB=$management->view($session,$b);
+            self::assertSame([],$viewB['preparations'][0]['selected']);
+            self::assertTrue($viewB['spellPreparationAllowed']);
+            if ($kind==='wizard') self::assertSame([],$viewB['preparations'][0]['available']);
+            $other=new SpellDefinition('other','Other',1,SpellSchool::Evocation,'1 action','18 m','Instant','Other preparation');
+            $this->em->persist($other); $this->em->persist(new SpellClassListEntry($other,$class));
+            $b->getAbilityScore($kind==='wizard'?\App\Enum\Ability::Intelligence:\App\Enum\Ability::Wisdom)->setBaseValue(18);
+            $this->em->flush();
+            if ($kind==='wizard') {
+                $this->em->persist(new CharacterSpellAcquisition($character,$other,$policy,$level,$owner,'level-history','spellbook','Other build',build:$b));
+                $this->container->get(SpellbookLibrary::class)->inscribe($owned,$other); $this->em->flush();
+            }
+            self::assertSame(5,$management->view($session,$b)['preparations'][0]['maximum']);
+            $beforeA=$scope::read($character,$state,$a);
+            $state=$preparation->confirm($character,[['policyId'=>$policy->getId(),'spellIds'=>[$other->getId()]]],$state,$b);
+            self::assertSame($beforeA,$scope::read($character,$state,$a));
+            $session->setState($state);
+            self::assertSame([$other->getId()],$management->view($session,$b)['preparations'][0]['selected']);
+            self::assertNotContains($other->getId(),array_column($management->view($session,$a)['spells'],'spellId'));
+            try { $preparation->update($character,$policy->getId(),[],$state,$b); self::fail('Closed preparation accepted'); }
+            catch (\Symfony\Component\HttpKernel\Exception\ConflictHttpException) { self::assertTrue(true); }
+            $state=$scope::reopen($character,$state,$b);
+            self::assertFalse($scope::read($character,$state,$a)['spellPreparationAllowed']);
+            self::assertTrue($scope::read($character,$state,$b)['spellPreparationAllowed']);
+            $foreign=new Character($campaign,'foreign','Foreign',Character::TYPE_PLAYER);
+            foreach ([fn()=>$preparation->update($character,$policy->getId(),[],$state,$foreign->getDefaultBuild()), fn()=>$management->view($session,$foreign->getDefaultBuild())] as $call) {
+                try { $call(); self::fail('Foreign build accepted'); } catch (\InvalidArgumentException) { self::assertTrue(true); }
+            }
+            self::assertSame($a,$character->getActiveBuild());
+            self::assertArrayNotHasKey('preparedSpells',$state);
+            self::assertArrayNotHasKey('spellPreparationAllowed',$state);
+            $projected=$scope::project($character,$state);
+            self::assertSame([$spell->getId()],$projected['preparedSpells'][$policy->getId()]);
+            self::assertArrayNotHasKey($scope::KEY,$projected);
+        }
         $session->setState($state); $this->em->flush();
         $id = $session->getId(); $spellId = $spell->getId(); $this->em->clear();
         $reloaded = $management->view($this->em->find(CharacterSessionState::class, $id));
@@ -120,5 +164,77 @@ final class SpellSelectionPresentationTest extends TestCase
         self::assertFalse($reloaded['spellPreparationAllowed']);
         $entry = array_values(array_filter($reloaded['spells'], static fn ($s) => $s['spellId'] === $spellId))[0];
         self::assertFalse($entry['known']); self::assertSame($kind === 'wizard', $entry['inSpellbook']);
+    }
+
+    private function legacySession(): CharacterSessionState
+    {
+        $owner=(new User())->setEmail('migration@example.invalid')->setPassword('unused');
+        $campaign=new Campaign($owner,'migration','Migration');
+        $character=new Character($campaign,'legacy','Legacy',Character::TYPE_PLAYER);
+        $other=new \App\Entity\CharacterBuild($character,'Other'); $character->addBuild($other);
+        $character->setActiveBuild($other);
+        $game=new GameSession($campaign,'migration','Migration');
+        $session=new CharacterSessionState($game,$character,['preparedSpells'=>['31'=>[9,7],'32'=>[]],'spellPreparationAllowed'=>false,'resources'=>[['id'=>'slots','currentValue'=>2]],'untouched'=>['history'=>'keep']]);
+        foreach ([$owner,$campaign,$character,$other,$game,$session] as $entity) $this->em->persist($entity);
+        $this->em->flush(); return $session;
+    }
+
+    private function migratePreparation(): void
+    {
+        self::assertSame('jdr_companion_test',$this->db->fetchOne('SELECT current_database()'));
+        self::assertSame('t',$this->db->fetchOne("SELECT relpersistence FROM pg_class WHERE oid='character_session_state'::regclass"));
+        require_once dirname(__DIR__,2).'/migrations/Version20270101010000.php';
+        $migration=new \DoctrineMigrations\Version20270101010000($this->db,new \Psr\Log\NullLogger());
+        $migration->up(new \Doctrine\DBAL\Schema\Schema());
+        foreach ($migration->getSql() as $sql) $this->db->executeStatement($sql->getStatement());
+    }
+
+    public function testMigrationPreservesSelectionsAndTargetsDefaultInsteadOfActiveBuild(): void
+    {
+        $session=$this->legacySession(); $character=$session->getCharacter();
+        $before=$session->getState(); $revision=$session->getRevision(); $token=$session->getAccessToken();
+        $this->migratePreparation(); $this->em->refresh($session);
+        $state=$session->getState();
+        self::assertEquals($before,\App\Service\SpellPreparationState::project($character,$state,$character->getDefaultBuild()));
+        self::assertSame($before['preparedSpells'],\App\Service\SpellPreparationState::read($character,$state,$character->getDefaultBuild())['preparedSpells']);
+        self::assertSame([] ,\App\Service\SpellPreparationState::read($character,$state)['preparedSpells']);
+        self::assertSame($revision+1,$session->getRevision()); self::assertSame($token,$session->getAccessToken());
+        self::assertArrayNotHasKey('preparedSpells',$state);
+        $this->migratePreparation(); $this->em->refresh($session);
+        self::assertSame($state,$session->getState()); self::assertSame($revision+1,$session->getRevision());
+    }
+
+    public function testMigrationRefusesConflictingPreparationsWithoutLoss(): void
+    {
+        $session=$this->legacySession(); $state=$session->getState();
+        $state['spellPreparations'][$session->getCharacter()->getDefaultBuild()->getId()]=['preparedSpells'=>['31'=>[12]],'spellPreparationAllowed'=>true];
+        $session->setState($state); $this->em->flush();
+        $this->db->createSavepoint('preparation_conflict');
+        try { $this->migratePreparation(); self::fail('Conflict accepted'); }
+        catch (\Doctrine\DBAL\Exception $error) { self::assertStringContainsString('Conflicting legacy',$error->getMessage()); }
+        finally { $this->db->rollbackSavepoint('preparation_conflict'); }
+        $this->em->refresh($session); self::assertEquals($state,$session->getState());
+    }
+
+    public function testRestsPreserveBothSelectionsAndOnlyReopenTheRequestedBuild(): void
+    {
+        $session=$this->legacySession(); $character=$session->getCharacter();
+        $a=$character->getDefaultBuild(); $b=$character->getActiveBuild();
+        $scope=\App\Service\SpellPreparationState::class;
+        $state=$scope::write($character,$session->getState(),['preparedSpells'=>['31'=>[11]],'spellPreparationAllowed'=>false],$b);
+        $session->setState($state);
+        $rest=$this->container->get(\App\Service\CharacterRestService::class);
+        $rest->apply($session,\App\Entity\RestRequest::TYPE_SHORT_REST,$a);
+        foreach ([$a,$b] as $build) self::assertSame($scope::read($character,$state,$build),$scope::read($character,$session->getState(),$build));
+        $rest->apply($session,\App\Entity\RestRequest::TYPE_LONG_REST,$a);
+        self::assertSame($scope::read($character,$state,$b),$scope::read($character,$session->getState(),$b));
+        $afterA=$scope::read($character,$session->getState(),$a);
+        self::assertTrue($afterA['spellPreparationAllowed']); self::assertSame(['31'=>[9,7],'32'=>[]],$afterA['preparedSpells']);
+        self::assertSame($b,$character->getActiveBuild());
+        $rest->apply($session,\App\Entity\RestRequest::TYPE_LONG_REST);
+        self::assertTrue($scope::read($character,$session->getState(),$b)['spellPreparationAllowed']);
+        self::assertSame($afterA,$scope::read($character,$session->getState(),$a));
+        $this->em->flush(); $this->em->refresh($session);
+        self::assertSame(['31'=>[11]],$scope::read($character,$session->getState(),$b)['preparedSpells']);
     }
 }

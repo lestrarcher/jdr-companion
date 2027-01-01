@@ -46,6 +46,7 @@ final class ItemInfusionsTest extends TestCase
         }
         \App\Tests\FeatureChoiceScopeSchema::install($this->db);
         $this->db->executeStatement('ALTER TABLE feature_spell_grant ADD enabled BOOLEAN DEFAULT TRUE, ADD managed_resource_id INT, ADD resource_definition_id INT');
+        \App\Tests\SpellBuildScopeSchema::install($this->db);
         // Exercise the actual additive migration, confined to temporary tables/functions.
         $this->db->executeStatement('DROP TABLE pg_temp.character_item_infusion');
         require_once dirname(__DIR__,2).'/migrations/Version20261114020000.php';
@@ -108,7 +109,7 @@ final class ItemInfusionsTest extends TestCase
         $this->service->finishPreparation($this->actor, $phase);
         $this->service->finishPreparation($this->actor, $phase);
         self::assertSame($active, $this->service->view($this->creator)['active']);
-        self::assertTrue($this->actor->getState()['spellPreparationAllowed']);
+        self::assertTrue(\App\Service\SpellPreparationState::read($this->creator,$this->actor->getState())['spellPreparationAllowed']);
         $this->rejects(fn () => $this->apply('mind-sharpener', $this->item()));
         $this->rejects(fn () => $this->service->remove($this->actor, $active[0]['id']));
         $this->rest();
@@ -154,22 +155,22 @@ final class ItemInfusionsTest extends TestCase
     public function testRestPreservesSpellSelectionsAndIndependentPreparation(): void
     {
         $state = $this->actor->getState();
-        $state['preparedSpells'] = ['101'=>[301,302], '102'=>[]];
-        $state['spellPreparationAllowed'] = false;
+        $selected = ['101'=>[301,302], '102'=>[]];
+        $state = \App\Service\SpellPreparationState::write($this->creator,$state,['preparedSpells'=>$selected,'spellPreparationAllowed'=>false]);
         $state['characterActions'] = ['prepared'=>['test-action'], 'preparationPending'=>false];
         $this->actor->setState($state); $this->em->flush();
         $phase = $this->service->preparation($this->actor);
         $this->rest(\App\Entity\RestRequest::TYPE_SHORT_REST);
         self::assertSame($phase, $this->service->preparation($this->actor));
-        self::assertFalse($this->actor->getState()['spellPreparationAllowed']);
+        self::assertFalse(\App\Service\SpellPreparationState::read($this->creator,$this->actor->getState())['spellPreparationAllowed']);
         $this->rest();
-        self::assertSame($state['preparedSpells'], $this->actor->getState()['preparedSpells']);
-        self::assertTrue($this->actor->getState()['spellPreparationAllowed']);
+        self::assertSame($selected, \App\Service\SpellPreparationState::read($this->creator,$this->actor->getState())['preparedSpells']);
+        self::assertTrue(\App\Service\SpellPreparationState::read($this->creator,$this->actor->getState())['spellPreparationAllowed']);
         self::assertSame([], $this->actor->getState()['characterActions']['prepared']);
         self::assertTrue($this->actor->getState()['characterActions']['preparationPending']);
         $this->service->finishPreparation($this->actor, $this->service->preparation($this->actor)['id']);
-        self::assertTrue($this->actor->getState()['spellPreparationAllowed']);
-        self::assertSame($state['preparedSpells'], $this->actor->getState()['preparedSpells']);
+        self::assertTrue(\App\Service\SpellPreparationState::read($this->creator,$this->actor->getState())['spellPreparationAllowed']);
+        self::assertSame($selected, \App\Service\SpellPreparationState::read($this->creator,$this->actor->getState())['preparedSpells']);
     }
 
     protected function tearDown(): void

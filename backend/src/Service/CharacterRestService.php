@@ -37,8 +37,10 @@ final readonly class CharacterRestService
     public function apply(
         CharacterSessionState $sessionState,
         string $restType,
+        ?\App\Entity\CharacterBuild $build = null,
     ): void {
         $character = $sessionState->getCharacter();
+        $build = TrainingAcquisitionScope::build($character, $build);
 
         $state = $this->stateSynchronizer->synchronizeResources(
             $character,
@@ -54,6 +56,7 @@ final readonly class CharacterRestService
             $sessionState->setState($state);
             $this->activeEffectService->removeOnEvent($sessionState, 'long-rest');
             $state = $this->applyLongRest($character, $sessionState->getState());
+            $state = SpellPreparationState::reopen($character, $state, $build);
             $state = $this->infusions->afterLongRest($character, $state);
         } else {
             throw new \InvalidArgumentException(sprintf('Type de repos invalide : "%s".', $restType));
@@ -94,9 +97,6 @@ final readonly class CharacterRestService
      */
     private function applyLongRest(Character $character,  array $state): array
     {
-        // Reopen spell preparation without replacing the currently active selection.
-        $state['spellPreparationAllowed'] = true;
-
         $state['hitPoints']['current'] = $this->hitPointStateService->effectiveMaximum($character, $state);
 
         $state['hitPoints']['temporary'] = 0;

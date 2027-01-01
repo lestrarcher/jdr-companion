@@ -50,7 +50,7 @@ final readonly class CharacterSessionStateFactory
             'hitDice' => $this->createHitDice($character),
             'progressions' => $progressions,
             'resources' => $this->createResources($character, $progressionValues),
-            'spellPreparationAllowed' => true,
+            SpellPreparationState::KEY => [],
             'characterActions' => [
                 'prepared' => [],
                 'preparationPending' => true,

@@ -62,7 +62,7 @@ final readonly class PlayerSpellManagement
         unset($plan);
         return ['revision'=>$session->getRevision(), 'editable'=>$session->isParticipating() && $session->getGameSession()->getStatus() === 'live',
             // Legacy session states allow their first preparation without a data migration.
-            'spellPreparationAllowed'=>$session->getState()['spellPreparationAllowed'] ?? true,
+            'spellPreparationAllowed'=>SpellPreparationState::read($character, $session->getState(), $build)['spellPreparationAllowed'],
             'spells'=>$spells, 'choices'=>$choices, 'preparations'=>$preparations, 'warnings'=>$warnings];
     }
 

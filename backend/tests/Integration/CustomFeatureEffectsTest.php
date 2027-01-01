@@ -173,7 +173,7 @@ final class CustomFeatureEffectsTest extends TestCase
         $window = $read();
         self::assertTrue($window['pending']);
         self::assertSame($window['token'], $this->db->fetchOne('SELECT pending_token FROM character_post_rest_choice_state WHERE character_id=?', [$this->character->getId()]));
-        self::assertTrue($session->getState()['spellPreparationAllowed']);
+        self::assertTrue(\App\Service\SpellPreparationState::read($this->character,$session->getState())['spellPreparationAllowed']);
         self::assertNull($window['states'][0]['selected']);
         self::assertSame([], $window['proficiencies'][0]['selectedIds']);
         self::assertNotContains($dagger->getId(), array_column($window['proficiencies'][0]['options'], 'id'));
@@ -200,7 +200,7 @@ final class CustomFeatureEffectsTest extends TestCase
         self::assertSame('first', $confirmed['states'][0]['selected']);
         self::assertSame(['longsword','simple-weapons','test-tools'], array_keys($resolver->resolve($this->character, $progressions)));
         self::assertSame(['simple-weapons'], array_keys($resolver->resolve($this->character, $progressions, includeRenewable: false)));
-        self::assertTrue($session->getState()['spellPreparationAllowed'], 'Do not confirm spells as a side effect.');
+        self::assertTrue(\App\Service\SpellPreparationState::read($this->character,$session->getState())['spellPreparationAllowed'], 'Do not confirm spells as a side effect.');
         $firstId = $this->db->fetchOne('SELECT id FROM character_proficiency_choice WHERE character_id=? AND proficiency_definition_id=?', [$this->character->getId(),$sword->getId()]);
         self::assertNotFalse($firstId);
         $applyRest('short-rest');

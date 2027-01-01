@@ -35,6 +35,7 @@ final readonly class PlayerSpellDirectory
     public function forCharacter(Character $character, array $state = [], ?\App\Entity\CharacterBuild $build = null): array
     {
         $build = TrainingAcquisitionScope::build($character, $build);
+        $preparedSpells = SpellPreparationState::read($character, $state, $build)['preparedSpells'];
         $result = [];
         // These statistics depend only on this character and the explicit ability.
         // Preserve the existing no-progression calculation; never retain across reads.
@@ -82,7 +83,7 @@ final readonly class PlayerSpellDirectory
                 ...$statisticsFor($ability),
                 'known' => filter_var($row['known'], FILTER_VALIDATE_BOOL), 'inSpellbook' => filter_var($row['in_spellbook'], FILTER_VALIDATE_BOOL) && in_array((int)$row['spell_id'], $accessibleSpellIds, true),
                 'prepared' => filter_var($row['in_spellbook'], FILTER_VALIDATE_BOOL)
-                    ? in_array((int)$row['spell_id'], $state['preparedSpells'][(string)$row['policy_definition_id']] ?? [], true) : null,
+                    ? in_array((int)$row['spell_id'], $preparedSpells[(string)$row['policy_definition_id']] ?? [], true) : null,
             ];
         }
 
@@ -219,7 +220,7 @@ final readonly class PlayerSpellDirectory
             }
         }
         // Prepared-list casters do not acquire every spell on their class list.
-        foreach ($state['preparedSpells'] ?? [] as $policyId => $ids) {
+        foreach ($preparedSpells as $policyId => $ids) {
             $definition = $this->em->find(SpellcastingPolicyDefinition::class, (int)$policyId);
             if ($definition?->policy()->learningStyle !== 'prepared') continue;
             try {
