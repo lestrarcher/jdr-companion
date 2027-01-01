@@ -63,7 +63,7 @@ final readonly class CharacterFeatureChoices
         unset($grant);
         return ['fingerprint'=>hash('sha256', json_encode([$grants,$history,$character->getTotalLevel(),($build ?? $character->getActiveBuild())?->getId()], JSON_THROW_ON_ERROR)),
             'grants'=>$grants, 'history'=>$history, 'legacyAttributions'=>$this->reader->legacyAttributions($character, $build),
-            'pactTome'=>$this->pactTomes->view($character),
+            'pactTome'=>$this->pactTomes->view($character, $build),
             'missing'=>array_values(array_map(static fn ($g) => $g['key'], array_filter($grants, static fn ($g) => $g['remaining'] > 0))),
             'issues'=>array_values(array_filter($result['selections'], static fn ($row, $index) => !isset($result['valid'][$index]), ARRAY_FILTER_USE_BOTH))];
     }
@@ -90,11 +90,10 @@ final readonly class CharacterFeatureChoices
             $this->em->lock($character, LockMode::PESSIMISTIC_WRITE);
             $this->em->refresh($character);
             $build = $this->reader->build($character, $build);
-            if ($build !== $character->getActiveBuild() && $pactTomeBookId !== null) throw new \DomainException('Le rattachement du grimoire exige le build actif.');
             if (!hash_equals($this->preview($character, $build)['fingerprint'], $fingerprint)) throw new ConflictHttpException('Les choix ont changé.');
             $commonChanged = $this->write($character, $selections, $actor, $reason, null, null, build: $build);
+            $this->pactTomes->ensure($character,$this->preview($character, $build),$pactTomeBookId,$build);
             if ($build === $character->getActiveBuild() || $commonChanged) {
-                $this->pactTomes->ensure($character,$this->preview($character),$pactTomeBookId);
                 $this->spells->synchronize($character);
                 foreach ($this->em->getRepository(\App\Entity\CharacterSessionState::class)->findBy(['character'=>$character]) as $state) {
                     $this->em->lock($state, LockMode::PESSIMISTIC_WRITE);

@@ -215,7 +215,7 @@ final readonly class CharacterSpellCastExecutor
                     foreach ($entries as $entry) {
                         if ($entry->getSpell()->getId() === (int)$parts[2] && $entry->getKind() === $method) $valid = true;
                     }
-                    if ($book === null || $book->getCharacter()?->getId() !== $session->getCharacter()->getId()
+                    if ($book === null || !$book->isPactUsableBy($session->getCharacter())
                         || !$valid) throw new UnprocessableEntityHttpException('pact_tome_unavailable');
                 } elseif (!in_array($method, ['cantrip', 'ritual'], true)
                     || $validation['poolSlug'] !== null || $validation['cost'] !== 0) {

@@ -11,7 +11,7 @@ use Doctrine\ORM\Mapping as ORM;
 
 #[ORM\Entity(repositoryClass: CharacterMagicItemRepository::class)]
 #[ORM\Table(name: 'character_magic_item')]
-#[ORM\UniqueConstraint(name: 'uniq_pact_tome_owner', columns: ['pact_owner_id'])]
+#[ORM\UniqueConstraint(name: 'uniq_pact_tome_build', columns: ['pact_build_id'])]
 #[ORM\UniqueConstraint(name: 'uniq_pact_tome_choice', columns: ['pact_choice_key'])]
 class CharacterMagicItem
 {
@@ -54,20 +54,34 @@ class CharacterMagicItem
     #[ORM\JoinColumn(nullable: true, onDelete: 'RESTRICT')]
     private ?Character $pactOwner = null;
 
+    #[ORM\ManyToOne(targetEntity: CharacterBuild::class)]
+    #[ORM\JoinColumn(nullable: true, onDelete: 'RESTRICT')]
+    private ?CharacterBuild $pactBuild = null;
+
+    public function getPactBuild(): ?CharacterBuild { return $this->pactBuild; }
+
+    public function isPactUsableBy(Character $character, ?CharacterBuild $build = null): bool
+    {
+        $build = \App\Service\TrainingAcquisitionScope::build($character, $build);
+        return $this->pactBuild === $build && $this->pactOwner === $character && $this->character === $character;
+    }
+
     #[ORM\Column(length: 32, nullable: true)]
     private ?string $pactChoiceKey = null;
 
     public function getPactOwner(): ?Character { return $this->pactOwner; }
     public function getPactChoiceKey(): ?string { return $this->pactChoiceKey; }
 
-    public function bindPact(Character $owner, string $choiceKey): void
+    public function bindPact(Character $owner, string $choiceKey, ?CharacterBuild $build = null): void
     {
+        $build = \App\Service\TrainingAcquisitionScope::build($owner, $build);
         if ($this->character !== $owner || $this->quantity !== 1 || $this->magicItem?->getCategory() !== 'spellbook'
             || !preg_match('/^[a-f0-9]{32}$/D', $choiceKey)) throw new \DomainException('Livre de pacte incompatible.');
-        if ($this->pactOwner !== null && ($this->pactOwner !== $owner || $this->pactChoiceKey !== $choiceKey)) {
+        if ($this->pactOwner !== null && ($this->pactOwner !== $owner || $this->pactChoiceKey !== $choiceKey || $this->pactBuild !== $build)) {
             throw new \DomainException('Ce livre est déjà lié à un pacte.');
         }
         $this->pactOwner = $owner;
+        $this->pactBuild = $build;
         $this->pactChoiceKey = $choiceKey;
     }
 

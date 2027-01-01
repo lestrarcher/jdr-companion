@@ -166,7 +166,7 @@ final readonly class PlayerSpellDirectory
             }
             // Book of Shadows: physical source, never a known warlock spell or slot grant.
             // Rituals require an active Book of Ancient Secrets invocation.
-            if ($item->getCategory() === 'spellbook' && $warlockLevel >= 3 && $ownedItem->getPactOwner()?->getId() === $character->getId()) {
+            if ($item->getCategory() === 'spellbook' && $warlockLevel >= 3 && $this->pactTomes->canUse($character, $ownedItem, $build)) {
                 foreach ($this->pactTomes->entries($ownedItem) as $pactSpell) {
                     $spell = $this->em->find(\App\Entity\SpellDefinition::class, $pactSpell['spellId']);
                     if ($spell === null) continue;

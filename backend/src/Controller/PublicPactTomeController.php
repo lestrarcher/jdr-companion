@@ -37,7 +37,7 @@ final class PublicPactTomeController extends AbstractController
                 $character = $session->getCharacter();
                 $book = $em->find(CharacterMagicItem::class, $bookId, LockMode::PESSIMISTIC_WRITE);
                 if (!$book || $book->getCharacter()?->getId() !== $character->getId()
-                    || $book->getPactOwner()?->getId() !== $character->getId()
+                    || !$tomes->canUse($character, $book)
                     || $tomes->warlockLevel($character) < 3) throw new \DomainException('Livre des ombres personnel requis.');
                 if ($rituals !== [] && !$invocations->hasAncientSecrets($character)) throw new \DomainException('Livre des secrets anciens requis pour les rituels.');
                 if ($tomes->entries($book) !== []) throw new \DomainException('Ce livre contient déjà des inscriptions.');

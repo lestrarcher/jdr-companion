@@ -13,14 +13,15 @@ final readonly class PactRitualCopy
 {
     public function __construct(private EntityManagerInterface $em, private PactTomeLibrary $tomes, private PactInvocationAccess $invocations) {}
 
-    public function quote(Character $character, int $sourceId, int $destinationId, int $spellId): array
+    public function quote(Character $character, int $sourceId, int $destinationId, int $spellId, ?\App\Entity\CharacterBuild $build = null): array
     {
+        $build = TrainingAcquisitionScope::build($character, $build);
         $level = $this->tomes->warlockLevel($character);
         if ($level < 3) throw new BadRequestHttpException('Pacte du Grimoire requis.');
-        if (!$this->invocations->hasAncientSecrets($character)) throw new BadRequestHttpException('Livre des secrets anciens requis.');
+        if (!$this->invocations->hasAncientSecrets($character, $build)) throw new BadRequestHttpException('Livre des secrets anciens requis.');
         $source = $this->owned($character, $sourceId);
         $destination = $this->owned($character, $destinationId);
-        if ($sourceId === $destinationId || !$this->tomes->isPactTome($destination) || $destination->getPactOwner()?->getId() !== $character->getId()) {
+        if ($sourceId === $destinationId || !$this->tomes->canUse($character, $destination, $build)) {
             throw new BadRequestHttpException('Destination : Grimoire des Ombres requis.');
         }
         $spell = $this->em->find(SpellDefinition::class, $spellId);
@@ -48,18 +49,19 @@ final readonly class PactRitualCopy
             'walletDebited' => false];
     }
 
-    public function execute(Character $character, array $payload): array
+    public function execute(Character $character, array $payload, ?\App\Entity\CharacterBuild $build = null): array
     {
+        $build = TrainingAcquisitionScope::build($character, $build);
         foreach (['sourceOwnedItemId', 'destinationOwnedItemId', 'spellId'] as $key) {
             if (!is_int($payload[$key] ?? null) || $payload[$key] < 1) throw new BadRequestHttpException('Identifiant invalide.');
         }
         if (($payload['confirmed'] ?? false) !== true) throw new BadRequestHttpException('Confirmation requise.');
-        return $this->em->wrapInTransaction(function () use ($character, $payload): array {
+        return $this->em->wrapInTransaction(function () use ($character, $payload, $build): array {
             $db = $this->em->getConnection();
             $ids = [$payload['sourceOwnedItemId'], $payload['destinationOwnedItemId']];
             sort($ids);
             foreach ($ids as $id) $db->fetchOne('SELECT id FROM character_magic_item WHERE id = ? FOR UPDATE', [$id]);
-            $quote = $this->quote($character, $payload['sourceOwnedItemId'], $payload['destinationOwnedItemId'], $payload['spellId']);
+            $quote = $this->quote($character, $payload['sourceOwnedItemId'], $payload['destinationOwnedItemId'], $payload['spellId'], $build);
             $scroll = $quote['sourceType'] === 'scroll';
             if ($scroll && (!is_int($payload['arcanaTotal'] ?? null) || $payload['arcanaTotal'] < -100 || $payload['arcanaTotal'] > 1000)) {
                 throw new BadRequestHttpException('Résultat total d’Arcanes requis.');

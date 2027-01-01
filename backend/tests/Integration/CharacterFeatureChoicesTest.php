@@ -53,6 +53,7 @@ final class CharacterFeatureChoicesTest extends TestCase
         }
         \App\Tests\FeatureChoiceScopeSchema::install($this->db);
         $this->db->executeStatement('ALTER TABLE feature_spell_grant ADD enabled BOOLEAN DEFAULT TRUE, ADD casting_ability VARCHAR(10), ADD casting_rules JSONB, ADD resource_definition_id INT, ADD managed_resource_id INT');
+        \App\Tests\SpellBuildScopeSchema::install($this->db);
         foreach (['character','character_feature_definition','character_feature_rule','character_feature_choice','feature_choice_group','feature_choice_option','feature_choice_grant','feature_spell_grant','character_feature_spell','post_rest_choice_definition','character_post_rest_choice_state','post_rest_choice_icon'] as $table) {
             self::assertSame('t',$this->db->fetchOne('SELECT relpersistence FROM pg_class WHERE oid=to_regclass(?)',[$table]));
         }
@@ -690,6 +691,104 @@ final class CharacterFeatureChoicesTest extends TestCase
         self::assertSame(2,(int)$this->db->fetchOne('SELECT count(*) FROM character_magic_item'));
         self::assertSame(0,(int)$this->db->fetchOne('SELECT count(*) FROM pact_tome_entry'));
         self::assertSame($before,$this->db->fetchAssociative('SELECT * FROM character_magic_item WHERE id=?',[$wizard->getId()]));
+    }
+
+    public function testPactBuildIsolationKeepsPhysicalInventoryAndCreatesNothingOnSwitch(): void
+    {
+        $this->catalogue(); $this->levels('warlock',3);
+        $this->save([$this->pick('pact-boon',3,'pact-of-the-tome')]);
+        $a=$this->character->getActiveBuild();
+        $book=$this->em->getRepository(\App\Entity\CharacterMagicItem::class)->findOneBy(['pactBuild'=>$a]);
+        $b=new \App\Entity\CharacterBuild($this->character,'Other'); $this->character->addBuild($b); $this->em->persist($b); $this->em->flush();
+        $library=$this->kernel->getContainer()->get('test.service_container')->get(\App\Service\PactTomeLibrary::class);
+        $spell=new \App\Entity\SpellDefinition('pact-build-cantrip','Pact cantrip',0,\App\Enum\SpellSchool::Evocation,'1 action','18 m','Instant','Fixture');
+        $this->em->persist($spell); $library->inscribe($book,$spell,'cantrip'); $this->em->flush();
+        $entries=$this->db->fetchAllAssociative('SELECT * FROM pact_tome_entry');
+        self::assertTrue($library->canUse($this->character,$book,$a));
+        self::assertFalse($library->canUse($this->character,$book,$b));
+        self::assertNull($this->service->preview($this->character,$b)['pactTome']);
+        $directory=$this->kernel->getContainer()->get('test.service_container')->get(\App\Service\PlayerSpellDirectory::class);
+        $key='pact-tome:'.$book->getId().':'.$spell->getId();
+        self::assertContains($key,array_column($directory->forCharacter($this->character,build:$a),'key'));
+        self::assertNotContains($key,array_column($directory->forCharacter($this->character,build:$b),'key'));
+        $before=$this->db->fetchAllAssociative('SELECT * FROM character_magic_item');
+        $this->character->setActiveBuild($b);
+        self::assertFalse($library->canUse($this->character,$book));
+        self::assertSame($this->character,$book->getCharacter());
+        self::assertContains($book,$this->character->getMagicItems()->toArray());
+        $this->service->preview($this->character); $directory->forCharacter($this->character);
+        self::assertSame($before,$this->db->fetchAllAssociative('SELECT * FROM character_magic_item'));
+        self::assertSame($entries,$this->db->fetchAllAssociative('SELECT * FROM pact_tome_entry'));
+        $this->character->setActiveBuild($a);
+        $view=$this->service->preview($this->character,$b);
+        $this->service->regularize($this->character,$this->owner,$view['fingerprint'],[$this->pick('pact-boon',3,'pact-of-the-tome')],'Explicit other pact',build:$b);
+        $second=$this->em->getRepository(\App\Entity\CharacterMagicItem::class)->findOneBy(['pactBuild'=>$b]);
+        self::assertNotNull($second); self::assertNotSame($book,$second);
+        self::assertSame($a,$this->character->getActiveBuild());
+        self::assertSame($before[0],$this->db->fetchAssociative('SELECT * FROM character_magic_item WHERE id=?',[$book->getId()]));
+        $foreign=new Character($this->character->getCampaign(),'foreign-pact','Foreign',Character::TYPE_PLAYER);
+        try { $library->canUse($this->character,$book,$foreign->getDefaultBuild()); self::fail('Foreign build accepted'); }
+        catch (\InvalidArgumentException) { self::assertTrue(true); }
+        try { $book->bindPact($this->character,$book->getPactChoiceKey(),$b); self::fail('Other build rebound book'); }
+        catch (\DomainException) { self::assertTrue(true); }
+    }
+
+    public function testPactBuildRitualCopyUsesOnlyItsOwnBinding(): void
+    {
+        $this->catalogue(); $this->levels('warlock',3);
+        $picks=[$this->pick('pact-boon',3,'pact-of-the-tome'),$this->pick('eldritch-invocations',2,'eldritch-invocation-book-of-ancient-secrets')];
+        $this->save($picks); $a=$this->character->getActiveBuild();
+        $bookA=$this->em->getRepository(\App\Entity\CharacterMagicItem::class)->findOneBy(['pactBuild'=>$a]);
+        $b=new \App\Entity\CharacterBuild($this->character,'Second pact'); $this->character->addBuild($b); $this->em->persist($b); $this->em->flush();
+        $this->service->regularize($this->character,$this->owner,$this->service->preview($this->character,$b)['fingerprint'],$picks,'Other pact',build:$b);
+        $bookB=$this->em->getRepository(\App\Entity\CharacterMagicItem::class)->findOneBy(['pactBuild'=>$b]);
+        $source=$this->pactBookFixture(false);
+        $spell=(new \App\Entity\SpellDefinition('copy-build-ritual','Ritual',1,\App\Enum\SpellSchool::Evocation,'1 action','18 m','Instant','Fixture'))->setRitual(true);
+        $this->em->persist($spell); $this->em->flush();
+        $container=$this->kernel->getContainer()->get('test.service_container');
+        $container->get(\App\Service\SpellbookLibrary::class)->inscribe($source,$spell); $this->em->flush();
+        $copy=$container->get(\App\Service\PactRitualCopy::class);
+        self::assertSame(1,$copy->quote($this->character,$source->getId(),$bookA->getId(),$spell->getId(),$a)['spellLevel']);
+        try { $copy->quote($this->character,$source->getId(),$bookA->getId(),$spell->getId(),$b); self::fail('Other build copied into pact book'); }
+        catch (\Symfony\Component\HttpKernel\Exception\BadRequestHttpException) { self::assertTrue(true); }
+        $copy->execute($this->character,['sourceOwnedItemId'=>$source->getId(),'destinationOwnedItemId'=>$bookB->getId(),'spellId'=>$spell->getId(),'confirmed'=>true],$b);
+        self::assertSame(0,(int)$this->db->fetchOne('SELECT count(*) FROM pact_tome_entry WHERE owned_item_id=?',[$bookA->getId()]));
+        self::assertSame(1,(int)$this->db->fetchOne('SELECT count(*) FROM pact_tome_entry WHERE owned_item_id=?',[$bookB->getId()]));
+        self::assertSame($a,$this->character->getActiveBuild());
+    }
+
+    public function testPactBuildMigrationPreservesTransferredBookAndInscriptions(): void
+    {
+        $this->catalogue(); $this->levels('warlock',3);
+        $book=$this->pactBookFixture(true);
+        $this->service->regularize($this->character,$this->owner,$this->service->preview($this->character)['fingerprint'],[$this->pick('pact-boon',3,'pact-of-the-tome')],'Historical book',$book->getId());
+        $holder=new Character($this->character->getCampaign(),'holder','Holder',Character::TYPE_PLAYER);
+        $this->em->persist($holder); $book->transferTo($holder); $this->em->flush();
+        self::assertSame('jdr_companion_test',$this->db->fetchOne('SELECT current_database()'));
+        self::assertSame('t',$this->db->fetchOne("SELECT relpersistence FROM pg_class WHERE oid='character_magic_item'::regclass"));
+        $this->db->executeStatement('ALTER TABLE character_magic_item DROP COLUMN pact_build_id CASCADE');
+        $this->db->executeStatement('CREATE UNIQUE INDEX uniq_pact_tome_owner ON character_magic_item(pact_owner_id)');
+        $before=$this->db->fetchAllAssociative('SELECT * FROM character_magic_item');
+        $entries=$this->db->fetchAllAssociative('SELECT * FROM pact_tome_entry');
+        require_once dirname(__DIR__,2).'/migrations/Version20270101020000.php';
+        $migration=new \DoctrineMigrations\Version20270101020000($this->db,new \Psr\Log\NullLogger());
+        $migration->up(new \Doctrine\DBAL\Schema\Schema());
+        $this->db->createSavepoint('ambiguous_pact');
+        $this->db->executeStatement("UPDATE character_feature_definition SET slug='ambiguous-pact' WHERE slug='pact-of-the-tome'");
+        try {
+            foreach ($migration->getSql() as $sql) $this->db->executeStatement($sql->getStatement());
+            self::fail('Ambiguous pact migrated');
+        } catch (\Doctrine\DBAL\Exception $error) { self::assertStringContainsString('Ambiguous or foreign',$error->getMessage()); }
+        finally { $this->db->rollbackSavepoint('ambiguous_pact'); }
+        self::assertSame($before,$this->db->fetchAllAssociative('SELECT * FROM character_magic_item'));
+        foreach ($migration->getSql() as $sql) $this->db->executeStatement($sql->getStatement());
+        $after=$this->db->fetchAllAssociative('SELECT * FROM character_magic_item');
+        foreach ($after as &$row) { self::assertSame($this->character->getDefaultBuild()->getId(),$row['pact_build_id']); unset($row['pact_build_id']); }
+        unset($row); self::assertSame($before,$after); self::assertSame($entries,$this->db->fetchAllAssociative('SELECT * FROM pact_tome_entry'));
+        $this->db->createSavepoint('foreign_pact');
+        try { $this->db->executeStatement('UPDATE character_magic_item SET pact_build_id=? WHERE id=?',[$holder->getDefaultBuild()->getId(),$book->getId()]); self::fail('Foreign build accepted by SQL'); }
+        catch (\Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException) { self::assertTrue(true); }
+        finally { $this->db->rollbackSavepoint('foreign_pact'); }
     }
 
     public function testPactBookCreatedDuringActualLevelUp(): void
