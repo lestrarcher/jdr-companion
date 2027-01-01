@@ -61,6 +61,7 @@ final class ItemInfusionsTest extends TestCase
             $this->db->executeStatement(str_replace('FUNCTION clear_ended_infusion_attunement()', 'FUNCTION pg_temp.clear_ended_infusion_attunement()', $sql));
         }
         self::assertSame('t', $this->db->fetchOne("SELECT relpersistence FROM pg_class WHERE oid=to_regclass('character_item_infusion')"));
+        $this->migrateInfusionBuilds();
         $owner = (new User())->setEmail('infusions@example.invalid')->setPassword('unused');
         $campaign = new Campaign($owner, 'infusions', 'Infusions');
         $this->creator = new Character($campaign, 'creator', 'Creator', Character::TYPE_PLAYER);
@@ -82,7 +83,7 @@ final class ItemInfusionsTest extends TestCase
             $this->db->insert('feature_choice_option', ['key'=>$name,'group_key'=>'artificer-infusions','feature_id'=>$feature->getId(),'prerequisites'=>json_encode(['classLevels'=>['artificer'=>$minimum]])]);
             $key = bin2hex(random_bytes(16));
             $this->keys[$name] = $key;
-            $this->db->insert('character_feature_choice', ['key'=>$key,'character_id'=>$this->creator->getId(),'grant_key'=>'infusions','option_key'=>$name,'slot'=>count($this->keys),'acquired_position'=>2,'provenance'=>'{}']);
+            $this->db->insert('character_feature_choice', ['key'=>$key,'character_id'=>$this->creator->getId(),'build_id'=>$this->creator->getDefaultBuild()->getId(),'grant_key'=>'infusions','option_key'=>$name,'slot'=>count($this->keys),'acquired_position'=>2,'provenance'=>'{}']);
         }
         $this->service = $container->get(ItemInfusions::class);
         $this->rest();
@@ -92,6 +93,70 @@ final class ItemInfusionsTest extends TestCase
     {
         $this->kernel->getContainer()->get('test.service_container')->get(\App\Service\CharacterRestService::class)->apply($this->actor, $type);
         $this->em->flush();
+    }
+
+    private function migrateInfusionBuilds(): void
+    {
+        self::assertSame('jdr_companion_test',$this->db->fetchOne('SELECT current_database()'));
+        self::assertSame('t',$this->db->fetchOne("SELECT relpersistence FROM pg_class WHERE oid='character_item_infusion'::regclass"));
+        require_once dirname(__DIR__,2).'/migrations/Version20270102010000.php';
+        $migration=new \DoctrineMigrations\Version20270102010000($this->db,new \Psr\Log\NullLogger());
+        $migration->up(new \Doctrine\DBAL\Schema\Schema());
+        foreach ($migration->getSql() as $sql) $this->db->executeStatement($sql->getStatement());
+    }
+
+    public function testBuildProvenancePreservesEffectsAcrossSwitchesAndIsolatesChanges(): void
+    {
+        $a=$this->creator->getActiveBuild();
+        $item=$this->item('shield',$this->recipient); $item->setEquipped(true); $this->em->flush();
+        $first=$this->apply('enhanced-defense',$item)['active'][0];
+        $b=new \App\Entity\CharacterBuild($this->creator,'Other artificer'); $this->creator->addBuild($b); $this->em->persist($b); $this->em->flush();
+        $key=bin2hex(random_bytes(16));
+        $this->db->insert('character_feature_choice',['key'=>$key,'character_id'=>$this->creator->getId(),'build_id'=>$b->getId(),'grant_key'=>'infusions','option_key'=>'enhanced-defense','slot'=>1,'acquired_position'=>2,'provenance'=>'{}']);
+        $effects=new \App\Service\ItemInfusionArmorEffects($this->db);
+        $before=$effects->resolve($this->recipient);
+        self::assertNotEmpty($before);
+        $history=$this->db->fetchAllAssociative('SELECT * FROM character_item_infusion ORDER BY id');
+        $this->creator->setActiveBuild($b); $this->em->flush();
+        self::assertSame($before,$effects->resolve($this->recipient));
+        self::assertSame($history,$this->db->fetchAllAssociative('SELECT * FROM character_item_infusion ORDER BY id'));
+        self::assertSame([],$this->service->view($this->creator)['active']);
+        self::assertSame([$first],$this->service->view($this->creator,$a)['active']);
+        $this->rejects(fn()=>$this->service->remove($this->actor,$first['id']),404);
+        $this->rejects(fn()=>$this->service->apply($this->actor,$key,$this->recipient->getId(),$item->getId()));
+        $other=$this->item('shield',$this->recipient);
+        $this->service->apply($this->actor,$key,$this->recipient->getId(),$other->getId(),$b);
+        self::assertSame($history[0],$this->db->fetchAssociative('SELECT * FROM character_item_infusion WHERE id=?',[$first['id']]));
+        $this->service->finishPreparation($this->actor,$this->service->preparation($this->actor,$b)['id'],[],$b);
+        self::assertSame($before,$effects->resolve($this->recipient));
+        self::assertSame([$first],$this->service->view($this->creator,$a)['active']);
+        self::assertSame($b,$this->creator->getActiveBuild());
+        try { $this->service->view($this->creator,$this->recipient->getDefaultBuild()); self::fail('Foreign build accepted'); }
+        catch (\InvalidArgumentException) { self::assertTrue(true); }
+    }
+
+    public function testBuildMigrationPreservesActiveAndRetiredInfusions(): void
+    {
+        $first=$this->item(); $second=$this->item();
+        $this->apply('enhanced-defense',$first); $this->apply('enhanced-defense',$second);
+        $inventory=$this->db->fetchAllAssociative('SELECT * FROM character_magic_item ORDER BY id');
+        $this->db->executeStatement('ALTER TABLE character_item_infusion DROP COLUMN build_id CASCADE');
+        $this->db->executeStatement('DROP INDEX uniq_infusion_choice_scope');
+        $before=$this->db->fetchAllAssociative('SELECT * FROM character_item_infusion ORDER BY id');
+        $this->db->createSavepoint('ambiguous_infusion');
+        $this->db->executeStatement('UPDATE character_feature_choice SET build_id=NULL WHERE key=?',[$this->keys['enhanced-defense']]);
+        try { $this->migrateInfusionBuilds(); self::fail('Ambiguous provenance accepted'); }
+        catch (\Doctrine\DBAL\Exception $error) { self::assertStringContainsString('Ambiguous or foreign',$error->getMessage()); }
+        finally { $this->db->rollbackSavepoint('ambiguous_infusion'); }
+        $this->migrateInfusionBuilds();
+        $after=$this->db->fetchAllAssociative('SELECT * FROM character_item_infusion ORDER BY id');
+        foreach ($after as &$row) { self::assertSame($this->creator->getDefaultBuild()->getId(),$row['build_id']); unset($row['build_id']); }
+        unset($row); self::assertSame($before,$after);
+        self::assertSame($inventory,$this->db->fetchAllAssociative('SELECT * FROM character_magic_item ORDER BY id'));
+        $this->db->createSavepoint('foreign_infusion');
+        try { $this->db->executeStatement('UPDATE character_item_infusion SET build_id=?',[$this->recipient->getDefaultBuild()->getId()]); self::fail('Foreign build accepted by SQL'); }
+        catch (\Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException) { self::assertTrue(true); }
+        finally { $this->db->rollbackSavepoint('foreign_infusion'); }
     }
 
     public function testPreparationRequiresLongRestAndClosesWithoutChanges(): void
@@ -618,8 +683,8 @@ final class ItemInfusionsTest extends TestCase
         self::assertFalse($this->service->preparation($this->actor)['open']);
         $this->rest();
         $key = bin2hex(random_bytes(16));
-        $this->db->insert('character_feature_choice', ['key'=>$key, 'character_id'=>$this->recipient->getId(), 'grant_key'=>'infusions', 'option_key'=>'mind-sharpener', 'slot'=>1, 'acquired_position'=>2, 'provenance'=>'{}']);
-        $this->db->insert('character_item_infusion', ['creator_id'=>$this->recipient->getId(), 'item_id'=>$second->getId(), 'choice_key'=>$key, 'item_name'=>'Other infusion', 'created_at'=>'2026-01-01 00:00:00', 'active'=>true]);
+        $this->db->insert('character_feature_choice', ['key'=>$key, 'character_id'=>$this->recipient->getId(), 'build_id'=>$this->recipient->getDefaultBuild()->getId(), 'grant_key'=>'infusions', 'option_key'=>'mind-sharpener', 'slot'=>1, 'acquired_position'=>2, 'provenance'=>'{}']);
+        $this->db->insert('character_item_infusion', ['creator_id'=>$this->recipient->getId(), 'build_id'=>$this->recipient->getDefaultBuild()->getId(), 'item_id'=>$second->getId(), 'choice_key'=>$key, 'item_name'=>'Other infusion', 'created_at'=>'2026-01-01 00:00:00', 'active'=>true]);
         $this->rejects(fn () => $this->confirm([$this->selection('enhanced-defense', $second)]));
         self::assertCount(1, $this->service->view($this->creator)['active']);
         self::assertCount(1, $this->service->view($this->recipient)['active']);

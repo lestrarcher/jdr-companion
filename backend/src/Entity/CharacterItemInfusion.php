@@ -21,6 +21,12 @@ class CharacterItemInfusion
     #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
     private Character $creator;
 
+    #[ORM\ManyToOne(targetEntity: CharacterBuild::class)]
+    #[ORM\JoinColumn(nullable: false, onDelete: 'RESTRICT')]
+    private CharacterBuild $build;
+
+    public function getBuild(): CharacterBuild { return $this->build; }
+
     #[ORM\ManyToOne(targetEntity: CharacterMagicItem::class)]
     #[ORM\JoinColumn(nullable: true, onDelete: 'SET NULL')]
     private ?CharacterMagicItem $item;

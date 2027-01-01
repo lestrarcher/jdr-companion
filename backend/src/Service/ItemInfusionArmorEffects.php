@@ -20,12 +20,13 @@ final readonly class ItemInfusionArmorEffects
 SELECT i.id, i.item_id, creator.name AS creator_name, feature.slug, feature.name,
        owned.equipped, owned.attuned, item.requires_attunement, item.equippable, item.category, item.weapon_profile,
        (SELECT COUNT(*) FROM character_class_level l JOIN character_class c ON c.id=l.character_class_id
-        WHERE l.character_id=i.creator_id AND c.slug='artificer') AS artificer_level
+        WHERE l.character_id=creator_build.character_id AND c.slug='artificer') AS artificer_level
 FROM character_item_infusion i
 JOIN character_magic_item owned ON owned.id=i.item_id
 JOIN magic_item item ON item.id=owned.magic_item_id
 JOIN character creator ON creator.id=i.creator_id
-JOIN character_feature_choice choice ON choice.key=i.choice_key AND choice.character_id=i.creator_id
+JOIN character_build creator_build ON creator_build.id=i.build_id AND creator_build.character_id=i.creator_id
+JOIN character_feature_choice choice ON choice.key=i.choice_key AND choice.character_id=i.creator_id AND choice.build_id=i.build_id
 JOIN feature_choice_option opt ON opt.key=choice.option_key
 JOIN feature_choice_group grp ON grp.key=opt.group_key
 JOIN feature_choice_grant g ON g.key=choice.grant_key AND g.group_key=grp.key
@@ -84,7 +85,8 @@ FROM character_item_infusion i
 JOIN character_magic_item owned ON owned.id=i.item_id
 JOIN magic_item item ON item.id=owned.magic_item_id
 JOIN character creator ON creator.id=i.creator_id
-JOIN character_feature_choice choice ON choice.key=i.choice_key AND choice.character_id=i.creator_id
+JOIN character_build creator_build ON creator_build.id=i.build_id AND creator_build.character_id=i.creator_id
+JOIN character_feature_choice choice ON choice.key=i.choice_key AND choice.character_id=i.creator_id AND choice.build_id=i.build_id
 JOIN feature_choice_option opt ON opt.key=choice.option_key
 JOIN feature_choice_group grp ON grp.key=opt.group_key
 JOIN feature_choice_grant grant_rule ON grant_rule.key=choice.grant_key AND grant_rule.group_key=grp.key
@@ -93,7 +95,7 @@ JOIN (
     SELECT l.character_id, COUNT(*) AS artificer_level
     FROM character_class_level l JOIN character_class c ON c.id=l.character_class_id
     WHERE c.slug='artificer' GROUP BY l.character_id
-) levels ON levels.character_id=i.creator_id
+) levels ON levels.character_id=creator_build.character_id
 WHERE i.active AND choice.active AND opt.enabled AND grp.enabled AND grant_rule.enabled
   AND grp.key='artificer-infusions' AND feature.slug='artificer-infusion-enhanced-defense'
   AND levels.artificer_level>=2 AND owned.character_id=? AND owned.campaign_id=creator.campaign_id

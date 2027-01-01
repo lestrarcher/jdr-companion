@@ -998,7 +998,7 @@ final class CharacterFeatureChoicesTest extends TestCase
         $definition = new \App\Entity\MagicItem($this->character->getCampaign(), 'Test shield', null);
         $item = new \App\Entity\CharacterMagicItem($this->character, $definition);
         $this->em->persist($definition); $this->em->persist($item); $this->em->flush();
-        $this->db->insert('character_item_infusion', ['creator_id'=>$this->character->getId(), 'item_id'=>$item->getId(), 'choice_key'=>$old['key'], 'item_name'=>'Test shield', 'created_at'=>'2026-01-01 00:00:00', 'active'=>true]);
+        $this->db->insert('character_item_infusion', ['creator_id'=>$this->character->getId(), 'build_id'=>$this->character->getActiveBuild()->getId(), 'item_id'=>$item->getId(), 'choice_key'=>$old['key'], 'item_name'=>'Test shield', 'created_at'=>'2026-01-01 00:00:00', 'active'=>true]);
         $subclass = new \App\Entity\CharacterSubclass($class, 'fixture-artificer', 'Test artificer');
         $this->em->persist($subclass); $this->em->flush();
         $levelUp->levelUp($this->character, $class, subclass:$subclass, featureChoices:[$this->infusion('mind-sharpener')+['replacesKey'=>$old['key']]]);
