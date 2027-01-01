@@ -38,6 +38,7 @@ final readonly class FeatureChoiceReader
 
     public function replacementAllowed(Character $character, array $grant, string $classKey, array $newKeys, array $grants, ?CharacterBuild $build = null): bool
     {
+        $build = $this->build($character, $build);
         if ($grant['classKey'] !== $classKey) return false;
         if ($grant['replacement'] === 'class-level') return true;
         if ($grant['replacement'] === 'grant-level' && array_filter($grants, static fn ($g) => $g['group_key'] === $grant['group_key'] && in_array($g['key'], $newKeys, true))) return true;
@@ -45,7 +46,7 @@ final readonly class FeatureChoiceReader
             if (in_array($grant['classLevel'], $window['levels'], true)
                 && $this->reasons($character, $window['prerequisites'], $grant['knownFeatures'], $build) === []) {
                 foreach ($window['excludesSpellReplacementBuckets'] ?? [] as $bucket) {
-                    if ($character->getId() !== null && $this->em->getConnection()->fetchOne('SELECT 1 FROM character_spell_acquisition a JOIN character_class_level l ON l.id=a.class_level_id WHERE a.character_id=? AND l.position=? AND a.replaces_id IS NOT NULL AND a.quota_bucket=? AND a.retirement_id IS NULL', [$character->getId(),$character->getTotalLevel(),$bucket])) return false;
+                    if ($character->getId() !== null && $this->em->getConnection()->fetchOne('SELECT 1 FROM character_spell_acquisition a JOIN character_class_level l ON l.id=a.class_level_id WHERE a.character_id=? AND a.build_id=? AND l.position=? AND a.replaces_id IS NOT NULL AND a.quota_bucket=? AND a.retirement_id IS NULL', [$character->getId(),$build->getId(),$character->getTotalLevel(),$bucket])) return false;
                 }
                 return true;
             }
@@ -181,6 +182,7 @@ final readonly class FeatureChoiceReader
 
     private function reasonsWithSpellFacts(Character $character, array $requirements, array $known, array &$spellFacts, ?CharacterBuild $build = null): array
     {
+        $build = $this->build($character, $build);
         if (array_diff(array_keys($requirements), ['classLevels','subclasses','features','feats','anyOf','spellsKnown'])) return ['unsupported_prerequisite'];
         $reasons = [];
         foreach ($requirements as $kind => $values) {
@@ -200,9 +202,9 @@ final readonly class FeatureChoiceReader
                 foreach ($values as $slug) {
                     if (!is_string($slug)) return ['invalid_prerequisite'];
                     if (!isset($spellFacts[$slug])) {
-                        $acquired = $character->getId() !== null && $this->em->getConnection()->fetchOne('SELECT 1 FROM character_spell_acquisition a JOIN spell_definition s ON s.id=a.spell_id WHERE a.character_id=? AND s.slug=? AND a.known AND a.retirement_id IS NULL AND NOT EXISTS (SELECT 1 FROM character_spell_acquisition newer WHERE newer.replaces_id=a.id)', [$character->getId(), $slug]);
+                        $acquired = $character->getId() !== null && $this->em->getConnection()->fetchOne('SELECT 1 FROM character_spell_acquisition a JOIN spell_definition s ON s.id=a.spell_id WHERE a.character_id=? AND a.build_id=? AND s.slug=? AND a.known AND a.retirement_id IS NULL AND NOT EXISTS (SELECT 1 FROM character_spell_acquisition newer WHERE newer.replaces_id=a.id)', [$character->getId(), $build->getId(), $slug]);
                         $sources = !$acquired && $character->getId() !== null
-                            ? $this->em->getConnection()->fetchFirstColumn('SELECT f.slug FROM character_feature_spell a JOIN feature_spell_grant g ON g.id=a.grant_id JOIN character_feature_definition f ON f.id=g.feature_id JOIN spell_definition s ON s.id=a.spell_id WHERE a.character_id=? AND s.slug=? AND a.active AND g.enabled', [$character->getId(), $slug]) : [];
+                            ? $this->em->getConnection()->fetchFirstColumn('SELECT f.slug FROM character_feature_spell a JOIN feature_spell_grant g ON g.id=a.grant_id JOIN character_feature_definition f ON f.id=g.feature_id JOIN spell_definition s ON s.id=a.spell_id WHERE a.character_id=? AND (a.build_id IS NULL OR a.build_id=?) AND s.slug=? AND a.active AND g.enabled', [$character->getId(), $build->getId(), $slug]) : [];
                         $spellFacts[$slug] = ['acquired'=>$acquired, 'sources'=>$sources];
                     }
                     // Known features grow during the fixed point: cache facts, never eligibility.

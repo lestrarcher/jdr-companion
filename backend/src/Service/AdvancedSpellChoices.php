@@ -50,9 +50,9 @@ final readonly class AdvancedSpellChoices
         return count(array_unique($semantics)) > 1;
     }
 
-    private function rows(Character $character, SpellcastingPolicyDefinition $policy): array
+    private function rows(Character $character, SpellcastingPolicyDefinition $policy, \App\Entity\CharacterBuild $build): array
     {
-        return $this->em->getConnection()->fetchAllAssociative('SELECT a.*, c.rule_id, c.opportunity_level_id, (c.origin_known OR EXISTS (SELECT 1 FROM character_spell_qualification q WHERE q.acquisition_id=a.id AND q.rule_id=c.rule_id)) AS origin_known, s.level AS spell_level, s.name AS spell_name FROM character_spell_acquisition a LEFT JOIN character_spell_choice c ON c.acquisition_id=a.id JOIN spell_definition s ON s.id=a.spell_id WHERE a.character_id=? AND a.policy_definition_id IN (?,?) AND a.retirement_id IS NULL ORDER BY a.id',[$character->getId(),...CharacterSpellAcquisitions::policyScope($policy)]);
+        return $this->em->getConnection()->fetchAllAssociative('SELECT a.*, c.rule_id, c.opportunity_level_id, (c.origin_known OR EXISTS (SELECT 1 FROM character_spell_qualification q WHERE q.acquisition_id=a.id AND q.rule_id=c.rule_id)) AS origin_known, s.level AS spell_level, s.name AS spell_name FROM character_spell_acquisition a LEFT JOIN character_spell_choice c ON c.acquisition_id=a.id JOIN spell_definition s ON s.id=a.spell_id WHERE a.character_id=? AND a.build_id=? AND a.policy_definition_id IN (?,?) AND a.retirement_id IS NULL ORDER BY a.id',[$character->getId(),$build->getId(),...CharacterSpellAcquisitions::policyScope($policy)]);
     }
 
     private function eligible(SpellPolicyChoiceRule $rule,array $spell,int $level,bool $replacement,User $owner,array $extensions=[],array $additionalLists=[]): bool
@@ -75,11 +75,12 @@ final readonly class AdvancedSpellChoices
         return false;
     }
 
-    public function options(Character $character,SpellcastingPolicyDefinition $policy,array $levels,int $index): array
+    public function options(Character $character,SpellcastingPolicyDefinition $policy,array $levels,int $index,?\App\Entity\CharacterBuild $build=null): array
     {
+        $build = TrainingAcquisitionScope::build($character, $build);
         $owner=$character->getCampaign()->getOwner(); $rules=$this->rules($policy); $position=$levels[$index]->getPosition();
         $positions=[]; foreach ($levels as $l) $positions[$l->getId()]=$l->getPosition();
-        $rows=array_values(array_filter($this->rows($character,$policy),static fn($r)=>isset($positions[$r['class_level_id']]) && $positions[$r['class_level_id']]<=$position));
+        $rows=array_values(array_filter($this->rows($character,$policy,$build),static fn($r)=>isset($positions[$r['class_level_id']]) && $positions[$r['class_level_id']]<=$position));
         $replaced=array_column($rows,'replaces_id');
         $active=array_values(array_filter($rows,static fn($r)=>!in_array($r['id'],$replaced,false)));
         $catalogue=new SpellCatalogue($this->em->getConnection());
@@ -91,7 +92,7 @@ final readonly class AdvancedSpellChoices
             if (isset($used[$bucket])) { ++$used[$bucket]; $occupied[$bucket][$row['spell_id']]=true; }
         }
         $blocked=[]; $automatic=[]; $extensions=[];
-        foreach ($this->access->resolve($character,[],$position) as $path) {
+        foreach ($this->access->resolve($character,[],$position,$build) as $path) {
             if ($path->mode==='add-to-list') {
                 $sourceLevel=0; $chosen=false;
                 foreach ($character->getClassLevels() as $level) {
@@ -176,14 +177,15 @@ final readonly class AdvancedSpellChoices
     }
 
     /** Existing caller owns authorization, character lock, reference locks and transaction. */
-    public function recordLocked(Character $character,SpellcastingPolicyDefinition $policy,array $levels,array $choices,string $provenance,string $note,User $actor,?int $revisionId=null,bool $override=false,?array $copyDetails=null,bool $historicalCompletion=false): array
+    public function recordLocked(Character $character,SpellcastingPolicyDefinition $policy,array $levels,array $choices,string $provenance,string $note,User $actor,?int $revisionId=null,bool $override=false,?array $copyDetails=null,bool $historicalCompletion=false,?\App\Entity\CharacterBuild $build=null): array
     {
+        $build = TrainingAcquisitionScope::build($character, $build);
         $db=$this->em->getConnection(); $rules=$this->rules($policy); $ids=[];
         $db->executeStatement('LOCK TABLE spell_policy_choice_rule IN SHARE MODE');
         foreach ($choices as $choice) {
             if ($provenance==='spellbook-copy') {
                 $spell=(new SpellCatalogue($db))->get($choice['spellId'],$actor);
-                $copyOptions=$this->options($character,$policy,$levels,count($levels)-1);
+                $copyOptions=$this->options($character,$policy,$levels,count($levels)-1,$build);
                 $candidates=[];
                 foreach ($copyOptions['choices'] as $route) if ($route['result']==='spellbook' && in_array($spell['id'],array_column($route['available'],'id'),true)) $candidates[$route['ruleId']]=$rules[$route['ruleId']];
                 if (count($candidates)!==1) throw new ConflictHttpException('Voie de copie absente ou ambiguë.');
@@ -194,7 +196,7 @@ final readonly class AdvancedSpellChoices
             $index=array_search($choice['classLevelId'],array_map(static fn($l)=>$l->getId(),$levels),true);
             if ($index===false || !isset($rules[$choice['ruleId']])) throw new BadRequestHttpException('Niveau ou règle étrangère.');
             $rule=$rules[$choice['ruleId']]; $p=$rule->parameters(); $replaces=$choice['replacesId']??null;
-            $options=$this->options($character,$policy,$levels,$index); $rows=$this->rows($character,$policy);
+            $options=$this->options($character,$policy,$levels,$index,$build); $rows=$this->rows($character,$policy,$build);
             $active=array_column($options['acquisitions'],null,'id'); $originLevel=$provenance==='level-history'?$choice['classLevelId']:null;
             if ($provenance==='manual-reconciliation' && $index!==count($levels)-1) throw new BadRequestHttpException('Reprise au niveau actuel uniquement.');
             foreach ($rows as $row) {
@@ -231,7 +233,7 @@ final readonly class AdvancedSpellChoices
             $storedBucket=$p->values['result']==='cast'?'cast':($bucket==='free'?'known':$bucket);
             $decisionNote=$replaces!==null && $p->values['optionalReplacement']?'Option facultative confirmée : '.$note:$note;
             if (mb_strlen($decisionNote)>10000) throw new BadRequestHttpException('Motif trop long.');
-            $id=(int)$db->fetchOne('INSERT INTO character_spell_acquisition (character_id,spell_id,policy_definition_id,class_level_id,replaces_id,decided_by_id,provenance,quota_bucket,known,in_spellbook,historical_validation,decision_note,decided_at,revision_id,copy_details) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP,?,?) RETURNING id',[$character->getId(),$spell['id'],$policy->getId(),$choice['classLevelId'],$replaces,$actor->getId(),$provenance,$storedBucket,$p->values['result']==='known'?1:0,$p->values['result']==='spellbook'?1:0,$provenance==='level-history'?1:0,$decisionNote,$revisionId,$copyDetails===null?null:json_encode($copyDetails,JSON_THROW_ON_ERROR)]);
+            $id=(int)$db->fetchOne('INSERT INTO character_spell_acquisition (character_id,build_id,spell_id,policy_definition_id,class_level_id,replaces_id,decided_by_id,provenance,quota_bucket,known,in_spellbook,historical_validation,decision_note,decided_at,revision_id,copy_details) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP,?,?) RETURNING id',[$character->getId(),$build->getId(),$spell['id'],$policy->getId(),$choice['classLevelId'],$replaces,$actor->getId(),$provenance,$storedBucket,$p->values['result']==='known'?1:0,$p->values['result']==='spellbook'?1:0,$provenance==='level-history'?1:0,$decisionNote,$revisionId,$copyDetails===null?null:json_encode($copyDetails,JSON_THROW_ON_ERROR)]);
             $db->insert('character_spell_choice',['acquisition_id'=>$id,'rule_id'=>$rule->getId(),'opportunity_level_id'=>$originLevel,'decided_by_id'=>$actor->getId(),'reason'=>$note,'origin_known'=>$replaces!==null?(filter_var($old['origin_known'],FILTER_VALIDATE_BOOL)?1:0):($provenance==='level-history'?1:0),'decided_at'=>date('Y-m-d H:i:s')]);
             if ($p->values['result'] === 'spellbook') {
                 (new WizardSpellbookWriter($this->em))->record($character, (int) $spell['id']);

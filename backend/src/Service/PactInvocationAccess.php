@@ -18,8 +18,9 @@ final readonly class PactInvocationAccess
         return isset($this->features->resolve($character)['pact-of-the-chain']);
     }
 
-    public function hasAncientSecrets(Character $character): bool
+    public function hasAncientSecrets(Character $character, ?\App\Entity\CharacterBuild $build = null): bool
     {
+        $build = TrainingAcquisitionScope::build($character, $build);
         return (bool) $this->db->fetchOne(
             "SELECT 1 FROM character_feature_choice c
              JOIN feature_choice_option o ON o.key = c.option_key
@@ -29,7 +30,7 @@ final readonly class PactInvocationAccess
                AND (f.slug IN ('eldritch-invocation-book-of-ancient-secrets', 'book-of-ancient-secrets')
                     OR lower(f.name) IN ('livre des secrets anciens', 'book of ancient secrets'))
              LIMIT 1",
-            [$character->getId(), $character->getActiveBuild()?->getId()],
+            [$character->getId(), $build->getId()],
         );
     }
 }

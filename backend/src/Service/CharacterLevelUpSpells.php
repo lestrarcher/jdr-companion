@@ -28,13 +28,14 @@ final readonly class CharacterLevelUpSpells
         $this->em->getConnection()->executeStatement('LOCK TABLE spellcasting_policy_definition, character_class, character_subclass, character_class_level, spell_definition, spell_class_list_entry, spell_subclass_grant, spell_policy_choice_rule IN SHARE ROW EXCLUSIVE MODE');
     }
 
-    public function apply(CharacterClassLevel $level, array $choices, bool $playerChoice): void
+    public function apply(CharacterClassLevel $level, array $choices, bool $playerChoice, ?\App\Entity\CharacterBuild $build = null): void
     {
         if (!$this->em->getConnection()->isTransactionActive() || $level->getId() === null) throw new \LogicException('Niveau persisté dans la transaction requis.');
         LevelUpSpellChoices::fromPayload(['spellChoices' => $choices]);
         $character = $level->getCharacter();
+        $build = TrainingAcquisitionScope::build($character, $build);
         $actor = $character->getCampaign()->getOwner();
-        $status = $this->acquisitions->levelUpStatus($character, $level->getCharacterClass(), $actor);
+        $status = $this->acquisitions->levelUpStatus($character, $level->getCharacterClass(), $actor, $build);
         if ($status['status'] === 'no-spellcasting') {
             if ($choices !== []) throw new BadRequestHttpException('Aucun choix de sorts applicable à cette classe.');
             return;
@@ -44,7 +45,7 @@ final readonly class CharacterLevelUpSpells
         }
         $policyId = $status['policyIds'][0];
         $definition = $this->em->find(SpellcastingPolicyDefinition::class, $policyId);
-        $before = $this->acquisitions->options($character, $policyId, $actor, $level->getId());
+        $before = $this->acquisitions->options($character, $policyId, $actor, $level->getId(), $build);
         if ($before['blocked'] || $before['status'] === 'quota-exceeded') throw new ConflictHttpException('Quotas de sorts à régulariser avant cette sélection.');
         $internal = [];
         foreach ($choices as $choice) {
@@ -65,8 +66,8 @@ final readonly class CharacterLevelUpSpells
             : 'Choix effectué par le MJ pendant la montée de niveau.';
         // acquire() delegates format 2 to recordLocked(), and retains the classical engine.
         // Its nested DBAL transaction remains inside the enclosing ORM transaction.
-        if ($internal !== []) $this->acquisitions->acquire($character, $policyId, $internal, 'level-history', $note, $actor);
-        $after = $this->acquisitions->options($character, $policyId, $actor, $level->getId());
+        if ($internal !== []) $this->acquisitions->acquire($character, $policyId, $internal, 'level-history', $note, $actor, $build);
+        $after = $this->acquisitions->options($character, $policyId, $actor, $level->getId(), $build);
         if ($definition->getFormatVersion() === 2) {
             foreach ($after['choices'] as $route) {
                 $capacity = $after['remaining'][$route['quota']] ?? null;

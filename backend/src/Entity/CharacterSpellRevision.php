@@ -16,6 +16,8 @@ class CharacterSpellRevision
     #[ORM\ManyToOne, ORM\JoinColumn(nullable: false, onDelete: 'RESTRICT')]
     private Character $character;
     #[ORM\ManyToOne, ORM\JoinColumn(nullable: false, onDelete: 'RESTRICT')]
+    private CharacterBuild $build;
+    #[ORM\ManyToOne, ORM\JoinColumn(nullable: false, onDelete: 'RESTRICT')]
     private SpellcastingPolicyDefinition $sourcePolicy;
     #[ORM\ManyToOne, ORM\JoinColumn(nullable: false, onDelete: 'RESTRICT')]
     private SpellcastingPolicyDefinition $targetPolicy;
@@ -27,10 +29,11 @@ class CharacterSpellRevision
     private bool $overrideRules;
     #[ORM\Column]
     private \DateTimeImmutable $decidedAt;
-    public function __construct(Character $character, SpellcastingPolicyDefinition $sourcePolicy, SpellcastingPolicyDefinition $targetPolicy, User $actor, string $reason, bool $overrideRules)
+    public function __construct(Character $character, SpellcastingPolicyDefinition $sourcePolicy, SpellcastingPolicyDefinition $targetPolicy, User $actor, string $reason, bool $overrideRules, ?CharacterBuild $build = null)
     {
         if ($character->getCampaign()->getOwner()->getId() !== $actor->getId() || $sourcePolicy->getCharacterClass() !== $targetPolicy->getCharacterClass() || trim($reason)==='' || mb_strlen($reason)>10000) throw new \InvalidArgumentException('Révision invalide.');
         $this->character=$character; $this->sourcePolicy=$sourcePolicy; $this->targetPolicy=$targetPolicy; $this->decidedBy=$actor;
+        $this->build = \App\Service\TrainingAcquisitionScope::build($character, $build);
         $this->reason=$reason; $this->overrideRules=$overrideRules; $this->decidedAt=new \DateTimeImmutable();
     }
     public function getId(): ?int { return $this->id; }

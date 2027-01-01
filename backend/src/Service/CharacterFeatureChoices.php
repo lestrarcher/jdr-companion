@@ -218,8 +218,8 @@ final readonly class CharacterFeatureChoices
         // exception; a feature name or a requested payload alone is insufficient.
         $slugs = [];
         foreach ($this->em->getConnection()->fetchAllAssociative(
-            'SELECT r.parameters,s.slug FROM character_spell_acquisition a JOIN character_spell_choice c ON c.acquisition_id=a.id JOIN spell_policy_choice_rule r ON r.id=c.rule_id JOIN character_spell_acquisition old ON old.id=a.replaces_id JOIN spell_definition s ON s.id=old.spell_id WHERE a.character_id=? AND a.class_level_id=? AND a.quota_bucket=? AND a.retirement_id IS NULL',
-            [$level->getCharacter()->getId(),$level->getId(),'cantrips']) as $row) {
+            'SELECT r.parameters,s.slug FROM character_spell_acquisition a JOIN character_spell_choice c ON c.acquisition_id=a.id JOIN spell_policy_choice_rule r ON r.id=c.rule_id JOIN character_spell_acquisition old ON old.id=a.replaces_id JOIN spell_definition s ON s.id=old.spell_id WHERE a.character_id=? AND a.build_id=? AND a.class_level_id=? AND a.quota_bucket=? AND a.retirement_id IS NULL',
+            [$level->getCharacter()->getId(),$level->getCharacter()->getActiveBuild()?->getId(),$level->getId(),'cantrips']) as $row) {
             $parameters = json_decode($row['parameters'], true, 512, JSON_THROW_ON_ERROR);
             if (($parameters['replacementBudget'] ?? null) === 'eldritch-versatility' && ($parameters['optionalReplacement'] ?? false) === true) $slugs[] = $row['slug'];
         }

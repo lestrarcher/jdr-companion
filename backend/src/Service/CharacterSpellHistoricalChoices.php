@@ -19,19 +19,21 @@ final readonly class CharacterSpellHistoricalChoices
         return is_array($trace) && isset($trace['command'], $trace['witness']) ? $trace : null;
     }
 
-    public function rows(Character $character, int $policyId): array
+    public function rows(Character $character, int $policyId, ?\App\Entity\CharacterBuild $build=null): array
     {
-        return $this->em->getConnection()->fetchAllAssociative('SELECT a.*, c.rule_id, c.opportunity_level_id, c.origin_known FROM character_spell_acquisition a LEFT JOIN character_spell_choice c ON c.acquisition_id=a.id WHERE a.character_id=? AND a.policy_definition_id IN (?,?) AND a.retirement_id IS NULL ORDER BY a.id', [$character->getId(), ...CharacterSpellAcquisitions::policyScope($this->em->find(SpellcastingPolicyDefinition::class, $policyId))]);
+        $build = TrainingAcquisitionScope::build($character, $build);
+        return $this->em->getConnection()->fetchAllAssociative('SELECT a.*, c.rule_id, c.opportunity_level_id, c.origin_known FROM character_spell_acquisition a LEFT JOIN character_spell_choice c ON c.acquisition_id=a.id WHERE a.character_id=? AND a.build_id=? AND a.policy_definition_id IN (?,?) AND a.retirement_id IS NULL ORDER BY a.id', [$character->getId(), $build->getId(), ...CharacterSpellAcquisitions::policyScope($this->em->find(SpellcastingPolicyDefinition::class, $policyId))]);
     }
 
     private static function key(?int $ruleId, string $bucket): string { return $ruleId === null ? $bucket : 'rule:'.$ruleId; }
     private static function rowKey(array $row): string { return self::key(($row['rule_id'] ?? null) === null ? null : (int)$row['rule_id'], $row['quota_bucket']); }
 
-    public function preview(Character $character, int $policyId, User $actor): array
+    public function preview(Character $character, int $policyId, User $actor, ?\App\Entity\CharacterBuild $build=null): array
     {
-        $current = $this->acquisitions->options($character, $policyId, $actor);
+        $build = TrainingAcquisitionScope::build($character, $build);
+        $current = $this->acquisitions->options($character, $policyId, $actor, build: $build);
         $definition = $this->em->find(SpellcastingPolicyDefinition::class, $policyId);
-        $rows = $this->rows($character, $policyId);
+        $rows = $this->rows($character, $policyId, $build);
         $replaced = array_map('intval', array_filter(array_column($rows, 'replaces_id'), static fn ($id) => $id !== null));
         $warning = '';
         foreach ($rows as $row) {
@@ -72,7 +74,7 @@ final readonly class CharacterSpellHistoricalChoices
                 $grantLevels = array_keys(array_filter(array_slice($params->values['opportunities'], 0, $current['classLevel'])));
                 $ruleRows = array_filter($rows, static fn ($r) => self::rowKey($r) === $key);
                 if (count($grantLevels) === 1 && !array_filter($ruleRows, static fn ($r) => $r['replaces_id'] !== null || (self::trace($r)['witness']['originLevel'] ?? null) !== $grantLevels[0]+1 || (self::trace($r)['witness']['learnedAt'] ?? null) !== $grantLevels[0]+1)) {
-                    $inventory ??= $this->acquisitions->historicalInventory($character, $policyId, $actor);
+                    $inventory ??= $this->acquisitions->historicalInventory($character, $policyId, $actor, $build);
                     $level = $inventory['levels'][$grantLevels[0]];
                     $historical = array_column($level['rules'], null, 'ruleId')[$ruleId] ?? null;
                     if ($historical !== null && !$level['blocked'] && $level['status'] !== 'quota-exceeded') {
@@ -104,9 +106,10 @@ final readonly class CharacterSpellHistoricalChoices
     }
 
     /** Returns a witness, not fabricated acquisition history. Optional replacement variants are never silently enabled. */
-    public function validate(Character $character, int $policyId, array $choices, User $actor): array
+    public function validate(Character $character, int $policyId, array $choices, User $actor, ?\App\Entity\CharacterBuild $build=null): array
     {
-        $preview = $this->preview($character, $policyId, $actor);
+        $build = TrainingAcquisitionScope::build($character, $build);
+        $preview = $this->preview($character, $policyId, $actor, $build);
         if ($preview['warning'] !== '') throw new ConflictHttpException($preview['warning']);
         $categories = array_column($preview['categories'], null, 'key'); $used = []; $targets = []; $directWitness = [];
         foreach ($choices as $choice) {
@@ -119,9 +122,9 @@ final readonly class CharacterSpellHistoricalChoices
         }
         if (count($directWitness) === count($choices)) return $directWitness;
         if ($directWitness) throw new ConflictHttpException('Confirmez séparément les choix supplémentaires.');
-        $inventory = $this->acquisitions->historicalInventory($character, $policyId, $actor);
+        $inventory = $this->acquisitions->historicalInventory($character, $policyId, $actor, $build);
         $levels = $inventory['levels']; $positions = array_flip(array_column($levels, 'classLevelId'));
-        $rows = $this->rows($character, $policyId); $pinned = []; $reservedSpells = [];
+        $rows = $this->rows($character, $policyId, $build); $pinned = []; $reservedSpells = [];
         foreach ($rows as $row) {
             $reservedSpells[(int)$row['spell_id']] = true;
             if (!isset($positions[$row['class_level_id']])) throw new ConflictHttpException('Niveau d’origine absent : intervention du MJ nécessaire.');

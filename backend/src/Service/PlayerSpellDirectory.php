@@ -32,15 +32,16 @@ final readonly class PlayerSpellDirectory
         private CharacterSpellCastAvailability $availability = new CharacterSpellCastAvailability(),
     ) {}
 
-    public function forCharacter(Character $character, array $state = []): array
+    public function forCharacter(Character $character, array $state = [], ?\App\Entity\CharacterBuild $build = null): array
     {
+        $build = TrainingAcquisitionScope::build($character, $build);
         $result = [];
         // These statistics depend only on this character and the explicit ability.
         // Preserve the existing no-progression calculation; never retain across reads.
         $statisticsByAbility = [];
-        $statisticsFor = function (\App\Enum\Ability $ability) use ($character, &$statisticsByAbility): array {
+        $statisticsFor = function (\App\Enum\Ability $ability) use ($character, &$statisticsByAbility, $build): array {
             if (isset($statisticsByAbility[$ability->value])) return $statisticsByAbility[$ability->value];
-            $statistics = $this->abilities->spellStatistics($character, $ability);
+            $statistics = $this->abilities->spellStatistics($character, $ability, $build);
             // A legacy caller may initialize a missing score later in this construction.
             if ($statistics['spellAttackBonus'] !== null) $statisticsByAbility[$ability->value] = $statistics;
             return $statistics;
@@ -54,10 +55,10 @@ final readonly class PlayerSpellDirectory
              JOIN spell_definition s ON s.id=a.spell_id
              LEFT JOIN character_spell_choice c ON c.acquisition_id=a.id
              LEFT JOIN spell_policy_choice_rule r ON r.id=c.rule_id
-             WHERE a.character_id=? AND a.retirement_id IS NULL
+             WHERE a.character_id=? AND a.build_id=? AND a.retirement_id IS NULL
                AND NOT EXISTS (SELECT 1 FROM character_spell_acquisition next_a WHERE next_a.replaces_id=a.id)
              ORDER BY s.level,s.name,a.id',
-            [$id],
+            [$id, $build->getId()],
         );
         $accessibleSpellIds = $this->spellbooks->accessibleSpellIds($character);
         $warlockLevel = count(array_filter($character->getClassLevels()->toArray(),
@@ -88,12 +89,12 @@ final readonly class PlayerSpellDirectory
         // Use the character's applicable (possibly pinned) policy, not an arbitrary
         // latest version or a class name inferred from the granting subclass.
         $castingPolicies = [];
-        foreach ($this->acquisitions->status($character, $character->getCampaign()->getOwner()) as $status) {
+        foreach ($this->acquisitions->status($character, $character->getCampaign()->getOwner(), $build) as $status) {
             if ($status['status'] !== 'policy-configured' || count($status['policyIds']) !== 1) continue;
             $castingPolicies[$status['classId']] = $this->em->find(SpellcastingPolicyDefinition::class, $status['policyIds'][0]);
         }
         // Automatic subclass grants are distinct from class acquisition quotas.
-        foreach ($this->access->resolve($character, CharacterSessionStateSynchronizer::extractProgressionValues($state)) as $path) {
+        foreach ($this->access->resolve($character, CharacterSessionStateSynchronizer::extractProgressionValues($state), build: $build) as $path) {
             if (!in_array($path->mode, ['grant-known', 'grant-always-prepared', 'grant-cast'], true)) continue;
             $castingPolicy = in_array($path->mode, ['grant-known', 'grant-always-prepared'], true)
                 ? ($castingPolicies[$path->castingClass['id'] ?? 0] ?? null) : null;
@@ -114,7 +115,7 @@ final readonly class PlayerSpellDirectory
             ];
         }
 
-        $feature = $this->featureSpells->status($character, CharacterSessionStateSynchronizer::extractProgressionValues($state));
+        $feature = $this->featureSpells->status($character, CharacterSessionStateSynchronizer::extractProgressionValues($state), $build);
         foreach ($feature['known'] as $grant) {
             $ability = CharacterFeatureSpellService::castingAbility($grant['castingRulesResolution']['castingAbility']);
             $statistics = $ability === null
@@ -169,7 +170,7 @@ final readonly class PlayerSpellDirectory
                     $spell = $this->em->find(\App\Entity\SpellDefinition::class, $pactSpell['spellId']);
                     if ($spell === null) continue;
                     $kind = $pactSpell['kind'];
-                    if ($kind === 'ritual' && !$this->pactInvocations->hasAncientSecrets($character)) continue;
+                    if ($kind === 'ritual' && !$this->pactInvocations->hasAncientSecrets($character, $build)) continue;
                     $result[] = [
                         'key'=>'pact-tome:'.$ownedItem->getId().':'.$spell->getId(),
                         'policyId'=>null, 'alwaysPrepared'=>false,
@@ -222,8 +223,8 @@ final readonly class PlayerSpellDirectory
             $definition = $this->em->find(SpellcastingPolicyDefinition::class, (int)$policyId);
             if ($definition?->policy()->learningStyle !== 'prepared') continue;
             try {
-                $options = $this->acquisitions->options($character, (int)$policyId, $character->getCampaign()->getOwner());
-                $plan = $this->preparation->plan($character, $options, $state);
+                $options = $this->acquisitions->options($character, (int)$policyId, $character->getCampaign()->getOwner(), build: $build);
+                $plan = $this->preparation->plan($character, $options, $state, $build);
             } catch (\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface) { continue; }
             foreach ($plan['available'] ?? [] as $spell) {
                 if (!in_array($spell['id'], $plan['selected'], true)) continue;
@@ -322,7 +323,7 @@ final readonly class PlayerSpellDirectory
             $entry['castingAvailability'] = $this->availability->evaluate($entry, $castingContext);
         }
         unset($entry);
-        $acquiredMetamagic = $this->metamagic->acquired($character, $state);
+        $acquiredMetamagic = $this->metamagic->acquired($character, $state, $build);
         foreach ($result as &$entry) {
             if ($entry['details'] === null) continue;
             foreach ($entry['castingAvailability']['methods'] as &$method) {

@@ -22,13 +22,14 @@ final class CharacterAbilityCalculator
     public function __construct(private ?CharacterFeatureResolver $featureResolver = null) {}
 
     /** Statistics for a spell's own casting ability, independent of class policy. */
-    public function spellStatistics(Character $character, Ability $ability): array
+    public function spellStatistics(Character $character, Ability $ability, ?CharacterBuild $build = null): array
     {
+        $build = TrainingAcquisitionScope::build($character, $build);
         // Avoid getAbilityScore() when missing: its legacy fallback creates a score.
-        foreach ($character->getAbilityScores() as $score) {
+        foreach ($build->getAbilityScores() as $score) {
             if ($score->getAbility() !== $ability) continue;
             $attack = $character->getProficiencyBonus()
-                + $this->calculate($character, $ability)->modifier();
+                + $this->calculate($character, $ability, build: $build)->modifier();
             return ['spellSaveDc' => 8 + $attack, 'spellAttackBonus' => $attack];
         }
         return ['spellSaveDc' => null, 'spellAttackBonus' => null];

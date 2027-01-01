@@ -14,11 +14,12 @@ final readonly class CharacterSpellPreparation
 {
     public function __construct(private CharacterSpellAcquisitions $acquisitions, private CharacterAbilityCalculator $abilities, private SpellbookLibrary $spellbooks) {}
 
-    public function plan(Character $character, array $options, array $state): ?array
+    public function plan(Character $character, array $options, array $state, ?\App\Entity\CharacterBuild $build = null): ?array
     {
+        $build = TrainingAcquisitionScope::build($character, $build);
         $base = $options['preparation']['base'];
         if ($base === null || !in_array($options['learningStyle'], ['spellbook', 'prepared'], true)) return null;
-        $statistics = $this->abilities->spellStatistics($character, Ability::from($options['ability']));
+        $statistics = $this->abilities->spellStatistics($character, Ability::from($options['ability']), $build);
         $missingAbility = $statistics['spellAttackBonus'] === null;
         $maximum = $missingAbility ? 0 : max(1, $base + $statistics['spellAttackBonus'] - $character->getProficiencyBonus());
         $maximum = max(0, $maximum - $options['preparation']['automaticCounted']);

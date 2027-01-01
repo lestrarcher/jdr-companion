@@ -27,7 +27,8 @@ final readonly class FeatureSpellGrantReconciler
         }
         $result = [];
         foreach ($this->em->getRepository(Character::class)->findBy([], ['id'=>'ASC']) as $character) {
-            $owned = array_map(static fn($rule) => $rule->getFeatureDefinition()->getId(), $this->features->acquisitionRules($character));
+            $owned = [];
+            foreach ($character->getBuilds() as $build) foreach ($this->features->acquisitionRules($character, build: $build) as $rule) $owned[] = $rule->getFeatureDefinition()->getId();
             $historical = $db->fetchFirstColumn('SELECT g.feature_id FROM character_feature_spell a JOIN feature_spell_grant g ON g.id=a.grant_id WHERE a.character_id=?', [$character->getId()]);
             if (!array_intersect($featureIds, $owned) && !array_intersect($featureIds, $historical)) continue;
             $db->fetchOne('SELECT id FROM character WHERE id=? FOR UPDATE', [$character->getId()]);
@@ -43,6 +44,6 @@ final readonly class FeatureSpellGrantReconciler
         $ids = $grantId === null
             ? $db->fetchFirstColumn('SELECT id FROM feature_spell_grant WHERE feature_id IN (?) ORDER BY id', [$featureIds], [\Doctrine\DBAL\ArrayParameterType::INTEGER])
             : [$grantId];
-        foreach ($characters as $character) foreach ($ids as $id) $this->spells->synchronize($character, (int)$id);
+        foreach ($characters as $character) foreach ($character->getBuilds() as $build) foreach ($ids as $id) $this->spells->synchronize($character, (int)$id, build: $build);
     }
 }

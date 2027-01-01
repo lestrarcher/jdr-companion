@@ -14,16 +14,17 @@ final readonly class CharacterSpellInitializationPreview
         private CharacterSpellAccessResolver $access,
     ) {}
 
-    public function preview(Character $character, User $actor): array
+    public function preview(Character $character, User $actor, ?\App\Entity\CharacterBuild $build = null): array
     {
+        $build = TrainingAcquisitionScope::build($character, $build);
         // Authorize before reading any catalogue or character data.
-        $statuses = $this->acquisitions->status($character, $actor);
+        $statuses = $this->acquisitions->status($character, $actor, $build);
         $classes = [];
         foreach ($statuses as $initialStatus) {
             $levels = array_values(array_filter($character->getClassLevels()->toArray(),
                 static fn ($level) => $level->getCharacterClass()->getId() === $initialStatus['classId']));
             $class = $levels[0]->getCharacterClass();
-            $status = $this->acquisitions->levelUpStatus($character, $class, $actor);
+            $status = $this->acquisitions->levelUpStatus($character, $class, $actor, $build);
             $subclasses = [];
             foreach ($levels as $level) {
                 $sub = $level->getSubclass();
@@ -41,7 +42,7 @@ final readonly class CharacterSpellInitializationPreview
             $options = null;
             $restrictions = [];
             if ($status['status'] === 'policy-configured') {
-                $options = $this->acquisitions->options($character, $status['policyIds'][0], $actor);
+                $options = $this->acquisitions->options($character, $status['policyIds'][0], $actor, build: $build);
                 $policy = $this->em->find(SpellcastingPolicyDefinition::class, $status['policyIds'][0]);
                 if ($policy->getFormatVersion() === 2) {
                     foreach ((new AdvancedSpellChoices($this->em, $this->access))->rules($policy) as $id => $rule) {
@@ -55,7 +56,7 @@ final readonly class CharacterSpellInitializationPreview
         }
         $grants = [];
         $listAccess = [];
-        foreach ($this->access->resolve($character) as $path) {
+        foreach ($this->access->resolve($character, build: $build) as $path) {
             if (in_array($path->mode, ['grant-known', 'grant-always-prepared', 'grant-cast'], true)) {
                 $grants[] = get_object_vars($path);
             } else {

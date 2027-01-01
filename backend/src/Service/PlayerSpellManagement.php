@@ -20,20 +20,21 @@ final readonly class PlayerSpellManagement
         private SpellCatalogue $catalogue,
     ) {}
 
-    public function view(CharacterSessionState $session): array
+    public function view(CharacterSessionState $session, ?\App\Entity\CharacterBuild $build = null): array
     {
         $character = $session->getCharacter();
+        $build = TrainingAcquisitionScope::build($character, $build);
         $owner = $character->getCampaign()->getOwner();
         $choices = []; $preparations = []; $warnings = [];
-        foreach ($this->acquisitions->status($character, $owner) as $status) {
+        foreach ($this->acquisitions->status($character, $owner, $build) as $status) {
             $class = $character->getClassLevels()->filter(static fn($level) => $level->getCharacterClass()->getId() === $status['classId'])->first()->getCharacterClass();
-            $status = $this->acquisitions->levelUpStatus($character, $class, $owner);
+            $status = $this->acquisitions->levelUpStatus($character, $class, $owner, $build);
             if ($status['status'] === 'no-spellcasting') continue;
             if ($status['status'] !== 'policy-configured') { $warnings[] = $status['className'].' : configuration de magie à vérifier avec le MJ.'; continue; }
             try {
-                $options = $this->acquisitions->options($character, $status['policyIds'][0], $owner);
+                $options = $this->acquisitions->options($character, $status['policyIds'][0], $owner, build: $build);
                 $choices = [...$choices, ...$this->routes($character, $options, $status['className'])];
-                $plan = $this->preparation->plan($character, $options, $session->getState());
+                $plan = $this->preparation->plan($character, $options, $session->getState(), $build);
                 if ($plan !== null) $preparations[] = $plan + ['source'=>$status['className']];
                 if (($plan['excessCount'] ?? 0) > 0) {
                     $warnings[] = $status['className'].' : '.$plan['excessCount'].' sort(s) préparé(s) au-delà du maximum actuel. '
@@ -44,15 +45,15 @@ final readonly class PlayerSpellManagement
                 if ($options['blocked'] || $options['status'] === 'quota-exceeded') $warnings[] = $status['className'].' : quotas à vérifier avec le MJ.';
             } catch (ConflictHttpException $error) { $warnings[] = $status['className'].' : '.$error->getMessage(); }
         }
-        foreach ($this->features->status($character)['pending'] as $grant) {
+        foreach ($this->features->status($character, build: $build)['pending'] as $grant) {
             $choices[] = ['key'=>'feature:'.$grant['grantId'], 'kind'=>'feature', 'grantId'=>$grant['grantId'], 'policyId'=>null, 'ruleId'=>null,
                 'source'=>$grant['featureName'], 'label'=>$grant['spellLevel'] === 0 ? 'Tour de magie octroyé' : 'Sort octroyé de niveau '.$grant['spellLevel'],
-                'remaining'=>1, 'ability'=>CharacterFeatureSpellService::castingAbility($grant['castingAbility'])?->value, 'available'=>$this->features->options($character, $grant['grantId'], $owner->getId())];
+                'remaining'=>1, 'ability'=>CharacterFeatureSpellService::castingAbility($grant['castingAbility'])?->value, 'available'=>$this->features->options($character, $grant['grantId'], $owner->getId(), $build)];
         }
         // Public options expose only the information needed for player choices.
         foreach ($choices as &$choice) $choice['available'] = array_map(self::candidate(...), $choice['available']);
         unset($choice);
-        $spells = $this->directory->forCharacter($character, $session->getState());
+        $spells = $this->directory->forCharacter($character, $session->getState(), $build);
         $preparationDetails = $this->presentationDetails([
             ...array_merge(...array_map(static fn ($plan) => $plan['available'], $preparations)),
             ...array_map(static fn ($spell) => ['id'=>$spell['spellId'], 'school'=>$spell['school']] + ($spell['details'] ?? []), $spells),
@@ -85,18 +86,19 @@ final readonly class PlayerSpellManagement
         return $details;
     }
 
-    public function historicalView(CharacterSessionState $session): array
+    public function historicalView(CharacterSessionState $session, ?\App\Entity\CharacterBuild $build = null): array
     {
         $character = $session->getCharacter();
+        $build = TrainingAcquisitionScope::build($character, $build);
         $owner = $character->getCampaign()->getOwner();
         $classes = []; $candidates = [];
-        foreach ($this->acquisitions->status($character, $owner) as $status) {
+        foreach ($this->acquisitions->status($character, $owner, $build) as $status) {
             if ($status['status'] !== 'policy-configured') {
                 $classes[] = ['className'=>$status['className'], 'policyId'=>null, 'categories'=>[], 'expectedAcquisitionIds'=>[], 'warning'=>'Politique à vérifier avec le MJ.'];
                 continue;
             }
             try {
-                $preview = $this->acquisitions->historicalPreview($character, $status['policyIds'][0], $owner);
+                $preview = $this->acquisitions->historicalPreview($character, $status['policyIds'][0], $owner, $build);
                 foreach ($preview['categories'] as $category) $candidates = [...$candidates, ...$category['available']];
                 // Explicit public projection: no actor, decision notes or internal acquisition rows.
                 $categories = array_map(static fn ($category) => array_replace($category, ['available'=>array_map(self::candidate(...), $category['available'])]), $preview['categories']);
@@ -117,9 +119,9 @@ final readonly class PlayerSpellManagement
         return ['revision'=>$session->getRevision(), 'editable'=>$session->isParticipating() && $session->getGameSession()->getStatus() === 'live', 'classes'=>$classes];
     }
 
-    public function completeHistorical(Character $character, int $policyId, array $choice): array
+    public function completeHistorical(Character $character, int $policyId, array $choice, ?\App\Entity\CharacterBuild $build = null): array
     {
-        return $this->acquisitions->completeHistorical($character, $policyId, $choice, $character->getCampaign()->getOwner());
+        return $this->acquisitions->completeHistorical($character, $policyId, $choice, $character->getCampaign()->getOwner(), $build);
     }
 
     private function routes(Character $character, array $options, string $source): array
@@ -155,10 +157,11 @@ final readonly class PlayerSpellManagement
     }
 
     /** Caller holds the character/session locks. No replacements or GM overrides accepted. */
-    public function learn(Character $character, int $policyId, int $spellId, ?int $ruleId): void
+    public function learn(Character $character, int $policyId, int $spellId, ?int $ruleId, ?\App\Entity\CharacterBuild $build = null): void
     {
+        $build = TrainingAcquisitionScope::build($character, $build);
         $owner = $character->getCampaign()->getOwner();
-        $options = $this->acquisitions->options($character, $policyId, $owner);
+        $options = $this->acquisitions->options($character, $policyId, $owner, build: $build);
         $allowed = false;
         foreach ($this->routes($character, $options, '') as $route) {
             if ($route['ruleId'] === $ruleId && in_array($spellId, array_column($route['available'], 'id'), true)) $allowed = true;
@@ -167,6 +170,6 @@ final readonly class PlayerSpellManagement
         $choice = ['spellId'=>$spellId, 'classLevelId'=>$options['classLevelId']];
         if ($ruleId !== null) $choice['ruleId'] = $ruleId;
         $this->acquisitions->acquire($character, $policyId, [$choice], 'level-history',
-            'Choix via accès joueur au niveau actuel ; propriétaire enregistré comme acteur technique.', $owner);
+            'Choix via accès joueur au niveau actuel ; propriétaire enregistré comme acteur technique.', $owner, $build);
     }
 }

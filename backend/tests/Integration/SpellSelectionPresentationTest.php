@@ -45,6 +45,7 @@ final class SpellSelectionPresentationTest extends TestCase
         }
         \App\Tests\FeatureChoiceScopeSchema::install($this->db);
         $this->db->executeStatement('ALTER TABLE feature_spell_grant ADD enabled BOOLEAN DEFAULT TRUE, ADD casting_ability VARCHAR(10), ADD casting_rules JSONB, ADD resource_definition_id INT, ADD managed_resource_id INT');
+        \App\Tests\SpellBuildScopeSchema::install($this->db);
         foreach ([...array_map(static fn ($m) => $m->getTableName(), $metadata), ...$extra] as $table) {
             self::assertSame('t', $this->db->fetchOne('SELECT relpersistence FROM pg_class WHERE oid=to_regclass(?)', [$table]));
         }

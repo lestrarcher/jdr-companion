@@ -98,8 +98,8 @@ final readonly class CharacterResourceResolver
                 array_values($features));
             if ($featureIds !== []) {
                 $ids = $this->entityManager->getConnection()->fetchFirstColumn(
-                    'SELECT g.managed_resource_id FROM feature_spell_grant g JOIN character_feature_spell a ON a.grant_id=g.id WHERE a.character_id=? AND a.active=true AND g.enabled=true AND g.unlock_level<=? AND g.resource_definition_id=g.managed_resource_id AND g.feature_id IN ('.implode(',', array_fill(0, count($featureIds), '?')).')',
-                    [$character->getId(), $character->getTotalLevel(), ...$featureIds]);
+                    'SELECT g.managed_resource_id FROM feature_spell_grant g JOIN character_feature_spell a ON a.grant_id=g.id WHERE a.character_id=? AND (a.build_id IS NULL OR a.build_id=?) AND a.active=true AND g.enabled=true AND g.unlock_level<=? AND g.resource_definition_id=g.managed_resource_id AND g.feature_id IN ('.implode(',', array_fill(0, count($featureIds), '?')).')',
+                    [$character->getId(), $character->getActiveBuild()?->getId(), $character->getTotalLevel(), ...$featureIds]);
                 foreach ($ids as $id) {
                     $definition = $this->entityManager->find(TrackableResourceDefinition::class, (int)$id);
                     if ($definition !== null && ReferenceVisibility::allows($definition, $character->getCampaign()->getOwner())) {

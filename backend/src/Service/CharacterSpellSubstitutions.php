@@ -16,21 +16,23 @@ final readonly class CharacterSpellSubstitutions
         if ($character->getCampaign()->getOwner()->getId()!==$actor->getId()) throw new NotFoundHttpException('Personnage indisponible.');
     }
 
-    public function history(Character $character,User $actor): array
+    public function history(Character $character,User $actor,?\App\Entity\CharacterBuild $build=null): array
     {
+        $build = TrainingAcquisitionScope::build($character, $build);
         $this->owner($character,$actor);
         if (!$this->em->getConnection()->fetchOne("SELECT to_regclass('character_spell_substitution')")) {
             throw new \Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException(null,'Migration des substitutions requise.');
         }
-        return $this->em->getConnection()->fetchAllAssociative('SELECT s.*,r.grant_id,r.version,sp.name AS spell_name FROM character_spell_substitution s JOIN spell_grant_substitution_rule r ON r.id=s.rule_id JOIN spell_definition sp ON sp.id=s.spell_id WHERE s.character_id=? ORDER BY s.id',[$character->getId()]);
+        return $this->em->getConnection()->fetchAllAssociative('SELECT s.*,r.grant_id,r.version,sp.name AS spell_name FROM character_spell_substitution s JOIN spell_grant_substitution_rule r ON r.id=s.rule_id JOIN spell_definition sp ON sp.id=s.spell_id WHERE s.character_id=? AND s.build_id=? ORDER BY s.id',[$character->getId(),$build->getId()]);
     }
 
     /** Read-only, server-filtered choices. No implicit session or client quota calculation. */
-    public function options(Character $character,User $actor): array
+    public function options(Character $character,User $actor,?\App\Entity\CharacterBuild $build=null): array
     {
-        $history=$this->history($character,$actor); $heads=[];
+        $build = TrainingAcquisitionScope::build($character, $build);
+        $history=$this->history($character,$actor,$build); $heads=[];
         foreach ($history as $h) $heads[(int)$h['grant_id']]=$h;
-        $paths=[]; foreach ($this->access->resolve($character) as $path) $paths[$path->key]=$path;
+        $paths=[]; foreach ($this->access->resolve($character,build:$build) as $path) $paths[$path->key]=$path;
         $rules=$this->em->getRepository(SpellGrantSubstitutionRule::class)->findBy([],['version'=>'DESC','id'=>'DESC']);
         $byId=[]; foreach ($rules as $r) $byId[$r->getId()]=$r;
         $groups=[]; $catalogues=[];
@@ -73,14 +75,15 @@ final readonly class CharacterSpellSubstitutions
         return ['characterName'=>$character->getName(),'history'=>$history,'grants'=>array_values($groups)];
     }
 
-    public function substitute(Character $character,int $ruleId,int $levelId,int $spellId,?int $expectedPrevious,string $reason,bool $confirmed,User $actor,string $kind='substitution'): int
+    public function substitute(Character $character,int $ruleId,int $levelId,int $spellId,?int $expectedPrevious,string $reason,bool $confirmed,User $actor,string $kind='substitution',?\App\Entity\CharacterBuild $build=null): int
     {
+        $build = TrainingAcquisitionScope::build($character, $build);
         $this->owner($character,$actor);
-        $this->history($character,$actor); // Check schema availability before locking or writing.
+        $this->history($character,$actor,$build); // Check schema availability before locking or writing.
         if (!$confirmed || trim($reason)==='' || mb_strlen($reason)>10000) throw new BadRequestHttpException('Substitution explicitement confirmée et motivée requise.');
         if (!in_array($kind,['substitution','correction','revocation','transition'],true)) throw new BadRequestHttpException('Type de décision invalide.');
         $db=$this->em->getConnection();
-        return $db->transactional(function () use ($db,$character,$ruleId,$levelId,$spellId,$expectedPrevious,$reason,$actor,$kind) {
+        return $db->transactional(function () use ($db,$character,$ruleId,$levelId,$spellId,$expectedPrevious,$reason,$actor,$kind,$build) {
             $this->em->lock($character,LockMode::PESSIMISTIC_WRITE); $this->em->refresh($character); $this->owner($character,$actor);
             $db->executeStatement('LOCK TABLE spell_grant_substitution_rule,spell_grant_substitution_list,spell_subclass_grant,spell_definition,spell_class_list_entry,character_class,character_subclass,character_class_level IN SHARE MODE');
             $rule=$this->em->find(SpellGrantSubstitutionRule::class,$ruleId);
@@ -93,7 +96,7 @@ final readonly class CharacterSpellSubstitutions
                 ++$rank; if ($l->getSubclass()===$grant->getSubclass()) $chosen=true;
             }
             if (!$chosen || $rank<$grant->getUnlockLevel() || $character->getSubclassFor($level->getCharacterClass())!==$grant->getSubclass()) throw new BadRequestHttpException('Attribution inactive à ce niveau.');
-            $history=$this->history($character,$actor); $previous=null;
+            $history=$this->history($character,$actor,$build); $previous=null;
             foreach ($history as $h) if ((int)$h['grant_id']===$grant->getId()) $previous=$h;
             if (($previous===null?null:(int)$previous['id'])!==$expectedPrevious) throw new ConflictHttpException('La substitution a changé ; relire son historique.');
             $effectivePosition=$level->getPosition();
@@ -127,9 +130,9 @@ final readonly class CharacterSpellSubstitutions
             $lists=array_map(static fn($c)=>$c->getId(),$rule->getLists());
             if (!$restoring && !array_intersect($lists,array_column($spell['classes'],'id'))) throw new BadRequestHttpException('Sort absent des listes autorisées.');
             // Resolve first: rejects malformed dependencies and never changes other provenance paths.
-            $paths=$this->access->resolve($character);
+            $paths=$this->access->resolve($character,build:$build);
             if (!array_filter($paths,static fn($p)=>$p->key==='subclass-grant:'.$grant->getId())) throw new ConflictHttpException('Attribution indisponible.');
-            return (int)$db->fetchOne('INSERT INTO character_spell_substitution (character_id,rule_id,spell_id,class_level_id,previous_id,decided_by_id,reason,decision_kind,effective_position,decided_at) VALUES (?,?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP) RETURNING id',[$character->getId(),$ruleId,$spellId,$levelId,$expectedPrevious,$actor->getId(),trim($reason),$kind,$effectivePosition]);
+            return (int)$db->fetchOne('INSERT INTO character_spell_substitution (character_id,build_id,rule_id,spell_id,class_level_id,previous_id,decided_by_id,reason,decision_kind,effective_position,decided_at) VALUES (?,?,?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP) RETURNING id',[$character->getId(),$build->getId(),$ruleId,$spellId,$levelId,$expectedPrevious,$actor->getId(),trim($reason),$kind,$effectivePosition]);
         });
     }
 }

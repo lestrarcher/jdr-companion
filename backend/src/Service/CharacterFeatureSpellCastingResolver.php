@@ -11,11 +11,12 @@ final readonly class CharacterFeatureSpellCastingResolver
 {
     public function __construct(private Connection $db, private CharacterFeatureResolver $features) {}
 
-    public function resolve(Character $character, int $grantId, array $progressionValues = []): array
+    public function resolve(Character $character, int $grantId, array $progressionValues = [], ?\App\Entity\CharacterBuild $build = null): array
     {
+        $build = TrainingAcquisitionScope::build($character, $build);
         $result=['status'=>'unknown','reason'=>null,'grantId'=>$grantId,'provenance'=>null,
             'castingAbility'=>null,'abilityReason'=>'provenance_unresolved','configurationVersion'=>null,'methods'=>[],'restrictions'=>null,'requiresRestrictionReview'=>false];
-        $grant=$this->db->fetchAssociative('SELECT g.*,a.spell_id AS acquired_spell_id,s.level AS acquired_level,d.origin AS feature_origin,d.owner_id AS feature_owner FROM character_feature_spell a JOIN feature_spell_grant g ON g.id=a.grant_id JOIN spell_definition s ON s.id=a.spell_id JOIN character_feature_definition d ON d.id=g.feature_id WHERE a.character_id=? AND a.grant_id=? AND a.active=true',[$character->getId(),$grantId]);
+        $grant=$this->db->fetchAssociative('SELECT g.*,a.build_id,a.spell_id AS acquired_spell_id,s.level AS acquired_level,d.origin AS feature_origin,d.owner_id AS feature_owner FROM character_feature_spell a JOIN feature_spell_grant g ON g.id=a.grant_id JOIN spell_definition s ON s.id=a.spell_id JOIN character_feature_definition d ON d.id=g.feature_id WHERE a.character_id=? AND a.grant_id=? AND (a.build_id IS NULL OR a.build_id=?) AND a.active=true',[$character->getId(),$grantId,$build->getId()]);
         if (!$grant) return array_replace($result,['reason'=>'acquisition_missing']);
         if (!$grant['enabled']) return array_replace($result,['reason'=>'grant_disabled']);
         try { $rawRules=$grant['casting_rules']===null?null:json_decode($grant['casting_rules'],true,512,JSON_THROW_ON_ERROR); }
@@ -29,7 +30,7 @@ final readonly class CharacterFeatureSpellCastingResolver
             return array_replace($result,['reason'=>'acquisition_inconsistent']);
         }
         $origins=[];
-        foreach ($this->features->applicableRules($character,$progressionValues) as $rule) {
+        foreach ($this->features->applicableRules($character,$progressionValues,build:$build) as $rule) {
             if ($rule->getFeatureDefinition()->getId()!==(int)$grant['feature_id']) continue;
             foreach (['feat'=>$rule->getFeat(),'class'=>$rule->getCharacterClass(),'subclass'=>$rule->getCharacterSubclass(),
                 'race'=>$rule->getCharacterRace(),'background'=>$rule->getCharacterBackground(),'progression'=>$rule->getProgressionDefinition(),'character'=>$rule->getCharacter()] as $type=>$source) {
@@ -41,10 +42,11 @@ final readonly class CharacterFeatureSpellCastingResolver
             }
         }
         if (count($origins)!==1) return array_replace($result,['reason'=>$origins===[]?'provenance_missing':'provenance_ambiguous']);
+        (new SpellAcquisitionScope($this->db, $this->features))->owner($character, (int)$grant['feature_id'], $build);
         $origin=array_values($origins)[0]; sort($origin['ruleIds']);
         $assignments=[];
         if ($origin['type']==='feat') {
-            foreach ($character->getFeats() as $assignment) if ($assignment->getFeat()->getId()===$origin['id']) $assignments[]=$assignment;
+            foreach ($build->getFeats() as $assignment) if ($assignment->getFeat()->getId()===$origin['id']) $assignments[]=$assignment;
             if (count($assignments)!==1) return array_replace($result,['reason'=>$assignments===[]?'provenance_missing':'provenance_ambiguous']);
             $origin['characterFeatId']=$assignments[0]->getId();
         }
@@ -65,7 +67,7 @@ final readonly class CharacterFeatureSpellCastingResolver
         } elseif ($grant['casting_ability']==='CHOICE') {
             $ability=$origin['type']==='feat' ? ($assignments[0]->getChosenAbility() ?? null) : null;
             if (in_array($origin['type'], ['race','background','character','progression'], true)) {
-                $chosen=$this->db->fetchOne('SELECT ability FROM character_spell_grant_ability_choice WHERE character_id=? AND grant_id=?', [$character->getId(), $grantId]);
+                $chosen=$this->db->fetchOne('SELECT ability FROM character_spell_grant_ability_choice WHERE character_id=? AND grant_id=? AND build_id IS NOT DISTINCT FROM ?', [$character->getId(), $grantId, $grant['build_id']]);
                 // Preserve legacy progression defaults until the player overrides them.
                 $ability=$chosen===false ? $progressionAbility : CharacterFeatureSpellService::castingAbility($chosen);
             }

@@ -15,6 +15,7 @@ class CharacterSpellSubstitution
 {
     #[ORM\Id, ORM\GeneratedValue, ORM\Column] private ?int $id=null;
     #[ORM\ManyToOne, ORM\JoinColumn(nullable:false,onDelete:'RESTRICT')] private Character $character;
+    #[ORM\ManyToOne, ORM\JoinColumn(nullable:false,onDelete:'RESTRICT')] private CharacterBuild $build;
     #[ORM\ManyToOne, ORM\JoinColumn(nullable:false,onDelete:'RESTRICT')] private SpellGrantSubstitutionRule $rule;
     #[ORM\ManyToOne, ORM\JoinColumn(nullable:false,onDelete:'RESTRICT')] private SpellDefinition $spell;
     #[ORM\ManyToOne, ORM\JoinColumn(nullable:false,onDelete:'RESTRICT')] private CharacterClassLevel $classLevel;

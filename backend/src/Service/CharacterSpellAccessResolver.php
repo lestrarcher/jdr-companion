@@ -21,8 +21,9 @@ final readonly class CharacterSpellAccessResolver
      * @param array<string, int> $progressionValues Explicit context for existing resource resolution only.
      * @return list<ResolvedSpellAccess> One item per list entry or grant; never grouped by spell.
      */
-    public function resolve(Character $character, array $progressionValues = [], ?int $throughPosition = null): array
+    public function resolve(Character $character, array $progressionValues = [], ?int $throughPosition = null, ?\App\Entity\CharacterBuild $build = null): array
     {
+        $build = TrainingAcquisitionScope::build($character, $build);
         $owner = $character->getCampaign()->getOwner();
         $visibleClasses = array_column($this->catalogue->classOptions($owner), null, 'id');
         $history = array_values(array_filter($character->getClassLevels()->toArray(),
@@ -67,7 +68,7 @@ final readonly class CharacterSpellAccessResolver
                 catch (NotFoundHttpException) { $spells[$spellId] = null; }
             }
             if ($spells[$spellId] === null) continue;
-            try { $substitution=$this->grants->substitution($character->getId(),$grant['id'],$owner,$throughPosition); }
+            try { $substitution=$this->grants->substitution($character->getId(),$grant['id'],$owner,$throughPosition,$build); }
             catch (NotFoundHttpException) { continue; }
             $castingClassId = $grant['castingClassId'];
             $castingClass = $castingClassId === null ? null : ['id' => $castingClassId, 'name' => $grant['castingClassName'], 'characterLevel' => $classes[$castingClassId]['characterLevel'] ?? 0];

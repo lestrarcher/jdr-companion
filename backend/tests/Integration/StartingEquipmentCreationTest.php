@@ -61,6 +61,7 @@ final class StartingEquipmentCreationTest extends TestCase
         // DBAL-managed choice tables must match the new build scope, only after
         // verifying that all mapped and auxiliary fixtures are temporary.
         \App\Tests\FeatureChoiceScopeSchema::install($this->db);
+        \App\Tests\SpellBuildScopeSchema::install($this->db);
 
         $owner = (new User())->setEmail('starting-creation@example.invalid')->setPassword('unused');
         $this->campaign = new Campaign($owner, 'starting-creation', 'Starting creation');

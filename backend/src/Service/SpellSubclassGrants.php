@@ -13,11 +13,13 @@ final readonly class SpellSubclassGrants
 {
     public function __construct(private Connection $db, private SpellCatalogue $spells) {}
 
-    public function substitution(int $characterId,int $grantId,User $owner,?int $throughPosition=null): ?array
+    public function substitution(int $characterId,int $grantId,User $owner,?int $throughPosition=null,?\App\Entity\CharacterBuild $build=null): ?array
     {
+        if ($build !== null && $build->getCharacter()->getId() !== $characterId) throw new \InvalidArgumentException('Build étranger.');
+        $buildId = $build?->getId() ?? $this->db->fetchOne('SELECT active_build_id FROM character WHERE id=?', [$characterId]);
         // Keeps the 13B database usable while the separately authorized 13C DDL is pending.
         if ($this->db->fetchOne("SELECT to_regclass('character_spell_substitution')")===null) return null;
-        $row=$this->db->fetchAssociative('SELECT s.*,r.grant_id,r.schools,r.id AS substitution_rule_id,l.position FROM character_spell_substitution s JOIN spell_grant_substitution_rule r ON r.id=s.rule_id JOIN character_class_level l ON l.id=s.class_level_id JOIN character c ON c.id=s.character_id JOIN campaign ca ON ca.id=c.campaign_id JOIN spell_subclass_grant g ON g.id=r.grant_id JOIN character_subclass sc ON sc.id=g.subclass_id WHERE s.character_id=? AND r.grant_id=? AND ca.owner_id=? AND l.character_id=s.character_id AND l.character_class_id=sc.character_class_id AND COALESCE(s.effective_position,l.position)<=? ORDER BY COALESCE(s.effective_position,l.position) DESC,s.id DESC LIMIT 1',[$characterId,$grantId,$owner->getId(),$throughPosition??2147483647]);
+        $row=$this->db->fetchAssociative('SELECT s.*,r.grant_id,r.schools,r.id AS substitution_rule_id,l.position FROM character_spell_substitution s JOIN spell_grant_substitution_rule r ON r.id=s.rule_id JOIN character_class_level l ON l.id=s.class_level_id JOIN character c ON c.id=s.character_id JOIN campaign ca ON ca.id=c.campaign_id JOIN spell_subclass_grant g ON g.id=r.grant_id JOIN character_subclass sc ON sc.id=g.subclass_id WHERE s.character_id=? AND s.build_id=? AND r.grant_id=? AND ca.owner_id=? AND l.character_id=s.character_id AND l.character_class_id=sc.character_class_id AND COALESCE(s.effective_position,l.position)<=? ORDER BY COALESCE(s.effective_position,l.position) DESC,s.id DESC LIMIT 1',[$characterId,$buildId,$grantId,$owner->getId(),$throughPosition??2147483647]);
         if (!$row) return null;
         $spell=$this->spells->get((int)$row['spell_id'],$owner);
         $grant=$this->db->fetchAssociative('SELECT * FROM spell_subclass_grant WHERE id=?',[$grantId]);

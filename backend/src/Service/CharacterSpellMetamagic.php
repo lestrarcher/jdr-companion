@@ -19,10 +19,11 @@ final readonly class CharacterSpellMetamagic
 
     public function __construct(private CharacterFeatureResolver $features) {}
 
-    public function acquired(Character $character, array $state): array
+    public function acquired(Character $character, array $state, ?\App\Entity\CharacterBuild $build = null): array
     {
+        $build = TrainingAcquisitionScope::build($character, $build);
         $result = [];
-        foreach ($this->features->resolve($character, CharacterSessionStateSynchronizer::extractProgressionValues($state)) as $key=>$rule) {
+        foreach ($this->features->resolve($character, CharacterSessionStateSynchronizer::extractProgressionValues($state), $build) as $key=>$rule) {
             if (isset(self::COSTS[$key])) $result[$key] = $rule->getFeatureDefinition()->getName();
         }
         return $result;

@@ -16,6 +16,8 @@ class CharacterSpellAcquisition
     #[ORM\ManyToOne, ORM\JoinColumn(nullable: false, onDelete: 'RESTRICT')]
     private Character $character;
     #[ORM\ManyToOne, ORM\JoinColumn(nullable: false, onDelete: 'RESTRICT')]
+    private CharacterBuild $build;
+    #[ORM\ManyToOne, ORM\JoinColumn(nullable: false, onDelete: 'RESTRICT')]
     private SpellDefinition $spell;
     #[ORM\ManyToOne, ORM\JoinColumn(nullable: false, onDelete: 'RESTRICT')]
     private SpellcastingPolicyDefinition $policyDefinition;
@@ -46,9 +48,10 @@ class CharacterSpellAcquisition
     #[ORM\ManyToOne, ORM\JoinColumn(nullable: true, onDelete: 'RESTRICT')]
     private ?CharacterSpellRevision $retirement = null;
 
-    public function __construct(Character $character, SpellDefinition $spell, SpellcastingPolicyDefinition $policy, CharacterClassLevel $level, User $actor, string $provenance, string $bucket, string $note, ?self $replaces = null, ?array $copyDetails = null)
+    public function __construct(Character $character, SpellDefinition $spell, SpellcastingPolicyDefinition $policy, CharacterClassLevel $level, User $actor, string $provenance, string $bucket, string $note, ?self $replaces = null, ?array $copyDetails = null, ?CharacterBuild $build = null)
     {
         $this->character = $character; $this->spell = $spell; $this->policyDefinition = $policy;
+        $this->build = \App\Service\TrainingAcquisitionScope::build($character, $build);
         $this->classLevel = $level; $this->decidedBy = $actor; $this->provenance = $provenance;
         $this->quotaBucket = $bucket; $this->decisionNote = $note; $this->replaces = $replaces;
         $this->historicalValidation = $provenance === 'level-history';
@@ -61,6 +64,8 @@ class CharacterSpellAcquisition
     #[ORM\PrePersist, ORM\PreUpdate, ORM\PostLoad]
     public function validate(): void
     {
+        \App\Service\TrainingAcquisitionScope::build($this->character, $this->build);
+        if ($this->replaces !== null && $this->replaces->build !== $this->build) throw new \InvalidArgumentException('Remplacement entre builds interdit.');
         $owner = $this->character->getCampaign()->getOwner();
         foreach ([$this->spell, $this->policyDefinition->getSource(), $this->classLevel->getCharacterClass()] as $reference) {
             if (!\App\Service\ReferenceVisibility::allows($reference, $owner)) throw new \InvalidArgumentException('Dépendance indisponible.');
@@ -87,6 +92,7 @@ class CharacterSpellAcquisition
         }
     }
     public function getId(): ?int { return $this->id; }
+    public function getBuild(): CharacterBuild { return $this->build; }
     public function getSpell(): SpellDefinition { return $this->spell; }
     public function getCharacter(): Character { return $this->character; }
     public function getPolicyDefinition(): SpellcastingPolicyDefinition { return $this->policyDefinition; }
