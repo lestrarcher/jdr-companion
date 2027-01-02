@@ -43,7 +43,8 @@ function services($registry): array
     $hpState = new App\Service\CharacterHitPointStateService($hp);
     $slotState = new App\Service\CharacterSpellSlotStateService($slots);
     $effects = new App\Repository\CharacterActiveEffectRepository($registry);
-    $sync = new CharacterSessionStateSynchronizer($hp, $hpState, $resources, new CharacterSessionStateRepository($registry), $slotState);
+    $reserves = new App\Service\CharacterResourceReserves(new App\Service\CharacterReserveNaturalMaximum($resources, $slots), $resources, $slots, $em);
+    $sync = new CharacterSessionStateSynchronizer($hp, $hpState, $resources, new CharacterSessionStateRepository($registry), $slotState, $reserves);
     $access = new PlayerCharacterAccess(new CharacterSessionStateRepository($registry));
     $updater = new PlayerCharacterStateUpdater($sync, $hpState);
     $levelUp = new CharacterLevelUpService($em, new CharacterClassLevelRuleRepository($registry), $sync, new CharacterMulticlassEligibilityService($ability), $ability, trainingServiceForRegistry($registry), trainingPresenterForRegistry($registry));

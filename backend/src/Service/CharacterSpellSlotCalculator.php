@@ -45,8 +45,29 @@ final readonly class CharacterSpellSlotCalculator
      *     3 => 2,
      * ]
      */
-    public function calculate(Character $character): array
+    /** Available counters remain subject to this build's own spellcasting eligibility. */
+    public function availableMaximums(Character $character, ?\App\Entity\CharacterBuild $build = null): array
     {
+        $build = TrainingAcquisitionScope::build($character, $build);
+        $maximums = $this->calculate($character, $build);
+        foreach ($maximums as $level => $maximum) {
+            $reserve = ResourceReserveState::find($character, $build, 'spell-slot-'.$level);
+            if ($reserve === null && $build !== $character->getDefaultBuild()) {
+                unset($maximums[$level]);
+                continue;
+            }
+            if ($reserve?->getSpellLevel() !== $level) continue;
+            foreach ($reserve->getMembers() as $member) {
+                $maximums[$level] = max($maximums[$level], $this->calculate($character, $member->getBuild())[$level] ?? 0);
+            }
+        }
+        return $maximums;
+    }
+
+    public function calculate(Character $character, ?\App\Entity\CharacterBuild $build = null): array
+    {
+        // Contract for 6D: levels are still character-wide in 6D.0.
+        TrainingAcquisitionScope::build($character, $build);
         $spellcastingClasses = $this->spellcastingClasses($character);
 
         if ($spellcastingClasses === []) {

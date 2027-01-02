@@ -167,12 +167,9 @@ final readonly class PlayerCharacterStateUpdater
             }
         }
 
-        // Keep first activation initialization, without clamping or refilling existing
-        // omitted pools. The synchronizer remains the source of initialization policy.
-        $initialized = $this->synchronizer->synchronizeResources($character, $state);
-        foreach ($initialized['resources'] as $entry) {
-            if ($this->find($state['resources'] ?? [], $entry['id']) === null) $state['resources'][] = $entry;
-        }
+        // Persist counter values and their canonical maximum baseline together.
+        // Ordinary synchronization neither clamps to the active build nor refills a pool.
+        $state = $this->synchronizer->synchronizeResources($character, $state);
         if (array_key_exists('inspiration', $patch)) {
             if (!is_bool($patch['inspiration'])) $this->invalid('L’inspiration doit être un booléen.');
             if ($patch['inspiration'] && !$character->hasInspiration()) $this->forbidden('Seul le MJ peut accorder l’inspiration.');

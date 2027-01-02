@@ -403,7 +403,7 @@ final readonly class CharacterProfileSerializer
             }
         }
 
-        foreach ($this->spellSlotCalculator->calculate($character) as $level => $maximum) {
+        foreach ($this->spellSlotCalculator->availableMaximums($character) as $level => $maximum) {
             $slug = sprintf('spell-slot-%d', $level);
 
             $resources[$slug] = [

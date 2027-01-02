@@ -7,6 +7,7 @@ namespace App\Service;
 use App\Dto\ResolvedCharacterResource;
 use App\Dto\CharacterFeatureReadContext;
 use App\Entity\Character;
+use App\Entity\CharacterBuild;
 use App\Entity\CharacterRace;
 use App\Entity\TrackableResourceDefinition;
 use App\Entity\TrackableResourceRule;
@@ -32,9 +33,12 @@ final readonly class CharacterResourceResolver
         Character $character,
         array $progressionValues = [],
         ?CharacterFeatureReadContext $featureContext = null,
+        ?CharacterBuild $build = null,
+        bool $naturalOnly = false,
     ): array {
-        $features = $featureContext?->rulesFor($character, $progressionValues)
-            ?? $this->featureResolver->resolve($character, $progressionValues);
+        $build = TrainingAcquisitionScope::build($character, $build);
+        $features = $featureContext?->rulesFor($character, $progressionValues, $build)
+            ?? $this->featureResolver->resolve($character, $progressionValues, $build);
         /** @var array<string, TrackableResourceDefinition> $definitions */
         $definitions = [];
 
@@ -69,7 +73,7 @@ final readonly class CharacterResourceResolver
             if (!ReferenceVisibility::allows($rule, $owner)) {
                 continue;
             }
-            if (!$this->isRuleApplicable($character, $rule)) {
+            if (!$this->isRuleApplicable($character, $rule, $build)) {
                 continue;
             }
 
@@ -99,7 +103,7 @@ final readonly class CharacterResourceResolver
             if ($featureIds !== []) {
                 $ids = $this->entityManager->getConnection()->fetchFirstColumn(
                     'SELECT g.managed_resource_id FROM feature_spell_grant g JOIN character_feature_spell a ON a.grant_id=g.id WHERE a.character_id=? AND (a.build_id IS NULL OR a.build_id=?) AND a.active=true AND g.enabled=true AND g.unlock_level<=? AND g.resource_definition_id=g.managed_resource_id AND g.feature_id IN ('.implode(',', array_fill(0, count($featureIds), '?')).')',
-                    [$character->getId(), $character->getActiveBuild()?->getId(), $character->getTotalLevel(), ...$featureIds]);
+                    [$character->getId(), $build->getId(), $character->getTotalLevel(), ...$featureIds]);
                 foreach ($ids as $id) {
                     $definition = $this->entityManager->find(TrackableResourceDefinition::class, (int)$id);
                     if ($definition !== null && ReferenceVisibility::allows($definition, $character->getCampaign()->getOwner())) {
@@ -110,11 +114,24 @@ final readonly class CharacterResourceResolver
         }
 
         foreach ($definitions as $slug => $definition) {
+            $reserve = ResourceReserveState::find($character, $build, $slug);
+            if (!$naturalOnly && $definition->getConsumptionType() === 'counter'
+                && $build !== $character->getDefaultBuild() && $reserve === null) continue;
             $resources[$slug] = new ResolvedCharacterResource(
                 definition: $definition,
-                maximum: $definition->getConsumptionType() !== 'counter' ? null : $this->resolveMaximum($character, $definition, $progressionRules[$slug] ?? null) + ($maximumBonuses[$slug] ?? 0),
+                maximum: $definition->getConsumptionType() !== 'counter' ? null : $this->resolveMaximum($character, $definition, $progressionRules[$slug] ?? null, $build, $progressionValues) + ($maximumBonuses[$slug] ?? 0),
                 rechargeType: ($rechargeRules[$slug] ?? null)?->getRechargeTypeOverride(),
             );
+            if (!$naturalOnly && $reserve?->isShared() && $reserve->getDefinition() === $definition) {
+                $maximum = $resources[$slug]->getMaximum();
+                foreach ($reserve->getMembers() as $member) {
+                    $candidate = $this->resolve($character, $progressionValues, build: $member->getBuild(), naturalOnly: true)[$slug] ?? null;
+                    if ($candidate?->getDefinition() === $definition && $candidate->getMaximum() !== null) {
+                        $maximum = max($maximum ?? 0, $candidate->getMaximum());
+                    }
+                }
+                $resources[$slug] = new ResolvedCharacterResource($definition, $maximum, $resources[$slug]->getRechargeType());
+            }
         }
 
         uasort(
@@ -136,6 +153,7 @@ final readonly class CharacterResourceResolver
     private function isRuleApplicable(
         Character $character,
         TrackableResourceRule $rule,
+        CharacterBuild $build,
     ): bool {
         $characterClass = $rule->getCharacterClass();
 
@@ -165,13 +183,15 @@ final readonly class CharacterResourceResolver
 
         return $feat !== null
             && $character->getTotalLevel() >= $rule->getUnlockLevel()
-            && $character->hasFeat($feat);
+            && $build->hasFeat($feat);
     }
 
     private function resolveMaximum(
         Character $character,
         TrackableResourceDefinition $definition,
         ?TrackableResourceRule $progressionRule,
+        CharacterBuild $build,
+        array $progressionValues,
     ): int {
         if ($progressionRule?->getMaximumOverride() !== null) {
             return $progressionRule->getMaximumOverride();
@@ -185,7 +205,7 @@ final readonly class CharacterResourceResolver
                 + ($character->getProficiencyBonus() * $definition->getMultiplier()),
 
             ResourceMaximumType::AbilityModifier =>
-                $this->resolveAbilityMaximum($character, $definition),
+                $this->resolveAbilityMaximum($character, $definition, $build, $progressionValues),
         };
 
         return max($definition->getMinimumMaximum(), $maximum);
@@ -194,6 +214,8 @@ final readonly class CharacterResourceResolver
     private function resolveAbilityMaximum(
         Character $character,
         TrackableResourceDefinition $definition,
+        CharacterBuild $build,
+        array $progressionValues,
     ): int {
         $ability = $definition->getScalingAbility();
 
@@ -205,7 +227,7 @@ final readonly class CharacterResourceResolver
         }
 
         $modifier = $this->abilityCalculator
-            ->calculate($character, $ability)
+            ->calculate($character, $ability, progressionValues: $progressionValues, build: $build)
             ->modifier();
 
         return $definition->getBaseMaximum()

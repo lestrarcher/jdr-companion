@@ -89,7 +89,8 @@ try {
     $resources = new CharacterResourceResolver($resourceRepo, $ability, $features);
     $actions = new CharacterActionResolver($actionRepo);
     $effectRepo = new CharacterActiveEffectRepository($registry);
-    $sync = new CharacterSessionStateSynchronizer($hp, $hpState, $resources, new CharacterSessionStateRepository($registry), $slotState);
+    $reserves = new App\Service\CharacterResourceReserves(new App\Service\CharacterReserveNaturalMaximum($resources, $slots), $resources, $slots, $em);
+    $sync = new CharacterSessionStateSynchronizer($hp, $hpState, $resources, new CharacterSessionStateRepository($registry), $slotState, $reserves);
     $factory = new CharacterSessionStateFactory($hp, $resources, $slots, $effectRepo);
     $profile = new CharacterProfileSerializer($ability, $features, $resources, $hp, $slots, $actions, trainingPresenterForRegistry($registry));
     $serializer = new CharacterSessionStateSerializer($profile, $hpState, $effectRepo, $slotState, spellConcurrencyServices($registry)['directory']);

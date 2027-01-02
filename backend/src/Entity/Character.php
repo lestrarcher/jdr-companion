@@ -235,10 +235,23 @@ class Character
         $this->abilityAdjustments = new ArrayCollection();
 
         $this->builds = new ArrayCollection();
+        $this->resourceReserves = new ArrayCollection();
         $build = new CharacterBuild($this, $name, is_string($definition['portraitUrl'] ?? null) ? $definition['portraitUrl'] : null);
         $this->defaultBuild = $build;
         $this->activeBuild = $build;
         $this->physicalReferenceBuild = $build;
+    }
+
+    /** @var Collection<int, CharacterResourceReserve> */
+    #[ORM\OneToMany(mappedBy: 'character', targetEntity: CharacterResourceReserve::class, cascade: ['persist'])]
+    private Collection $resourceReserves;
+
+    /** @return Collection<int, CharacterResourceReserve> */
+    public function getResourceReserves(): Collection { return $this->resourceReserves; }
+    public function addResourceReserve(CharacterResourceReserve $reserve): void
+    {
+        if ($reserve->getCharacter() !== $this) throw new \InvalidArgumentException('Réserve étrangère.');
+        if (!$this->resourceReserves->contains($reserve)) $this->resourceReserves->add($reserve);
     }
 
     public function getId(): ?int

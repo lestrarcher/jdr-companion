@@ -39,7 +39,7 @@ final readonly class CharacterSessionStateFactory
         $heroesFeastAmount = $this->activeEffectRepository->findEffectFor($character, CharacterActiveEffect::TYPE_HEROES_FEAST)?->getAmount() ?? 0;
         $maximumAdjustment = $aidAmount + $heroesFeastAmount;
 
-        return [
+        $state = [
             'inspiration' => $character->hasInspiration(),
             'exhaustionLevel' => 0,
             'hitPoints' => [
@@ -56,6 +56,13 @@ final readonly class CharacterSessionStateFactory
                 'preparationPending' => true,
             ],
         ];
+        $state = ResourceReserveState::capture($character, $state, TrainingAcquisitionScope::build($character));
+        foreach ($state[ResourceReserveState::KEY] as &$entry) {
+            // These counters were just initialized at their computed maximum, not migrated.
+            $entry['naturalMaximum'] = $entry['value']['currentValue'];
+        }
+        unset($entry);
+        return ResourceReserveState::project($character, $state);
     }
 
     /**
@@ -132,6 +139,10 @@ final readonly class CharacterSessionStateFactory
 
         foreach ($this->resourceResolver->resolve($character, $progressionValues) as $resource) {
             if ($resource->getMaximum() === null) continue;
+            $build = TrainingAcquisitionScope::build($character);
+            if (ResourceReserveState::find($character, $build, $resource->getSlug()) === null) {
+                new \App\Entity\CharacterResourceReserve($build, $resource->getSlug(), $resource->getDefinition());
+            }
             $resources[$resource->getSlug()] = [
                 'id' => $resource->getSlug(),
                 'currentValue' => $resource->getMaximum(),
@@ -140,6 +151,10 @@ final readonly class CharacterSessionStateFactory
 
         foreach ($this->spellSlotCalculator->calculate($character) as $level => $maximum) {
             $id = sprintf('spell-slot-%d', $level);
+            $build = TrainingAcquisitionScope::build($character);
+            if (ResourceReserveState::find($character, $build, $id) === null) {
+                new \App\Entity\CharacterResourceReserve($build, $id, spellLevel: $level);
+            }
 
             $resources[$id] = [
                 'id' => $id,

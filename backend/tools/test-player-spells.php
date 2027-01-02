@@ -119,8 +119,9 @@ try {
     $effects = new CharacterActiveEffectRepository($registry);
     $resources = new CharacterResourceResolver(new TrackableResourceRuleRepository($registry), $ability,
         new CharacterFeatureResolver(new CharacterFeatureRuleRepository($registry)));
+    $reserves = new App\Service\CharacterResourceReserves(new App\Service\CharacterReserveNaturalMaximum($resources, $slots), $resources, $slots, $em);
     $sync = new CharacterSessionStateSynchronizer($hp, $hpState, $resources,
-        new CharacterSessionStateRepository($registry), new CharacterSpellSlotStateService($slots));
+        new CharacterSessionStateRepository($registry), new CharacterSpellSlotStateService($slots), $reserves);
     $factory = new CharacterSessionStateFactory($hp, $resources, $slots, $effects);
     $rest = new CharacterRestService($hp, $hpState, $resources, $sync, $slots,
         new TrackableResourceDefinitionRepository($registry), $ability, $effects, new CharacterActiveEffectService($hpState), $em);

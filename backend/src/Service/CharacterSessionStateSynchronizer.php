@@ -17,6 +17,7 @@ final readonly class CharacterSessionStateSynchronizer
         private CharacterResourceResolver $resourceResolver,
         private CharacterSessionStateRepository $sessionStateRepository,
         private CharacterSpellSlotStateService $spellSlotStateService,
+        private CharacterResourceReserves $reserves,
     ) {
     }
 
@@ -62,30 +63,7 @@ final readonly class CharacterSessionStateSynchronizer
     public function synchronizeResources(Character $character, array $state): array
     {
         $state['inspiration'] = $character->hasInspiration();
-        $maximums = $this->resourceMaximums($character, $this->extractProgressionValues($state), $state);
-        $resources = $state['resources'] ?? [];
-
-        foreach ($maximums as $id => $maximum) {
-            $index = $this->findStateIndex($resources, $id);
-
-            if ($index === null) {
-                $resources[] = [
-                    'id' => $id,
-                    'currentValue' => $maximum,
-                ];
-
-                continue;
-            }
-
-            $current = (int) ($resources[$index]['currentValue'] ?? 0);
-
-            $resources[$index]['currentValue'] = min(
-                $current,
-                $maximum,
-            );
-        }
-
-        $state['resources'] = $resources;
+        $state = $this->reserves->synchronize($character, $state);
 
         return $this->hitPointStateService->synchronize($character, $state);
     }
@@ -158,21 +136,8 @@ final readonly class CharacterSessionStateSynchronizer
 
             $state['progressions'] = $progressions;
 
-            // Exclude resources already available independently of this assignment.
-            // In particular, do not repair unrelated missing or stale resource state.
-            $otherValues = $this->extractProgressionValues($state);
-            unset($otherValues[$id]);
-            $unrelatedMaximums = $this->resourceMaximums($character, $otherValues, $state);
-            $synchronized = $this->synchronizeResources($character, $state);
-            foreach ($synchronized['resources'] as $resourceState) {
-                $slug = $resourceState['id'];
-                if (
-                    !array_key_exists($slug, $unrelatedMaximums)
-                    && $this->findStateIndex($state['resources'] ?? [], $slug) === null
-                ) {
-                    $state['resources'][] = $resourceState;
-                }
-            }
+            // Counter and maximum baseline must be persisted as one transition.
+            $state = $this->synchronizeResources($character, $state);
             $sessionState->setState($this->hitPointStateService->synchronize($character, $state));
         }
     }
@@ -199,6 +164,7 @@ final readonly class CharacterSessionStateSynchronizer
             'hitPoints' => $this->hitPointStateService->effectiveMaximumFromBase($hitPoints->maximumValue, $state),
             'hitDice' => $this->hitDiceMaximums($character),
             'resources' => $this->resourceMaximums($character, $progressionValues, $state),
+            'reserveMaximums' => $this->reserves->snapshot($character, $progressionValues),
         ];
     }
 
@@ -287,12 +253,7 @@ final readonly class CharacterSessionStateSynchronizer
                 'current',
             );
 
-            $state['resources'] = $this->applyPoolDeltas(
-                $state['resources'] ?? [],
-                $before['resources'],
-                $after['resources'],
-                'currentValue',
-            );
+            $state = $this->reserves->synchronize($character, $state, $before['reserveMaximums'] ?? []);
 
             $sessionState->setState($state);
         }

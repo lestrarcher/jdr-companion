@@ -58,7 +58,9 @@ try {
     $slots = new CharacterSpellSlotStateService(new CharacterSpellSlotCalculator());
     $features = new CharacterFeatureResolver(new CharacterFeatureRuleRepository($registry));
     $resources = new CharacterResourceResolver(new TrackableResourceRuleRepository($registry), $ability, $features);
-    $sync = new CharacterSessionStateSynchronizer($hp, new CharacterHitPointStateService($hp), $resources, new CharacterSessionStateRepository($registry), $slots);
+    $naturalSlots = new CharacterSpellSlotCalculator();
+    $reserves = new App\Service\CharacterResourceReserves(new App\Service\CharacterReserveNaturalMaximum($resources, $naturalSlots), $resources, $naturalSlots, $em);
+    $sync = new CharacterSessionStateSynchronizer($hp, new CharacterHitPointStateService($hp), $resources, new CharacterSessionStateRepository($registry), $slots, $reserves);
     $user = (new User())->setEmail('slots@example.invalid')->setPassword('unused');
     $campaign = new Campaign($user, 'slots', 'Slots');
     $character = new Character($campaign, 'caster', 'Caster', Character::TYPE_PLAYER);

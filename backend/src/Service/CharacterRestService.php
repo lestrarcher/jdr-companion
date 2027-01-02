@@ -294,7 +294,7 @@ final readonly class CharacterRestService
         Character $character,
         array $states,
     ): array {
-        $maximums = $this->spellSlotCalculator->calculate($character);
+        $maximums = $this->spellSlotCalculator->availableMaximums($character);
 
         foreach ($states as $index => $state) {
             $id = (string) ($state['id'] ?? '');

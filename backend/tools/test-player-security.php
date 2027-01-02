@@ -38,7 +38,8 @@ $services = static function () use ($registry): array {
     $resources = new CharacterResourceResolver(new TrackableResourceRuleRepository($registry), $ability, $features);
     $hpState = new App\Service\CharacterHitPointStateService($hp);
     $slotState = new App\Service\CharacterSpellSlotStateService($slots);
-    $sync = new CharacterSessionStateSynchronizer($hp, $hpState, $resources, new CharacterSessionStateRepository($registry), $slotState);
+    $reserves = new App\Service\CharacterResourceReserves(new App\Service\CharacterReserveNaturalMaximum($resources, $slots), $resources, $slots, $em);
+    $sync = new CharacterSessionStateSynchronizer($hp, $hpState, $resources, new CharacterSessionStateRepository($registry), $slotState, $reserves);
     $eligibility = new CharacterMulticlassEligibilityService($ability);
     $levelUp = new CharacterLevelUpService($em, new CharacterClassLevelRuleRepository($registry), $sync, $eligibility, $ability, trainingServiceForRegistry($registry), trainingPresenterForRegistry($registry));
     return compact('em', 'ability', 'hp', 'hpState', 'slots', 'slotState', 'features', 'resources', 'sync', 'eligibility', 'levelUp');

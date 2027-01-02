@@ -21,7 +21,7 @@ final readonly class CharacterSpellSlotStateService
      */
     public function effectiveMaximums(Character $character, array $state): array
     {
-        $naturalMaximums = $this->spellSlotCalculator->calculate($character);
+        $naturalMaximums = $this->spellSlotCalculator->availableMaximums($character);
         $maximums = $naturalMaximums;
         $resources = $state['resources'] ?? [];
 

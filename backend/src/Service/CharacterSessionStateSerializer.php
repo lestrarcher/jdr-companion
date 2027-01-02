@@ -127,7 +127,7 @@ final readonly class CharacterSessionStateSerializer
             ...($postRest === null ? [] : ['postRestChoicesPending' => $postRest['pending'], 'postRestStates' => $postRest['states']]),
             'participating' => $state->isParticipating(),
             'levelUpAllowed' => $state->isLevelUpAllowed(),
-            'state' => SpellPreparationState::project($character, $sessionState),
+            'state' => ResourceReserveState::publicState(SpellPreparationState::project($character, $sessionState)),
             'updatedAt' => $state->getUpdatedAt()->format(DATE_ATOM),
         ];
 

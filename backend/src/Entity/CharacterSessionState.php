@@ -74,7 +74,8 @@ class CharacterSessionState
         $this->gameSession = $gameSession;
         $this->character = $character;
         unset($state['inspiration']);
-        $this->state = $state;
+        $this->state = $character->getResourceReserves()->isEmpty() ? $state
+            : \App\Service\ResourceReserveState::capture($character, $state);
         $this->accessToken = bin2hex(random_bytes(32));
 
         $now = new DateTimeImmutable();
@@ -107,7 +108,7 @@ class CharacterSessionState
      */
     public function getState(): array
     {
-        return array_replace($this->state, ['inspiration' => $this->character->hasInspiration()]);
+        return array_replace(\App\Service\ResourceReserveState::project($this->character, $this->state), ['inspiration' => $this->character->hasInspiration()]);
     }
 
     /**
@@ -117,7 +118,7 @@ class CharacterSessionState
     {
         // Inspiration is character-wide and can only change through its controlled operation.
         unset($state['inspiration']);
-        $this->state = $state;
+        $this->state = \App\Service\ResourceReserveState::capture($this->character, $state);
         $this->touch();
 
         return $this;

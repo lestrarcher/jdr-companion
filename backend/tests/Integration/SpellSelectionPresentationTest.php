@@ -209,6 +209,8 @@ final class SpellSelectionPresentationTest extends TestCase
         $session=$this->legacySession(); $state=$session->getState();
         $state['spellPreparations'][$session->getCharacter()->getDefaultBuild()->getId()]=['preparedSpells'=>['31'=>[12]],'spellPreparationAllowed'=>true];
         $session->setState($state); $this->em->flush();
+        // Compare the persisted projection: setState may normalize legacy resource counters.
+        $state = $session->getState();
         $this->db->createSavepoint('preparation_conflict');
         try { $this->migratePreparation(); self::fail('Conflict accepted'); }
         catch (\Doctrine\DBAL\Exception $error) { self::assertStringContainsString('Conflicting legacy',$error->getMessage()); }
